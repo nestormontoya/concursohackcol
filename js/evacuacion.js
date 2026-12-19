@@ -803,14 +803,112 @@ const Evacuacion = (() => {
   }
 
   /** Ventana con la información del sitio de partida o de llegada. */
+  /* ---------- Ventana flotante con la información de la partida o la llegada ----------
+   *  Una ventana por sitio (🚩 partida y 🏁 llegada pueden estar abiertas a la vez).
+   *  Vive en <body> por encima de las tarjetas de indicadores: se arrastra por la
+   *  barra, cambia de tamaño con la esquina, se pliega a la barra, centra el mapa
+   *  en el sitio y recuerda su posición y tamaño (localStorage 'cv360.sitio').
+   *  Doble clic en la barra: vuelve junto al marcador. */
+  const LS_SITIO = 'cv360.sitio';
+  const prefSitio = (cual) => { try { return JSON.parse(localStorage.getItem(LS_SITIO) || '{}')[cual] || {}; } catch { return {}; } };
+  function guardarSitio(cual, cambios) {
+    let todo = {}; try { todo = JSON.parse(localStorage.getItem(LS_SITIO) || '{}'); } catch { /* vacío */ }
+    todo[cual] = { ...(todo[cual] || {}), ...cambios };
+    if (cambios === null) delete todo[cual];
+    localStorage.setItem(LS_SITIO, JSON.stringify(todo));
+  }
+  const ventanasSitio = {};
+  /** Lleva la ventana a (left, top) sin salirse de la pantalla. */
+  function ubicarVentana(el, left, top) {
+    const w = el.offsetWidth || 300, h = el.offsetHeight || 200;
+    left = Math.min(Math.max(4, left), innerWidth - w - 4);
+    top = Math.min(Math.max(4, top), innerHeight - Math.min(h, 44) - 4);
+    Object.assign(el.style, { left: `${left}px`, top: `${top}px` });
+  }
+  /** Posición por defecto: al lado del marcador, del lado que tenga más espacio. */
+  function junteAlMarcador(el, punto) {
+    const m = $('mapa').getBoundingClientRect(), s = mapa().project(punto);
+    const x = m.left + s.x, y = m.top + s.y, w = el.offsetWidth || 300, h = el.offsetHeight || 220;
+    const left = x + 40 + w < innerWidth ? x + 40 : x - 40 - w;
+    ubicarVentana(el, left, y - h / 2);
+  }
+  function ventanaSitio(cual) {
+    if (ventanasSitio[cual]) return ventanasSitio[cual];
+    const el = document.createElement('section');
+    el.className = `ventana-sitio ${cual}`; el.hidden = true;
+    el.setAttribute('role', 'dialog');
+    el.innerHTML = `
+      <header class="vs-barra" title="Arrastra para mover · doble clic para volver junto al marcador">
+        <span class="vs-titulo">${cual === 'destino' ? '🏁 Llegada' : '🚩 Partida'}</span>
+        <span class="vs-acciones">
+          <button data-vs="ver" title="Centrar el mapa en este sitio">📍</button>
+          <button data-vs="plegar" title="Colapsar / expandir">▾</button>
+          <button data-vs="cerrar" title="Cerrar">✕</button>
+        </span>
+      </header>
+      <div class="vs-cuerpo"></div>`;
+    document.body.appendChild(el);
+    const pref = prefSitio(cual);
+    if (pref.w) el.style.width = `${pref.w}px`;
+    if (pref.h && !pref.plegado) el.style.height = `${pref.h}px`;
+    el.classList.toggle('plegado', !!pref.plegado);
+
+    const barra = el.querySelector('.vs-barra');
+    let arrastre = null;
+    barra.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('button')) return;
+      const r = el.getBoundingClientRect();
+      arrastre = { dx: e.clientX - r.left, dy: e.clientY - r.top };
+      barra.setPointerCapture(e.pointerId); el.classList.add('moviendo');
+    });
+    barra.addEventListener('pointermove', (e) => { if (arrastre) ubicarVentana(el, e.clientX - arrastre.dx, e.clientY - arrastre.dy); });
+    const soltar = () => {
+      if (!arrastre) return;
+      arrastre = null; el.classList.remove('moviendo');
+      guardarSitio(cual, { left: parseFloat(el.style.left), top: parseFloat(el.style.top) });
+    };
+    barra.addEventListener('pointerup', soltar);
+    barra.addEventListener('pointercancel', soltar);
+    barra.addEventListener('dblclick', (e) => {
+      if (e.target.closest('button')) return;
+      el.style.width = ''; el.style.height = ''; el.classList.remove('plegado');
+      guardarSitio(cual, null);
+      if (el._punto) junteAlMarcador(el, el._punto);
+    });
+    let tamTimer = null;
+    new ResizeObserver(() => {
+      if (el.hidden || el.classList.contains('plegado') || !(el.style.width || el.style.height)) return;
+      clearTimeout(tamTimer);
+      tamTimer = setTimeout(() => guardarSitio(cual, { w: el.offsetWidth, h: el.offsetHeight }), 400);
+    }).observe(el);
+    el.querySelector('[data-vs="plegar"]').onclick = () => {
+      const p = el.classList.toggle('plegado');
+      el.style.height = p ? '' : (prefSitio(cual).h ? `${prefSitio(cual).h}px` : '');
+      guardarSitio(cual, { plegado: p });
+    };
+    el.querySelector('[data-vs="ver"]').onclick = () => { if (el._punto) mapa().easeTo({ center: el._punto, zoom: Math.max(mapa().getZoom(), 16), duration: 900 }); };
+    el.querySelector('[data-vs="cerrar"]').onclick = () => { el.hidden = true; };
+    addEventListener('resize', () => { if (!el.hidden) ubicarVentana(el, parseFloat(el.style.left) || 0, parseFloat(el.style.top) || 0); });
+    return (ventanasSitio[cual] = el);
+  }
+  /** Cierra las dos ventanas (al limpiar la simulación). */
+  const cerrarVentanasSitio = () => Object.values(ventanasSitio).forEach((v) => { v.hidden = true; });
+
   async function infoSitio(cual, marcador) {
     const p = marcador.getLngLat().toArray();
     const res = estado.resultado;
     const esDestino = cual === 'destino';
-    estado.popupSitio?.remove();
-    const pop = new maplibregl.Popup({ closeButton: true, maxWidth: '300px', offset: 38, className: 'popup-sitio' })
-      .setLngLat(p).setHTML(`<div class="info-sitio"><b>${esDestino ? '🏁 Llegada' : '🚩 Partida'}</b><p>⏳ Buscando dirección…</p></div>`).addTo(mapa());
-    estado.popupSitio = pop;
+    const el = ventanaSitio(cual), cuerpo = el.querySelector('.vs-cuerpo');
+    const consulta = (el._consulta || 0) + 1; el._consulta = consulta;
+    el._punto = p;
+    cuerpo.innerHTML = '<div class="info-sitio"><p>⏳ Buscando dirección…</p></div>';
+    const abierta = !el.hidden;
+    el.hidden = false;
+    const pref = prefSitio(cual);
+    if (pref.left != null) ubicarVentana(el, pref.left, pref.top);
+    else if (!abierta) junteAlMarcador(el, p);
+    el.classList.remove('destello'); void el.offsetWidth; el.classList.add('destello');
+    estado.popupSitio = { remove: cerrarVentanasSitio };
     const d = await direccion(p);
     const rio = distanciaAlRio(p) * 1000;
     const lugar = [d.barrio && `Barrio ${d.barrio}`, d.comuna, d.rural].filter(Boolean).join(' · ') || 'Fuera de los barrios de la cabecera';
@@ -826,9 +924,8 @@ const Evacuacion = (() => {
       extra = `${estado.origenEsGPS ? `<p>📡 Tu ubicación real · GPS ± ${Math.round(estado.precision_m || 0)} m</p>` : ''}
         ${r?.pasos?.[0] ? `<p class="fe-ind">➡️ ${indicacion(r.pasos[0]).texto}</p>` : ''}`;
     }
-    if (!pop.isOpen()) return;
-    pop.setHTML(`<div class="info-sitio">
-      <b>${esDestino ? '🏁 Llegada' : '🚩 Partida'}</b>
+    if (el.hidden || el._consulta !== consulta) return;   // la cerraron o hay una consulta más nueva
+    cuerpo.innerHTML = (`<div class="info-sitio">
       <h4>${esDestino ? (res?.destino?.nombre || 'Destino') : (estado.nombreOrigen || 'Punto de partida')}</h4>
       <p>📍 ${d.texto}</p>
       <p>🏘️ ${lugar}</p>
@@ -836,6 +933,7 @@ const Evacuacion = (() => {
       ${extra}
       <small>${p[1].toFixed(5)}, ${p[0].toFixed(5)} · OSM · Gobernación del Valle</small>
     </div>`);
+    if (prefSitio(cual).left == null && !abierta) junteAlMarcador(el, p);   // ya con su alto real
   }
 
   /** Las rutas se ven sobre el mapa de vías (calles con nombre). Se recuerda la base previa. */
