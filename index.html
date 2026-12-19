@@ -185,13 +185,28 @@
       </div>
       <ol class="pasos-seguridad" id="evacPasos"></ol>
       <h4 class="sub">1. Punto de partida</h4>
-      <label class="campo">Desde un colegio o universidad<select id="evacInst"></select></label>
       <div class="botones">
+        <button class="btn" id="btnEvacGPS" title="Usa la ubicación real de este dispositivo (GPS o Wi‑Fi)">📡 Mi ubicación real</button>
         <button class="btn-fantasma" id="btnEvacMapa">👆 Tocar en el mapa</button>
-        <button class="btn-fantasma" id="btnEvacGPS">📡 Mi ubicación</button>
       </div>
+      <label class="campo">O desde un colegio o universidad<select id="evacInst"></select></label>
       <p class="nota">Partida: <b id="evacOrigen">sin elegir</b></p>
-      <h4 class="sub">2. Simular</h4>
+      <h4 class="sub">2. Destino</h4>
+      <div class="segmentado" id="evacDestinoModo">
+        <button data-dest="auto" class="activo" title="El sitio seguro más rápido según el escenario">🛟 Sitio seguro</button>
+        <button data-dest="inst" title="Un colegio o universidad">🏫 Institución</button>
+        <button data-dest="mapa" title="Toca el mapa donde quieres llegar">📌 En el mapa</button>
+      </div>
+      <select id="evacDestInst" hidden></select>
+      <p class="nota" id="evacDestino">Automático: el sitio seguro más rápido de alcanzar según el escenario.</p>
+      <h4 class="sub">3. ¿Cómo te mueves?</h4>
+      <div class="segmentado" id="evacModo">
+        <button data-modo="pie" class="activo">🚶 A pie</button>
+        <button data-modo="bici">🚲 Bicicleta</button>
+        <button data-modo="carro">🚗 Carro</button>
+      </div>
+      <p class="nota" id="evacModoNota"></p>
+      <h4 class="sub">4. Simular</h4>
       <div class="botones">
         <button class="btn" id="btnEvacuar" disabled>🚨 Iniciar simulacro</button>
         <button class="btn-fantasma" id="btnEvacLimpiar">🧹 Limpiar</button>

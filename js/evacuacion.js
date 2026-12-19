@@ -1,68 +1,80 @@
 /**
  * ============================================================================
- *  MÓDULO: Evacuacion — simulación interactiva de rutas de evacuación
+ *  MÓDULO: Evacuacion — rutas de evacuación con ubicación real y guía en vivo
  * ============================================================================
  *
  *  RESPONSABILIDAD
- *    Simular, con fines EDUCATIVOS, cómo evacuar a pie desde un punto de
- *    Cartago ante dos escenarios:
- *      · SISMO       → salir hacia el espacio abierto (parque) más cercano.
- *      · INUNDACIÓN  → alejarse de los cauces (ríos La Vieja, Cauca, Barbas y
- *                      quebradas) hacia un sitio fuera de la franja simulada,
- *                      prefiriendo terreno más alto.
- *    Dibuja la ruta caminable real (red de calles de OpenStreetMap), anima a
- *    un caminante sobre ella con la cámara siguiéndolo y ofrece abrir la misma
- *    ruta en Google Maps, Waze o Google Earth.
+ *    1. PARTIDA: un colegio o universidad, un punto tocado en el mapa o la
+ *       UBICACIÓN REAL del dispositivo (GPS / Wi‑Fi, con su precisión ± m).
+ *    2. DESTINO: el sitio seguro automático según el escenario
+ *         · SISMO       → espacio abierto (parque del POT) más rápido de alcanzar;
+ *         · INUNDACIÓN  → sitio fuera de la franja simulada de los ríos,
+ *                         prefiriendo terreno más alto;
+ *       o el que la persona elija (otro sitio seguro, una institución o un
+ *       punto del mapa). Si el destino elegido o la ruta quedan dentro de la
+ *       franja de inundación simulada, se ADVIERTE (no se bloquea).
+ *    3. MEDIO: a pie, en bicicleta o en carro. Se piden rutas alternativas y
+ *       se marcan la MÁS RÁPIDA y la MÁS CORTA; la persona elige cuál ver.
+ *    4. TRÁFICO: el servicio de rutas libre (OSRM) NO tiene datos de tráfico.
+ *       Por eso los tiempos se rotulan «sin tráfico» y el botón de Google
+ *       Maps / Waze abre la navegación con tráfico EN VIVO en esas apps.
+ *    5. GUÍA: «Simular recorrido» anima el trayecto con indicaciones paso a
+ *       paso; «Guiarme en vivo» sigue la posición real (watchPosition),
+ *       muestra la siguiente indicación, la distancia restante y recalcula
+ *       si la persona se sale de la ruta.
  *
- *  DEPENDENCIAS
- *    Geo (geo.js)     → distancias, distancia punto‑línea.
- *    Datos (datos.js) → espacio_publico (parques POT), instituciones, ríos.
- *    Mapa (mapa.js)   → instancia MapLibre, captura de clic, capas.
- *    App (app.js)     → toasts y pestañas.
+ *  DEPENDENCIAS  Geo, Datos, Mapa, App.
  *
  *  SERVICIOS EXTERNOS (sin clave de API)
- *    · Ruteo peatonal OSRM de FOSSGIS: https://routing.openstreetmap.de
- *      (CORS abierto; política de uso justo: una consulta por destino).
- *    · Google Maps / Waze / Google Earth: solo ENLACES PROFUNDOS (deep links),
- *      que abren la app o la web con la ruta. No se usa la API JavaScript de
- *      Google Maps porque exige clave con facturación activa.
+ *    · Ruteo OSRM de FOSSGIS: https://routing.openstreetmap.de (perfiles foot,
+ *      bike y car; CORS abierto; uso justo: solo se consulta al pulsar).
+ *    · Google Maps / Waze / Google Earth: solo ENLACES PROFUNDOS.
  *
- *  SUPUESTOS Y LIMITACIONES (se muestran también en la interfaz)
- *    · Los destinos NO son puntos de encuentro oficiales: son parques del POT
- *      (Gobernación del Valle) o instituciones mapeadas en OSM.
- *    · La franja de inundación es una SIMULACIÓN geométrica (distancia fija
- *      al cauce). NO es el mapa oficial de amenaza del POT ni un modelo
- *      hidráulico.
- *    · El tiempo de caminata lo estima OSRM (~5 km/h); en una emergencia real
- *      puede ser mayor (escombros, multitudes, niños, adultos mayores).
+ *  PRIVACIDAD
+ *    La ubicación real se usa solo en este navegador: no se guarda ni se
+ *    envía a VIVA IA (la IA solo recibe «Mi ubicación»). Para calcular la
+ *    ruta, las coordenadas sí viajan al servicio OSRM, como en cualquier
+ *    aplicación de mapas.
+ *
+ *  SUPUESTOS Y LIMITACIONES (también se muestran en la interfaz)
+ *    · Los destinos NO son puntos de encuentro oficiales.
+ *    · La franja de inundación es una SIMULACIÓN geométrica, no el mapa
+ *      oficial de amenaza del POT ni un modelo hidráulico.
+ *    · Tiempos de OSRM sin tráfico; en una emergencia real pueden ser mayores.
  * ============================================================================
  */
 const Evacuacion = (() => {
   /* ------------------------------------------------------------------------
-   * 1. CONFIGURACIÓN (todos los parámetros ajustables en un solo lugar)
+   * 1. CONFIGURACIÓN
    * ---------------------------------------------------------------------- */
+  const OSRM = 'https://routing.openstreetmap.de';
   const CONFIG = {
-    OSRM_URL: 'https://routing.openstreetmap.de/routed-foot/route/v1/foot',
-    CANDIDATOS: 3,               // destinos evaluados por ruteo (los más cercanos en línea recta)
+    PERFILES: {
+      pie: { url: `${OSRM}/routed-foot/route/v1/foot`, icono: '🚶', nombre: 'a pie', google: 'walking' },
+      bici: { url: `${OSRM}/routed-bike/route/v1/bike`, icono: '🚲', nombre: 'en bicicleta', google: 'bicycling' },
+      carro: { url: `${OSRM}/routed-car/route/v1/driving`, icono: '🚗', nombre: 'en carro', google: 'driving' },
+    },
+    CANDIDATOS: 3,               // sitios seguros evaluados con ruteo (los más cercanos en línea recta)
     FRANJA_INUNDACION_M: 250,    // ancho simulado a cada lado del cauce (m)
     MARGEN_SEGURO_M: 150,        // distancia extra fuera de la franja para un destino "seguro"
-    DURACION_ANIM_MS: 14000,     // duración de la animación del caminante
+    TIEMPO_MAX_RUTA_MS: 12000,   // si el servicio de rutas no responde, se aborta la consulta
+    RADIO_MUNICIPIO_KM: 15,      // más lejos de Cartago: se avisa que el simulacro es para Cartago
+    FUERA_DE_RUTA_M: 50,         // guía en vivo: a más de esto de la ruta se recalcula
+    LLEGADA_M: 30,               // guía en vivo: a menos de esto se considera que llegó
+    RECALCULO_MIN_MS: 20000,     // guía en vivo: tiempo mínimo entre recálculos
+    DURACION_ANIM_MS: 16000,     // animación del recorrido simulado
     DURACION_TEMBLOR_MS: 4500,   // sacudida visual del mapa en el escenario de sismo
     LAT_REF: 4.75,               // latitud de Cartago para convertir metros ↔ píxeles
   };
 
-  /** Descripción didáctica de cada escenario (se usa en la interfaz y en la IA). */
+  /** Descripción didáctica de cada escenario (interfaz e IA). */
   const ESCENARIOS = {
     sismo: {
-      nombre: 'Sismo',
-      icono: '🌎',
-      color: '#f97316',
+      nombre: 'Sismo', icono: '🌎', color: '#f97316',
       pasos: ['Durante el sismo: agáchate, cúbrete y sujétate.', 'Cuando pase: sal con calma, sin correr, por la ruta más corta.', 'Aléjate de fachadas, cables, árboles y vidrios.', 'Llega a un espacio abierto y espera instrucciones.'],
     },
     inundacion: {
-      nombre: 'Inundación',
-      icono: '🌊',
-      color: '#38bdf8',
+      nombre: 'Inundación', icono: '🌊', color: '#38bdf8',
       pasos: ['Ante lluvia fuerte prolongada, aléjate del cauce.', 'Nunca cruces calles o puentes con agua corriendo.', 'Sube a terreno más alto, lejos de la orilla.', 'Sigue solo las alertas oficiales (CMGRD, CVC, IDEAM).'],
     },
   };
@@ -72,36 +84,34 @@ const Evacuacion = (() => {
    * ---------------------------------------------------------------------- */
   const estado = {
     escenario: 'sismo',
-    origen: null,        // [lon, lat]
+    modo: 'pie',            // 'pie' | 'bici' | 'carro'
+    origen: null,           // [lon, lat]
     nombreOrigen: '',
-    resultado: null,     // última ruta calculada
-    animacion: null,     // id de requestAnimationFrame
-    animFranja: null,    // id de la animación de la franja de agua
-    marcadorOrigen: null,
-    marcadorDestino: null,
-    caminante: null,
+    origenEsGPS: false,
+    precision_m: null,
+    destinoModo: 'auto',    // 'auto' | 'elegido'
+    destino: null,          // { nombre, tipo, punto } cuando la persona lo elige
+    resultado: null,
+    animacion: null, animFranja: null,
+    marcadorOrigen: null, marcadorDestino: null, caminante: null, marcadorYo: null,
+    guia: { watchId: null, ultimoRecalculo: 0, recalculando: false },
   };
 
   const $ = (id) => document.getElementById(id);
   const mapa = () => Mapa.map;
+  const vacio = () => ({ type: 'FeatureCollection', features: [] });
+  const fmtKm = (m) => (m < 1000 ? `${Math.round(m)} m` : `${Geo.fmtNum(m / 1000, 2)} km`);
+  const fmtMin = (s) => (s < 3600 ? `${Math.max(1, Math.round(s / 60))} min` : `${Math.floor(s / 3600)} h ${Math.round((s % 3600) / 60)} min`);
 
   /* ------------------------------------------------------------------------
-   * 3. CAPAS DEL MAPA (se crean una sola vez)
+   * 3. CAPAS DEL MAPA
    * ---------------------------------------------------------------------- */
-
-  /** Convierte metros reales a ancho de línea en píxeles para un nivel de zoom. */
   function metrosAPixeles(metros, zoom) {
     const metrosPorPixel = (156543.03392 * Math.cos((CONFIG.LAT_REF * Math.PI) / 180)) / 2 ** zoom;
     return metros / metrosPorPixel;
   }
-
-  /**
-   * Expresión MapLibre de ancho de línea que representa `metros` reales en
-   * cualquier zoom (interpolación exponencial de base 2 = exacta en Mercator).
-   */
-  function anchoEnMetros(metros) {
-    return ['interpolate', ['exponential', 2], ['zoom'], 10, metrosAPixeles(metros, 10), 20, metrosAPixeles(metros, 20)];
-  }
+  /** Ancho de línea que representa `metros` reales en cualquier zoom (exacto en Mercator). */
+  const anchoEnMetros = (metros) => ['interpolate', ['exponential', 2], ['zoom'], 10, metrosAPixeles(metros, 10), 20, metrosAPixeles(metros, 20)];
 
   function crearCapas() {
     const m = mapa();
@@ -109,46 +119,51 @@ const Evacuacion = (() => {
     m.addSource('rios', { type: 'geojson', data: E.rios });
     m.addSource('parques', { type: 'geojson', data: E.espacioPublico });
     m.addSource('ruta', { type: 'geojson', data: vacio() });
+    m.addSource('precision', { type: 'geojson', data: vacio() });
 
-    // Franja simulada de inundación: la misma línea del río dibujada con un ancho en metros.
     m.addLayer({ id: 'franja-agua', type: 'line', source: 'rios', layout: { visibility: 'none', 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#0ea5e9', 'line-opacity': 0.38, 'line-width': anchoEnMetros(0), 'line-blur': 2 } });
-    m.addLayer({ id: 'rios', type: 'line', source: 'rios', paint: { 'line-color': '#38bdf8', // En MapLibre la interpolación por zoom debe ir en el nivel exterior de la expresión.
-        'line-width': ['interpolate', ['linear'], ['zoom'], 9, ['match', ['get', 'tipo'], 'river', 1.5, 0.4], 15, ['match', ['get', 'tipo'], 'river', 5, 2]], 'line-opacity': 0.9 } });
+    // En MapLibre la interpolación por zoom debe ir en el nivel exterior de la expresión.
+    m.addLayer({ id: 'rios', type: 'line', source: 'rios', paint: { 'line-color': '#38bdf8', 'line-width': ['interpolate', ['linear'], ['zoom'], 9, ['match', ['get', 'tipo'], 'river', 1.5, 0.4], 15, ['match', ['get', 'tipo'], 'river', 5, 2]], 'line-opacity': 0.9 } });
     m.addLayer({ id: 'parques', type: 'fill', source: 'parques', layout: { visibility: 'none' }, paint: { 'fill-color': '#22c55e', 'fill-opacity': 0.5, 'fill-outline-color': '#bbf7d0' } });
-    // Ruta: halo + línea + flechas animadas por desplazamiento del patrón de guiones.
-    m.addLayer({ id: 'ruta-halo', type: 'line', source: 'ruta', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 10, 'line-opacity': 0.35, 'line-blur': 2 } });
-    m.addLayer({ id: 'ruta', type: 'line', source: 'ruta', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': 5 } });
-    m.addLayer({ id: 'ruta-guiones', type: 'line', source: 'ruta', layout: { 'line-cap': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 2, 'line-dasharray': [0.5, 3] } });
+    // Círculo de precisión de la ubicación real (± m).
+    m.addLayer({ id: 'precision', type: 'fill', source: 'precision', paint: { 'fill-color': '#3b82f6', 'fill-opacity': 0.14, 'fill-outline-color': '#93c5fd' } });
+    // Rutas: las alternativas en gris (se pueden tocar), la elegida con halo, color y guiones.
+    const alt = ['!', ['get', 'sel']], sel = ['get', 'sel'];
+    m.addLayer({ id: 'ruta-alt', type: 'line', source: 'ruta', filter: alt, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#94a3b8', 'line-width': 6, 'line-opacity': 0.75 } });
+    m.addLayer({ id: 'ruta-halo', type: 'line', source: 'ruta', filter: sel, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 10, 'line-opacity': 0.35, 'line-blur': 2 } });
+    m.addLayer({ id: 'ruta', type: 'line', source: 'ruta', filter: sel, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': 5 } });
+    m.addLayer({ id: 'ruta-guiones', type: 'line', source: 'ruta', filter: sel, layout: { 'line-cap': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 2, 'line-dasharray': [0.5, 3] } });
+    m.on('click', 'ruta-alt', (e) => { const i = e.features[0]?.properties?.i; if (i != null) seleccionarRuta(+i); });
+    m.on('mouseenter', 'ruta-alt', () => { m.getCanvas().style.cursor = 'pointer'; });
+    m.on('mouseleave', 'ruta-alt', () => { m.getCanvas().style.cursor = ''; });
   }
 
-  const vacio = () => ({ type: 'FeatureCollection', features: [] });
-
   /* ------------------------------------------------------------------------
-   * 4. SELECCIÓN DE DESTINOS (lógica pura, sin interfaz: fácil de auditar)
+   * 4. SITIOS SEGUROS Y COMPROBACIONES (lógica pura, fácil de auditar)
    * ---------------------------------------------------------------------- */
-
   /** Distancia mínima (km) de un punto a cualquier cauce cargado. */
   function distanciaAlRio(p) {
     let min = Infinity;
     for (const f of Datos.estado.rios.features) min = Math.min(min, Geo.distanciaALineaKm(p, f.geometry.coordinates));
     return min;
   }
+  const limiteFranjaKm = () => CONFIG.FRANJA_INUNDACION_M / 1000;
 
-  /** Lista de posibles destinos: parques existentes del POT + instituciones educativas. */
+  /** Posibles destinos: parques existentes del POT + instituciones educativas. */
   function destinosPosibles() {
     const E = Datos.estado;
     const parques = E.espacioPublico.features
       .filter((f) => f.properties.tipo === 'Parque existente')
-      .map((f, i) => ({ nombre: `Parque ${i + 1} (espacio público POT)`, tipo: 'Parque', punto: Geo.centroide(f.geometry), area_m2: Geo.areaKm2(f.geometry) * 1e6 }));
-    const inst = E.instituciones.features.map((f) => ({ nombre: f.properties.nombre, tipo: f.properties.nivel, punto: f.geometry.coordinates, area_m2: null }));
+      .map((f, i) => ({ nombre: `Parque ${i + 1} (espacio público POT)`, tipo: 'Parque', punto: Geo.centroide(f.geometry) }));
+    const inst = E.instituciones.features.map((f) => ({ nombre: f.properties.nombre, tipo: f.properties.nivel, punto: f.geometry.coordinates }));
     return [...parques, ...inst].filter((d) => d.punto);
   }
 
   /**
-   * Elige los candidatos según el escenario.
-   *  · Sismo: espacios abiertos (parques), los más cercanos.
-   *  · Inundación: cualquier destino fuera de la franja + margen, ordenado por
-   *    cercanía; si el terreno 3D está cargado, se prefiere el de mayor altura.
+   * Sitios seguros candidatos según el escenario.
+   *  · Sismo: parques (espacio abierto), los más cercanos.
+   *  · Inundación: cualquier destino fuera de la franja + margen; se anota su
+   *    altura si el relieve 3D está cargado.
    */
   function candidatos(origen, escenario) {
     const todos = destinosPosibles().map((d) => ({ ...d, dist_km: Geo.distanciaKm(origen, d.punto) }));
@@ -160,62 +175,121 @@ const Evacuacion = (() => {
       lista = todos.filter((d) => distanciaAlRio(d.punto) > limite && d.dist_km > 0.03);
       lista.forEach((d) => { d.altura_m = mapa().queryTerrainElevation ? mapa().queryTerrainElevation(d.punto) : null; });
     }
-    lista.sort((a, b) => a.dist_km - b.dist_km);
-    return lista.slice(0, CONFIG.CANDIDATOS);
+    return lista.sort((a, b) => a.dist_km - b.dist_km).slice(0, CONFIG.CANDIDATOS);
+  }
+
+  /** Advertencias para la inundación: destino o tramos de la ruta dentro de la franja simulada. */
+  function advertencias(escenario, destino, coords) {
+    if (escenario !== 'inundacion') return [];
+    const avisos = [];
+    if (distanciaAlRio(destino.punto) < limiteFranjaKm()) avisos.push('⚠️ El destino elegido queda DENTRO de la franja de inundación simulada. Busca un sitio más alto y lejos del río.');
+    const paso = Math.max(1, Math.floor(coords.length / 60)); // muestra de ~60 puntos de la ruta
+    let tramos = 0;
+    for (let i = 0; i < coords.length; i += paso) if (distanciaAlRio(coords[i]) < limiteFranjaKm()) tramos++;
+    if (tramos) avisos.push(`⚠️ Parte de la ruta pasa por la franja simulada cerca del cauce (puentes u orillas). Nunca cruces con agua corriendo.`);
+    return avisos;
   }
 
   /* ------------------------------------------------------------------------
-   * 5. RUTEO PEATONAL (OSRM)
+   * 5. RUTEO OSRM (con alternativas y tiempo máximo)
    * ---------------------------------------------------------------------- */
+  /** Devuelve una o más rutas entre a y b ([lon,lat]) para el medio indicado. */
+  async function rutas(a, b, modo) {
+    const url = `${CONFIG.PERFILES[modo].url}/${a[0]},${a[1]};${b[0]},${b[1]}?overview=full&geometries=geojson&steps=true&alternatives=true`;
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), CONFIG.TIEMPO_MAX_RUTA_MS);
+    try {
+      const r = await fetch(url, { signal: ctrl.signal });
+      if (!r.ok) throw new Error(`Servicio de rutas: ${r.status}`);
+      const j = await r.json();
+      if (j.code !== 'Ok' || !j.routes?.length) throw new Error('No se encontró una ruta');
+      return j.routes.map((ruta) => ({ distancia_m: ruta.distance, duracion_s: ruta.duration, coords: ruta.geometry.coordinates, pasos: ruta.legs[0].steps }));
+    } catch (e) {
+      throw e.name === 'AbortError' ? new Error('El servicio de rutas tardó demasiado (revisa la conexión)') : e;
+    } finally {
+      clearTimeout(t);
+    }
+  }
 
-  /** Pide a OSRM la ruta a pie entre dos puntos [lon,lat]. */
-  async function rutaAPie(a, b) {
-    const url = `${CONFIG.OSRM_URL}/${a[0]},${a[1]};${b[0]},${b[1]}?overview=full&geometries=geojson&steps=true`;
-    const r = await fetch(url);
-    if (!r.ok) throw new Error(`Servicio de rutas: ${r.status}`);
-    const j = await r.json();
-    if (j.code !== 'Ok' || !j.routes?.length) throw new Error('No se encontró una ruta caminable');
-    const ruta = j.routes[0];
-    return { distancia_m: ruta.distance, duracion_s: ruta.duration, coords: ruta.geometry.coordinates, pasos: ruta.legs[0].steps };
+  /** Marca cuál ruta es la más rápida y cuál la más corta. */
+  function etiquetar(lista) {
+    const rapida = lista.reduce((m, r, i) => (r.duracion_s < lista[m].duracion_s ? i : m), 0);
+    const corta = lista.reduce((m, r, i) => (r.distancia_m < lista[m].distancia_m ? i : m), 0);
+    lista.forEach((r, i) => {
+      r.etiquetas = [];
+      if (i === rapida) r.etiquetas.push('Más rápida');
+      if (i === corta) r.etiquetas.push('Más corta');
+    });
+    return rapida;
   }
 
   /**
-   * Calcula la mejor evacuación: rutea a cada candidato y se queda con la de
-   * menor tiempo; en inundación, si hay altura, penaliza destinos más bajos.
+   * Calcula la evacuación.
+   *  · Destino elegido: rutas (con alternativas) hasta ese punto.
+   *  · Automático: rutea a cada sitio candidato y elige el de menor costo
+   *    (tiempo; en inundación, con premio por subir de altura).
    */
-  async function calcular(origen, escenario) {
-    const lista = candidatos(origen, escenario);
-    if (!lista.length) throw new Error('No hay destinos disponibles para este escenario');
-    const evaluados = [];
-    for (const d of lista) {
-      try { evaluados.push({ destino: d, ruta: await rutaAPie(origen, d.punto) }); } catch { /* se ignora ese candidato */ }
-    }
-    if (!evaluados.length) throw new Error('El servicio de rutas no respondió');
+  async function calcular(origen, escenario, modo) {
     const alturaOrigen = mapa().queryTerrainElevation ? mapa().queryTerrainElevation(origen) : null;
-    const costo = (e) => e.ruta.duracion_s - (escenario === 'inundacion' && e.destino.altura_m != null && alturaOrigen != null ? (e.destino.altura_m - alturaOrigen) * 6 : 0);
-    evaluados.sort((x, y) => costo(x) - costo(y));
-    const mejor = evaluados[0];
+    let destino, lista, sitios = [];
+    if (estado.destinoModo === 'elegido' && estado.destino) {
+      destino = estado.destino;
+      lista = await rutas(origen, destino.punto, modo);
+    } else {
+      const cands = candidatos(origen, escenario);
+      if (!cands.length) throw new Error('No hay sitios seguros disponibles para este escenario');
+      const evaluados = (await Promise.all(cands.map((d) => rutas(origen, d.punto, modo).then((r) => ({ destino: d, rutas: r }), () => null)))).filter(Boolean);
+      if (!evaluados.length) throw new Error('El servicio de rutas no respondió');
+      const costo = (e) => e.rutas[0].duracion_s - (escenario === 'inundacion' && e.destino.altura_m != null && alturaOrigen != null ? (e.destino.altura_m - alturaOrigen) * 6 : 0);
+      evaluados.sort((x, y) => costo(x) - costo(y));
+      ({ destino, rutas: lista } = evaluados[0]);
+      sitios = evaluados.map((e) => ({ destino: e.destino, distancia_m: e.rutas[0].distancia_m, duracion_s: e.rutas[0].duracion_s }));
+    }
+    const sel = etiquetar(lista);
     return {
-      escenario, origen, destino: mejor.destino, ...mejor.ruta,
-      altura_origen_m: alturaOrigen, alternativas: evaluados.length,
+      escenario, modo, origen, destino, rutas: lista, sel, sitios,
       origen_dist_rio_m: Math.round(distanciaAlRio(origen) * 1000),
+      avisos: advertencias(escenario, destino, lista[sel].coords),
     };
   }
 
   /* ------------------------------------------------------------------------
-   * 6. ENLACES A GOOGLE MAPS, WAZE Y GOOGLE EARTH (deep links, sin clave)
+   * 6. INDICACIONES EN ESPAÑOL (OSRM entrega tipo de maniobra, no texto)
+   * ---------------------------------------------------------------------- */
+  const GIRO = { left: 'a la izquierda', right: 'a la derecha', 'slight left': 'levemente a la izquierda', 'slight right': 'levemente a la derecha', 'sharp left': 'cerrado a la izquierda', 'sharp right': 'cerrado a la derecha', straight: 'recto', uturn: 'en U' };
+  const FLECHA = { left: '⬅️', right: '➡️', 'slight left': '↖️', 'slight right': '↗️', 'sharp left': '↙️', 'sharp right': '↘️', straight: '⬆️', uturn: '↩️' };
+  const RUMBO = ['norte', 'nororiente', 'oriente', 'suroriente', 'sur', 'suroccidente', 'occidente', 'noroccidente'];
+
+  function indicacion(paso) {
+    const m = paso.maneuver, mod = m.modifier, por = paso.name ? ` por ${paso.name}` : '';
+    let texto;
+    switch (m.type) {
+      case 'depart': texto = `Sal hacia el ${RUMBO[Math.round(m.bearing_after / 45) % 8]}${por}`; break;
+      case 'arrive': texto = 'Llegas a tu destino'; break;
+      case 'roundabout': case 'rotary': case 'exit roundabout': texto = `En la glorieta toma la ${m.exit || 1}.ª salida${por}`; break;
+      case 'continue': case 'new name': texto = `Continúa ${mod && mod !== 'straight' ? GIRO[mod] : 'recto'}${por}`; break;
+      case 'merge': texto = `Incorpórate${por}`; break;
+      default: texto = mod === 'straight' ? `Sigue recto${por}` : `Gira ${GIRO[mod] || ''}${por}`;
+    }
+    const icono = m.type === 'arrive' ? '🏁' : m.type === 'depart' ? '🚩' : m.type.includes('roundabout') || m.type === 'rotary' ? '🔄' : FLECHA[mod] || '⬆️';
+    return { icono, texto, distancia_m: paso.distance };
+  }
+
+  /* ------------------------------------------------------------------------
+   * 7. ENLACES A GOOGLE MAPS, WAZE Y GOOGLE EARTH (deep links, sin clave)
+   *    Si la partida es la ubicación real, Google Maps arranca la navegación
+   *    desde el dispositivo (dir_action=navigate), con tráfico en vivo.
    * ---------------------------------------------------------------------- */
   const enlaces = {
-    googleMaps: (o, d) => `https://www.google.com/maps/dir/?api=1&origin=${o[1]},${o[0]}&destination=${d[1]},${d[0]}&travelmode=walking`,
-    waze: (o, d) => `https://waze.com/ul?ll=${d[1]},${d[0]}&navigate=yes`,
-    googleEarth: (o, d) => `https://earth.google.com/web/@${d[1]},${d[0]},950a,900d,35y,0h,60t,0r`,
+    googleMaps: (o, d, modo, desdeGPS) => `https://www.google.com/maps/dir/?api=1${desdeGPS ? '' : `&origin=${o[1]},${o[0]}`}&destination=${d[1]},${d[0]}&travelmode=${CONFIG.PERFILES[modo].google}${desdeGPS ? '&dir_action=navigate' : ''}`,
+    waze: (d) => `https://waze.com/ul?ll=${d[1]},${d[0]}&navigate=yes`,
+    googleEarth: (d) => `https://earth.google.com/web/@${d[1]},${d[0]},950a,900d,35y,0h,60t,0r`,
   };
 
   /* ------------------------------------------------------------------------
-   * 7. ANIMACIONES (caminante, cámara, temblor y franja de agua)
+   * 8. GEOMETRÍA DE LA RUTA (posición a lo largo del trayecto)
    * ---------------------------------------------------------------------- */
-
-  /** Longitudes acumuladas (km) de una polilínea, para interpolar posiciones. */
+  /** Longitudes acumuladas (km) de una polilínea. */
   function acumulado(coords) {
     const acc = [0];
     for (let i = 1; i < coords.length; i++) acc.push(acc[i - 1] + Geo.distanciaKm(coords[i - 1], coords[i]));
@@ -229,28 +303,93 @@ const Evacuacion = (() => {
     if (i <= 0) i = 1;
     const k = (objetivo - acc[i - 1]) / (acc[i] - acc[i - 1] || 1);
     const a = coords[i - 1], b = coords[i];
-    const p = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
-    const rumbo = (Math.atan2(b[0] - a[0], b[1] - a[1]) * 180) / Math.PI;
-    return { p, rumbo };
+    return { p: [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k], rumbo: (Math.atan2(b[0] - a[0], b[1] - a[1]) * 180) / Math.PI };
   }
 
-  /** Anima al caminante sobre la ruta; la cámara lo sigue como en un recorrido 3D. */
-  function animarCaminante(res, onProgreso) {
-    cancelAnimationFrame(estado.animacion);
-    const acc = acumulado(res.coords);
+  /**
+   * Proyecta un punto sobre la ruta (plano equirectangular local, válido a
+   * escala urbana). Devuelve la distancia a la ruta (m) y lo recorrido (km).
+   */
+  function proyectar(p, coords, acc) {
+    const kx = 111.32 * Math.cos((p[1] * Math.PI) / 180), ky = 110.57; // km por grado
+    let mejor = { d: Infinity, recorrido: 0 };
+    for (let i = 1; i < coords.length; i++) {
+      const ax = (coords[i - 1][0] - p[0]) * kx, ay = (coords[i - 1][1] - p[1]) * ky;
+      const bx = (coords[i][0] - p[0]) * kx, by = (coords[i][1] - p[1]) * ky;
+      const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy || 1e-12;
+      const t = Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2));
+      const d = Math.hypot(ax + t * dx, ay + t * dy);
+      if (d < mejor.d) mejor = { d, recorrido: acc[i - 1] + t * (acc[i] - acc[i - 1]) };
+    }
+    return { distancia_m: mejor.d * 1000, recorrido_km: mejor.recorrido };
+  }
+
+  /** Para cada paso de OSRM, la distancia (km) a lo largo de la ruta donde ocurre la maniobra. */
+  function ubicarPasos(ruta, acc) {
+    ruta.pasosEn = ruta.pasos.map((s) => proyectar(s.maneuver.location, ruta.coords, acc).recorrido_km);
+  }
+
+  /* ------------------------------------------------------------------------
+   * 9. GUÍA (banner sobre el mapa) — común a la simulación y a la guía en vivo
+   * ---------------------------------------------------------------------- */
+  function banner(html) {
+    let el = $('evacGuia');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'evacGuia';
+      el.className = 'evac-guia';
+      $('mapa').appendChild(el);
+    }
+    el.innerHTML = html;
+    el.hidden = !html;
+    el.querySelector('[data-detener]')?.addEventListener('click', () => { detenerGuia(); detenerAnimacion(); banner(''); });
+  }
+
+  /** Actualiza el banner según la posición p (real o simulada) sobre la ruta elegida. */
+  function actualizarGuia(p, { enVivo = false } = {}) {
+    const res = estado.resultado; if (!res) return null;
+    const ruta = res.rutas[res.sel];
+    const acc = ruta.acc || (ruta.acc = acumulado(ruta.coords));
+    if (!ruta.pasosEn) ubicarPasos(ruta, acc);
+    const pr = proyectar(p, ruta.coords, acc);
+    const total = acc[acc.length - 1];
+    const restante_m = Math.max(0, (total - pr.recorrido_km) * 1000);
+    const k = ruta.pasosEn.findIndex((d) => d > pr.recorrido_km + 0.005);
+    const siguiente = k >= 0 ? indicacion(ruta.pasos[k]) : indicacion(ruta.pasos[ruta.pasos.length - 1]);
+    const hasta_m = k >= 0 ? (ruta.pasosEn[k] - pr.recorrido_km) * 1000 : restante_m;
+    const tRest = ruta.duracion_s * (restante_m / (total * 1000 || 1));
+    banner(`
+      <div class="eg-flecha">${siguiente.icono}</div>
+      <div class="eg-texto"><b>${siguiente.texto}</b><small>en ${fmtKm(hasta_m)} · faltan ${fmtKm(restante_m)} · ~${fmtMin(tRest)} ${enVivo ? '· 📡 GPS real' : '· simulación'}</small></div>
+      <button data-detener title="Detener la guía" aria-label="Detener la guía">✕</button>`);
+    return { ...pr, restante_m };
+  }
+
+  /* ------------------------------------------------------------------------
+   * 10. ANIMACIONES (recorrido simulado, temblor, franja de agua)
+   * ---------------------------------------------------------------------- */
+  function detenerAnimacion() { cancelAnimationFrame(estado.animacion); estado.animacion = null; }
+
+  /** Anima el recorrido elegido; la cámara lo sigue y el banner da las indicaciones. */
+  function animarRecorrido(res, onProgreso) {
+    detenerAnimacion();
+    detenerGuia();
+    const ruta = res.rutas[res.sel];
+    const acc = ruta.acc || (ruta.acc = acumulado(ruta.coords));
     const el = document.createElement('div');
     el.className = 'caminante';
-    el.textContent = '🚶';
+    el.textContent = CONFIG.PERFILES[res.modo].icono;
     estado.caminante?.remove();
-    estado.caminante = new maplibregl.Marker({ element: el }).setLngLat(res.coords[0]).addTo(mapa());
-    let rumboSuave = mapa().getBearing();
+    estado.caminante = new maplibregl.Marker({ element: el }).setLngLat(ruta.coords[0]).addTo(mapa());
+    let rumboSuave = mapa().getBearing(), ultimoBanner = 0;
     const t0 = performance.now();
     const paso = (ahora) => {
       const t = Math.min(1, (ahora - t0) / CONFIG.DURACION_ANIM_MS);
-      const { p, rumbo } = puntoEn(res.coords, acc, t);
+      const { p, rumbo } = puntoEn(ruta.coords, acc, t);
       estado.caminante.setLngLat(p);
       rumboSuave += ((((rumbo - rumboSuave) % 360) + 540) % 360 - 180) * 0.04; // giro suave de cámara
-      mapa().jumpTo({ center: p, bearing: rumboSuave, pitch: 62, zoom: 16.6 });
+      mapa().jumpTo({ center: p, bearing: rumboSuave, pitch: 62, zoom: res.modo === 'carro' ? 15.6 : 16.6 });
+      if (ahora - ultimoBanner > 250) { actualizarGuia(p); ultimoBanner = ahora; }
       onProgreso?.(t);
       if (t < 1) estado.animacion = requestAnimationFrame(paso);
       else llegada(res);
@@ -259,9 +398,9 @@ const Evacuacion = (() => {
   }
 
   function llegada(res) {
-    estado.caminante.getElement().textContent = '✅';
+    if (estado.caminante) estado.caminante.getElement().textContent = '✅';
     mapa().easeTo({ pitch: 45, zoom: 15.4, duration: 1800 });
-    App.toast(`Llegaste a ${res.destino.nombre}. ${ESCENARIOS[res.escenario].pasos[3]}`, 5000);
+    banner(`<div class="eg-flecha">🏁</div><div class="eg-texto"><b>Llegaste a ${res.destino.nombre}</b><small>${ESCENARIOS[res.escenario].pasos[3]}</small></div><button data-detener aria-label="Cerrar">✕</button>`);
   }
 
   /** Sacudida visual del mapa (respeta "reducir movimiento" del sistema). */
@@ -287,7 +426,82 @@ const Evacuacion = (() => {
   }
 
   /* ------------------------------------------------------------------------
-   * 8. DIBUJO DE RESULTADOS
+   * 11. UBICACIÓN REAL Y GUÍA EN VIVO
+   * ---------------------------------------------------------------------- */
+  const ERRORES_GPS = {
+    1: 'Permiso de ubicación denegado. Actívalo en el candado 🔒 de la barra de direcciones y vuelve a intentar.',
+    2: 'No se pudo determinar tu ubicación (sin señal GPS ni Wi‑Fi). Toca el mapa para elegir tu punto.',
+    3: 'La ubicación tardó demasiado. Intenta de nuevo o toca el mapa para elegir tu punto.',
+  };
+
+  /** Dibuja el punto azul y el círculo de precisión de la ubicación real. */
+  function dibujarYo(p, precision_m) {
+    if (!estado.marcadorYo) {
+      const el = document.createElement('div');
+      el.className = 'punto-yo';
+      estado.marcadorYo = new maplibregl.Marker({ element: el }).setLngLat(p).addTo(mapa());
+    } else estado.marcadorYo.setLngLat(p);
+    const r = Math.min(Math.max(precision_m || 0, 5), 3000) / 1000;
+    mapa().getSource('precision')?.setData({ type: 'Feature', geometry: Geo.circulo(p, r, 48), properties: {} });
+  }
+
+  /** Pide la ubicación real una vez (botón 📡 Mi ubicación). */
+  function usarMiUbicacion() {
+    if (!navigator.geolocation) { App.toast('Este navegador no permite obtener la ubicación.'); return Promise.resolve(false); }
+    App.toast('📡 Buscando tu ubicación…', 2500);
+    return new Promise((ok) => navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const p = [pos.coords.longitude, pos.coords.latitude];
+        estado.precision_m = pos.coords.accuracy;
+        fijarOrigen(p, 'Mi ubicación', { gps: true });
+        dibujarYo(p, pos.coords.accuracy);
+        const lejos = Geo.distanciaKm(p, Datos.CARTAGO);
+        if (lejos > CONFIG.RADIO_MUNICIPIO_KM) App.toast(`Estás a ${Geo.fmtNum(lejos, 0)} km de Cartago. Los sitios seguros de la app son de Cartago: elige un destino en el mapa o una institución.`, 7000);
+        mapa().flyTo({ center: p, zoom: 15.5, pitch: 50 });
+        ok(true);
+      },
+      (e) => { App.toast(ERRORES_GPS[e.code] || 'No se pudo obtener tu ubicación.', 6000); ok(false); },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 },
+    ));
+  }
+
+  /** Guía en vivo: sigue la posición real, da indicaciones y recalcula si te sales de la ruta. */
+  function guiarEnVivo() {
+    if (!estado.resultado) return;
+    if (!navigator.geolocation) { App.toast('Este navegador no permite obtener la ubicación.'); return; }
+    detenerAnimacion();
+    detenerGuia();
+    estado.caminante?.remove(); estado.caminante = null;
+    banner('<div class="eg-flecha">📡</div><div class="eg-texto"><b>Buscando tu posición…</b><small>Permite el acceso a la ubicación y camina con cuidado.</small></div><button data-detener aria-label="Detener">✕</button>');
+    estado.guia.watchId = navigator.geolocation.watchPosition(async (pos) => {
+      const p = [pos.coords.longitude, pos.coords.latitude];
+      dibujarYo(p, pos.coords.accuracy);
+      const g = actualizarGuia(p, { enVivo: true });
+      if (!g) return;
+      mapa().easeTo({ center: p, zoom: 17, pitch: 55, bearing: Number.isFinite(pos.coords.heading) ? pos.coords.heading : mapa().getBearing(), duration: 800 });
+      if (g.restante_m < CONFIG.LLEGADA_M) { detenerGuia(); llegada(estado.resultado); return; }
+      const ahora = Date.now();
+      if (g.distancia_m > CONFIG.FUERA_DE_RUTA_M && pos.coords.accuracy < 60 && !estado.guia.recalculando && ahora - estado.guia.ultimoRecalculo > CONFIG.RECALCULO_MIN_MS) {
+        estado.guia.recalculando = true; estado.guia.ultimoRecalculo = ahora;
+        App.toast('↪️ Te saliste de la ruta: recalculando…');
+        try {
+          const res = estado.resultado;
+          const nuevas = await rutas(p, res.destino.punto, res.modo);
+          res.sel = etiquetar(nuevas); res.rutas = nuevas; res.origen = p;
+          dibujar(res, false); pintarResultado(res);
+        } catch { /* se sigue con la ruta anterior */ }
+        estado.guia.recalculando = false;
+      }
+    }, (e) => { App.toast(ERRORES_GPS[e.code] || 'Se perdió la ubicación.', 6000); detenerGuia(); banner(''); }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
+  }
+
+  function detenerGuia() {
+    if (estado.guia.watchId != null) navigator.geolocation.clearWatch(estado.guia.watchId);
+    estado.guia.watchId = null;
+  }
+
+  /* ------------------------------------------------------------------------
+   * 12. DIBUJO DE RESULTADOS
    * ---------------------------------------------------------------------- */
   function pin(lnglat, clase, texto) {
     const el = document.createElement('div');
@@ -296,69 +510,132 @@ const Evacuacion = (() => {
     return new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat(lnglat).addTo(mapa());
   }
 
-  function dibujar(res) {
+  function dibujar(res, encuadrar = true) {
     const color = ESCENARIOS[res.escenario].color;
-    mapa().getSource('ruta').setData({ type: 'FeatureCollection', features: [{ type: 'Feature', geometry: { type: 'LineString', coordinates: res.coords }, properties: { color } }] });
+    // Las alternativas primero y la elegida al final (queda encima).
+    const feats = res.rutas.map((r, i) => ({ type: 'Feature', geometry: { type: 'LineString', coordinates: r.coords }, properties: { color, sel: i === res.sel, i } }));
+    feats.sort((a, b) => a.properties.sel - b.properties.sel);
+    mapa().getSource('ruta').setData({ type: 'FeatureCollection', features: feats });
     estado.marcadorDestino?.remove();
-    estado.marcadorDestino = pin(res.destino.punto, 'destino', res.escenario === 'sismo' ? '🟢 Espacio abierto' : '⛰️ Zona más segura');
-    const lons = res.coords.map((c) => c[0]), lats = res.coords.map((c) => c[1]);
+    const rotulo = res.destino.tipo === 'Elegido' ? '📌 Tu destino' : res.escenario === 'sismo' ? '🟢 Espacio abierto' : '⛰️ Zona más segura';
+    estado.marcadorDestino = pin(res.destino.punto, 'destino', rotulo);
+    if (!encuadrar) return;
+    const todas = res.rutas.flatMap((r) => r.coords);
+    const lons = todas.map((c) => c[0]), lats = todas.map((c) => c[1]);
     mapa().fitBounds([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]], { padding: 120, pitch: 50, duration: 1500, maxZoom: 16.5 });
   }
 
-  /** Resumen en el panel: métricas, pasos de seguridad, enlaces externos. */
+  function seleccionarRuta(i) {
+    const res = estado.resultado; if (!res || !res.rutas[i]) return;
+    res.sel = i;
+    res.avisos = advertencias(res.escenario, res.destino, res.rutas[i].coords);
+    detenerAnimacion();
+    dibujar(res, false);
+    pintarResultado(res);
+  }
+
+  /** Resumen en el panel: rutas, sitios, avisos, enlaces e indicaciones. */
   function pintarResultado(res) {
-    const esc = ESCENARIOS[res.escenario];
-    const min = Math.max(1, Math.round(res.duracion_s / 60));
-    const o = res.origen, d = res.destino.punto;
+    const esc = ESCENARIOS[res.escenario], perfil = CONFIG.PERFILES[res.modo];
+    const r = res.rutas[res.sel];
+    const o = res.origen, d = res.destino.punto, gps = estado.origenEsGPS;
     $('evacResultado').innerHTML = `
       <div class="resultados">
         <div><small>Destino</small><b class="corto">${res.destino.nombre}</b></div>
-        <div><small>Distancia a pie</small><b>${Geo.fmtNum(res.distancia_m / 1000, 2)} km</b></div>
-        <div><small>Tiempo estimado</small><b>${min} min</b></div>
-        <div><small>${res.escenario === 'inundacion' ? 'Tu punto está a' : 'Rutas evaluadas'}</small><b>${res.escenario === 'inundacion' ? `${Geo.fmtNum(res.origen_dist_rio_m, 0)} m del cauce` : res.alternativas}</b></div>
+        <div><small>Distancia ${perfil.nombre}</small><b>${fmtKm(r.distancia_m)}</b></div>
+        <div><small>Tiempo sin tráfico</small><b>${fmtMin(r.duracion_s)}</b></div>
+        <div><small>${res.escenario === 'inundacion' ? 'Tu punto está a' : 'Rutas encontradas'}</small><b>${res.escenario === 'inundacion' ? `${Geo.fmtNum(res.origen_dist_rio_m, 0)} m del cauce` : res.rutas.length}</b></div>
       </div>
+      ${res.avisos.map((a) => `<p class="aviso-evac">${a}</p>`).join('')}
+      ${res.rutas.length > 1 ? `<h5 class="sub-evac">Rutas alternativas <small>(toca una o tócala en el mapa)</small></h5>
+      <div class="rutas-evac">${res.rutas.map((x, i) => `
+        <button data-ruta="${i}" class="${i === res.sel ? 'activo' : ''}"><b>Ruta ${i + 1}</b>${x.etiquetas.map((e) => `<span class="chip-evac">${e}</span>`).join('')}<small>${fmtKm(x.distancia_m)} · ${fmtMin(x.duracion_s)}</small></button>`).join('')}</div>` : ''}
+      ${res.sitios.length > 1 ? `<h5 class="sub-evac">Otros sitios seguros evaluados</h5>
+      <div class="rutas-evac">${res.sitios.map((s, i) => `
+        <button data-sitio="${i}" class="${s.destino === res.destino ? 'activo' : ''}"><b class="corto">${s.destino.nombre}</b><small>${fmtKm(s.distancia_m)} · ${fmtMin(s.duracion_s)}</small></button>`).join('')}</div>` : ''}
       <div class="barra-progreso" title="Avance del recorrido simulado"><i id="evacProgreso"></i></div>
-      <p class="nota">${esc.icono} Recuerda: ${esc.pasos[2]}</p>
       <div class="botones">
-        <a class="btn-fantasma" target="_blank" rel="noopener" href="${enlaces.googleMaps(o, d)}">🗺️ Google Maps</a>
-        <a class="btn-fantasma" target="_blank" rel="noopener" href="${enlaces.waze(o, d)}">🚙 Waze</a>
-        <a class="btn-fantasma" target="_blank" rel="noopener" href="${enlaces.googleEarth(o, d)}">🌍 Google Earth</a>
-        <button class="btn-fantasma" id="evacRepetir">🔁 Repetir recorrido</button>
+        <button class="btn" id="evacRepetir">▶ Simular recorrido</button>
+        <button class="btn-fantasma" id="evacEnVivo" title="Sigue tu posición real con el GPS del celular">🧭 Guiarme en vivo</button>
       </div>
-      <p class="fuente-pie">Ruta: OSRM sobre calles de © OpenStreetMap. Destinos: parques del POT (Gobernación del Valle) e instituciones (OSM); no son puntos de encuentro oficiales.${res.escenario === 'inundacion' ? ` Franja de ${CONFIG.FRANJA_INUNDACION_M} m: simulación geométrica, no el mapa oficial de amenaza.` : ''}</p>`;
-    $('evacRepetir').onclick = () => animarCaminante(res, progreso);
+      <p class="nota">🚦 Los tiempos de esta app son <b>sin tráfico</b> (OSRM). Para tráfico en vivo, cierres y la ruta más rápida del momento, abre:</p>
+      <div class="botones">
+        <a class="btn-fantasma" target="_blank" rel="noopener" href="${enlaces.googleMaps(o, d, res.modo, gps)}">🗺️ Google Maps ${gps ? '(navegar)' : ''}</a>
+        <a class="btn-fantasma" target="_blank" rel="noopener" href="${enlaces.waze(d)}" title="Waze siempre sale desde donde está tu celular y calcula en carro">🚙 Waze (desde donde estás)</a>
+        <a class="btn-fantasma" target="_blank" rel="noopener" href="${enlaces.googleEarth(d)}">🌍 Google Earth</a>
+      </div>
+      <details class="pasos-evac"><summary>🧭 Indicaciones paso a paso (${r.pasos.length})</summary>
+        <ol>${r.pasos.map((p) => { const x = indicacion(p); return `<li><span>${x.icono}</span>${x.texto}${x.distancia_m > 0 ? ` <small>· ${fmtKm(x.distancia_m)}</small>` : ''}</li>`; }).join('')}</ol>
+      </details>
+      <p class="nota">${esc.icono} Recuerda: ${esc.pasos[2]}${res.modo !== 'pie' && res.escenario === 'sismo' ? ' Tras un sismo, sal primero a pie; el vehículo solo después, si las vías están despejadas.' : ''}</p>
+      <p class="fuente-pie">Rutas: OSRM (FOSSGIS) sobre calles de © OpenStreetMap, sin tráfico. Destinos: parques del POT (Gobernación del Valle) e instituciones (OSM); no son puntos de encuentro oficiales.${res.escenario === 'inundacion' ? ` Franja de ${CONFIG.FRANJA_INUNDACION_M} m: simulación geométrica, no el mapa oficial de amenaza.` : ''} Tu ubicación no se guarda ni se envía a la IA.</p>`;
+    $('evacRepetir').onclick = () => animarRecorrido(res, progreso);
+    $('evacEnVivo').onclick = guiarEnVivo;
+    $('evacResultado').querySelectorAll('[data-ruta]').forEach((b) => { b.onclick = () => seleccionarRuta(+b.dataset.ruta); });
+    $('evacResultado').querySelectorAll('[data-sitio]').forEach((b) => {
+      b.onclick = () => { const s = res.sitios[+b.dataset.sitio]; elegirDestino({ ...s.destino }, { conservarTipo: true }); simular(res.escenario).catch(() => {}); };
+    });
   }
 
   const progreso = (t) => { const b = $('evacProgreso'); if (b) b.style.width = `${(t * 100).toFixed(1)}%`; };
 
   /* ------------------------------------------------------------------------
-   * 9. FLUJO PRINCIPAL
+   * 13. FLUJO PRINCIPAL
    * ---------------------------------------------------------------------- */
-
   /** Fija el punto de partida y coloca su marcador. */
-  function fijarOrigen(lnglat, nombre = 'Punto elegido') {
+  function fijarOrigen(lnglat, nombre = 'Punto elegido', { gps = false } = {}) {
     estado.origen = [lnglat[0], lnglat[1]];
     estado.nombreOrigen = nombre;
+    estado.origenEsGPS = gps;
+    if (!gps) { estado.marcadorYo?.remove(); estado.marcadorYo = null; mapa().getSource('precision')?.setData(vacio()); }
     estado.marcadorOrigen?.remove();
-    estado.marcadorOrigen = pin(estado.origen, 'origen', '📍 Partida');
-    $('evacOrigen').textContent = `${nombre} (${lnglat[1].toFixed(4)}, ${lnglat[0].toFixed(4)})`;
+    estado.marcadorOrigen = pin(estado.origen, 'origen', gps ? '📍 Estás aquí' : '📍 Partida');
+    $('evacOrigen').innerHTML = gps
+      ? `Tu ubicación real <small>(± ${Math.round(estado.precision_m)} m)</small> · <button class="enlace" id="evacCorregir">corregir tocando el mapa</button>`
+      : `${nombre}`;
+    $('evacCorregir')?.addEventListener('click', () => { App.toast('Toca el mapa en el lugar exacto donde estás.'); Mapa.capturarClic((ll) => fijarOrigen([ll.lng, ll.lat], 'Mi ubicación (corregida)')); });
     $('btnEvacuar').disabled = false;
   }
 
-  /** Limpia rutas, marcadores y animaciones. */
+  /** Destino: 'auto' (sitio seguro) o uno elegido { nombre, tipo, punto }. */
+  function elegirDestino(destino, { conservarTipo = false } = {}) {
+    if (!destino) {
+      estado.destinoModo = 'auto'; estado.destino = null;
+      $('evacDestino').textContent = 'Automático: el sitio seguro más rápido de alcanzar según el escenario.';
+    } else {
+      estado.destinoModo = 'elegido';
+      estado.destino = { ...destino, tipo: conservarTipo ? destino.tipo : destino.tipo || 'Elegido' };
+      $('evacDestino').textContent = `Elegido: ${estado.destino.nombre}`;
+    }
+    // Botón activo: sitio seguro (automático o uno de los evaluados), institución o punto del mapa.
+    const boton = !destino || conservarTipo ? 'auto' : destino.tipo === 'Elegido' ? 'mapa' : 'inst';
+    document.querySelectorAll('#evacDestinoModo button').forEach((b) => b.classList.toggle('activo', b.dataset.dest === boton));
+  }
+
+  function seleccionarModo(m) {
+    estado.modo = CONFIG.PERFILES[m] ? m : 'pie';
+    document.querySelectorAll('#evacModo button').forEach((b) => b.classList.toggle('activo', b.dataset.modo === estado.modo));
+    $('evacModoNota').textContent = estado.modo === 'pie'
+      ? 'Recomendado en una emergencia: a pie evitas trancones y llegas a espacios abiertos.'
+      : `Ruta ${CONFIG.PERFILES[estado.modo].nombre}: útil para llegar a un destino que eliges. En emergencia real, no uses vehículo en calles inundadas ni bloquees vías de socorro.`;
+  }
+
+  /** Limpia rutas, marcadores, animaciones y guía. */
   function limpiar() {
-    cancelAnimationFrame(estado.animacion);
+    detenerAnimacion();
+    detenerGuia();
     cancelAnimationFrame(estado.animFranja);
     mapa().getSource('ruta')?.setData(vacio());
     mapa().setLayoutProperty('franja-agua', 'visibility', 'none');
     ['marcadorDestino', 'caminante'].forEach((k) => { estado[k]?.remove(); estado[k] = null; });
+    banner('');
     $('evacResultado').innerHTML = '';
   }
 
   /**
    * Ejecuta la simulación completa (también la invoca VIVA IA).
    * @param {'sismo'|'inundacion'} escenario
-   * @returns {Promise<object>} resumen serializable para la IA
+   * @returns {Promise<object>} resumen serializable para la IA (sin coordenadas del usuario)
    */
   async function simular(escenario = estado.escenario) {
     if (!estado.origen) throw new Error('Primero elige un punto de partida');
@@ -367,29 +644,33 @@ const Evacuacion = (() => {
     seleccionarEscenario(escenario);
     limpiar();
     $('btnEvacuar').disabled = true;
-    $('evacResultado').innerHTML = '<p class="nota">⏳ Calculando la ruta caminable más rápida…</p>';
+    $('evacResultado').innerHTML = `<p class="nota">⏳ Calculando rutas ${CONFIG.PERFILES[estado.modo].nombre}…</p>`;
     try {
       if (escenario === 'sismo') {
         App.toast('🌎 ¡Está temblando! Agáchate, cúbrete y sujétate…', CONFIG.DURACION_TEMBLOR_MS);
-        await Promise.all([temblor(), calcular(estado.origen, escenario).then((r) => { estado.resultado = r; })]);
+        await Promise.all([temblor(), calcular(estado.origen, escenario, estado.modo).then((r) => { estado.resultado = r; })]);
       } else {
         App.toast('🌊 Lluvia intensa: el río sube. Aléjate del cauce.', 3500);
         mapa().flyTo({ center: estado.origen, zoom: 14, pitch: 55, duration: 1500 });
         crecerFranja();
-        estado.resultado = await calcular(estado.origen, escenario);
+        estado.resultado = await calcular(estado.origen, escenario, estado.modo);
       }
       const res = estado.resultado;
       dibujar(res);
       pintarResultado(res);
-      setTimeout(() => animarCaminante(res, progreso), 1700);
+      setTimeout(() => animarRecorrido(res, progreso), 1700);
+      const r = res.rutas[res.sel];
       return {
-        tipo: 'SIMULACIÓN educativa', escenario: ESCENARIOS[escenario].nombre, origen: estado.nombreOrigen,
-        destino: res.destino.nombre, tipo_destino: res.destino.tipo, distancia_km: +(res.distancia_m / 1000).toFixed(2),
-        tiempo_min: Math.round(res.duracion_s / 60), distancia_origen_al_cauce_m: res.origen_dist_rio_m,
+        tipo: 'SIMULACIÓN educativa', escenario: ESCENARIOS[escenario].nombre, medio: CONFIG.PERFILES[res.modo].nombre,
+        origen: estado.nombreOrigen, destino: res.destino.nombre, tipo_destino: res.destino.tipo,
+        distancia_km: +(r.distancia_m / 1000).toFixed(2), tiempo_min_sin_trafico: Math.round(r.duracion_s / 60),
+        rutas_alternativas: res.rutas.map((x) => ({ km: +(x.distancia_m / 1000).toFixed(2), min: Math.round(x.duracion_s / 60), etiquetas: x.etiquetas })),
+        distancia_origen_al_cauce_m: res.origen_dist_rio_m, advertencias: res.avisos,
+        nota: 'Tiempos sin tráfico. En la app hay botones para abrir la ruta en Google Maps o Waze con tráfico en vivo, y para guiarse con el GPS real.',
         advertencia: 'Destinos no oficiales; franja de inundación hipotética; consultar el plan escolar y municipal de gestión del riesgo.',
       };
     } catch (e) {
-      $('evacResultado').innerHTML = `<p class="nota">❌ ${e.message}. Prueba otro punto de partida.</p>`;
+      $('evacResultado').innerHTML = `<p class="nota">❌ ${e.message}. Prueba otro punto de partida o destino.</p>`;
       throw e;
     } finally {
       $('btnEvacuar').disabled = false;
@@ -397,7 +678,7 @@ const Evacuacion = (() => {
   }
 
   /* ------------------------------------------------------------------------
-   * 10. INTERFAZ (pestaña 🚨 Evacuar)
+   * 14. INTERFAZ (pestaña 🚨 Evacuar)
    * ---------------------------------------------------------------------- */
   function seleccionarEscenario(e) {
     estado.escenario = e;
@@ -405,38 +686,73 @@ const Evacuacion = (() => {
     $('evacPasos').innerHTML = ESCENARIOS[e].pasos.map((p) => `<li>${p}</li>`).join('');
   }
 
+  const normalizar = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const buscarInstitucion = (nombre) => Datos.estado.instituciones.features.find((x) => normalizar(x.properties.nombre).includes(normalizar(nombre)));
+
   /** Busca una institución por nombre aproximado y la usa como origen. */
   function origenDesdeInstitucion(nombre) {
-    const n = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-    const f = Datos.estado.instituciones.features.find((x) => n(x.properties.nombre).includes(n(nombre)));
+    const f = buscarInstitucion(nombre);
     if (!f) return null;
     fijarOrigen(f.geometry.coordinates, f.properties.nombre);
     return f.properties.nombre;
   }
 
+  /** Busca una institución por nombre y la usa como destino. */
+  function destinoDesdeInstitucion(nombre) {
+    const f = buscarInstitucion(nombre);
+    if (!f) return null;
+    elegirDestino({ nombre: f.properties.nombre, tipo: f.properties.nivel || 'Institución', punto: f.geometry.coordinates });
+    return f.properties.nombre;
+  }
+
+  /** Configuración desde VIVA IA: medio de transporte y destino opcionales. */
+  function configurar({ modo, destino } = {}) {
+    if (modo) seleccionarModo(modo);
+    if (destino === '' || destino == null) return { ok: true };
+    if (/seguro|auto/i.test(destino)) { elegirDestino(null); return { ok: true }; }
+    return destinoDesdeInstitucion(destino) ? { ok: true } : { ok: false, error: `No encontré «${destino}» entre las instituciones` };
+  }
+
   function conectar() {
     crearCapas();
-    const sel = $('evacInst');
-    sel.innerHTML = '<option value="">— Elegir colegio o universidad —</option>' + Datos.estado.instituciones.features
+    const opciones = '<option value="">— Elegir colegio o universidad —</option>' + Datos.estado.instituciones.features
       .map((f) => f.properties.nombre).sort((a, b) => a.localeCompare(b, 'es')).map((n) => `<option>${n}</option>`).join('');
+    const sel = $('evacInst');
+    sel.innerHTML = opciones;
     sel.onchange = () => { if (sel.value) { origenDesdeInstitucion(sel.value); mapa().flyTo({ center: estado.origen, zoom: 15.5, pitch: 50 }); } };
+    const selD = $('evacDestInst');
+    selD.innerHTML = opciones.replace('Elegir colegio o universidad', 'Destino: colegio o universidad');
+    selD.onchange = () => { if (selD.value) destinoDesdeInstitucion(selD.value); };
+
     document.querySelectorAll('#evacEscenario button').forEach((b) => { b.onclick = () => seleccionarEscenario(b.dataset.esc); });
+    document.querySelectorAll('#evacModo button').forEach((b) => { b.onclick = () => seleccionarModo(b.dataset.modo); });
+    document.querySelectorAll('#evacDestinoModo button').forEach((b) => {
+      b.onclick = () => {
+        selD.hidden = b.dataset.dest !== 'inst';
+        if (b.dataset.dest === 'auto') elegirDestino(null);
+        else if (b.dataset.dest === 'mapa') {
+          App.toast('Toca el mapa en el lugar al que quieres llegar.');
+          Mapa.capturarClic((ll) => {
+            elegirDestino({ nombre: 'Punto elegido en el mapa', tipo: 'Elegido', punto: [ll.lng, ll.lat] });
+            estado.marcadorDestino?.remove();
+            estado.marcadorDestino = pin([ll.lng, ll.lat], 'destino', '📌 Tu destino');
+          });
+        }
+        document.querySelectorAll('#evacDestinoModo button').forEach((x) => x.classList.toggle('activo', x === b));
+      };
+    });
     $('btnEvacMapa').onclick = () => {
       App.toast('Toca el mapa para elegir tu punto de partida.');
       Mapa.capturarClic((ll) => fijarOrigen([ll.lng, ll.lat]));
     };
-    $('btnEvacGPS').onclick = () => {
-      if (!navigator.geolocation) return App.toast('Este navegador no permite ubicación.');
-      navigator.geolocation.getCurrentPosition(
-        (p) => { fijarOrigen([p.coords.longitude, p.coords.latitude], 'Mi ubicación'); mapa().flyTo({ center: estado.origen, zoom: 15.5 }); },
-        () => App.toast('No se pudo obtener tu ubicación (requiere permiso y HTTPS).'));
-    };
+    $('btnEvacGPS').onclick = () => usarMiUbicacion();
     $('btnEvacuar').onclick = () => simular().catch(() => {});
     $('btnEvacLimpiar').onclick = limpiar;
     $('chkParques').onchange = (e) => mapa().setLayoutProperty('parques', 'visibility', e.target.checked ? 'visible' : 'none');
     seleccionarEscenario('sismo');
+    seleccionarModo('pie');
   }
 
   /* API pública */
-  return { conectar, simular, fijarOrigen, origenDesdeInstitucion, limpiar, CONFIG, ESCENARIOS };
+  return { conectar, simular, fijarOrigen, origenDesdeInstitucion, destinoDesdeInstitucion, configurar, usarMiUbicacion, guiarEnVivo, limpiar, CONFIG, ESCENARIOS };
 })();

@@ -60,10 +60,12 @@ const IA = (() => {
     { name: 'explicar_tema', description: 'Abre en la pestaña 🔬 Ciencia la tarjeta científica de un tema y devuelve su resumen, lo esencial y un DATO EN VIVO calculado con datos reales. Úsala para explicar sismos, fallas geológicas, El Niño/La Niña, vendavales, deslizamientos, inundaciones o calor y radiación UV.',
       parameters: { type: 'object', properties: {
         tema: { type: 'string', description: 'sismos | fallas | enso | vendavales | deslizamientos | inundaciones | calor' } }, required: ['tema'] } },
-    { name: 'simular_evacuacion', description: 'Simula en el mapa la evacuación a pie desde un colegio o universidad de Cartago ante un sismo (hacia el parque más cercano) o una inundación (lejos de los ríos). Anima el recorrido y devuelve distancia y tiempo. Es una simulación educativa, no un plan oficial.',
+    { name: 'simular_evacuacion', description: 'Simula en el mapa la evacuación desde un colegio o universidad de Cartago (o desde el punto o la ubicación real ya elegidos) ante un sismo (hacia el espacio abierto más cercano) o una inundación (lejos de los ríos). Puede ir a pie, en bicicleta o en carro, y hacia un sitio seguro automático o hacia una institución de destino. Calcula rutas alternativas (más rápida y más corta, sin tráfico), anima el recorrido con indicaciones y ofrece abrirlo en Google Maps o Waze con tráfico en vivo. Es una simulación educativa, no un plan oficial.',
       parameters: { type: 'object', properties: {
         escenario: { type: 'string', description: 'sismo | inundacion' },
-        institucion: { type: 'string', description: 'Nombre del colegio o universidad de partida; vacío = usar el punto ya elegido' } }, required: ['escenario'] } },
+        institucion: { type: 'string', description: 'Nombre del colegio o universidad de partida; vacío = usar el punto ya elegido' },
+        modo: { type: 'string', description: 'pie | bici | carro (por defecto pie, lo recomendado en emergencias)' },
+        destino: { type: 'string', description: 'Nombre de una institución de destino, o «seguro» para el sitio seguro automático; vacío = sin cambios' } }, required: ['escenario'] } },
     { name: 'preparar_aviso', description: 'Abre la pestaña Avisos y redacta un comunicado para la comunidad educativa con los datos reales del día, listo para enviar por WhatsApp o correo (el docente revisa y decide si lo envía).',
       parameters: { type: 'object', properties: {
         institucion: { type: 'string', description: 'Nombre del colegio o universidad de Cartago; vacío = todas' },
@@ -182,8 +184,10 @@ const IA = (() => {
       return { coincidencias: b.slice(0, 5).map((x) => ({ barrio: x.properties.nombre, comuna: x.properties.comuna })) };
     },
     explicar_tema: ({ tema }) => ({ ...Ciencia.abrirTema(String(tema || '').toLowerCase(), { mostrar: false }), nota: 'La tarjeta queda abierta en la pestaña 🔬 Ciencia; invita al usuario a verla.' }),
-    simular_evacuacion: async ({ escenario, institucion }) => {
+    simular_evacuacion: async ({ escenario, institucion, modo, destino }) => {
       if (institucion && !Evacuacion.origenDesdeInstitucion(institucion)) return { ok: false, error: `No encontré la institución "${institucion}"` };
+      const conf = Evacuacion.configurar({ modo, destino });
+      if (!conf.ok) return conf;
       return Evacuacion.simular(escenario === 'inundacion' ? 'inundacion' : 'sismo');
     },
     preparar_aviso: (a) => {
@@ -412,7 +416,7 @@ Reglas:
     volar_a: (a) => `🗺️ Volando a ${a.lugar}`, capas: (a) => `🧭 Capas: ${[...(a.activar || []).map((x) => `+${x}`), ...(a.desactivar || []).map((x) => `−${x}`)].join(' ')}`,
     buscar_sismos: (a) => `📡 Consultando sismos USGS${a.magnitud_min ? ` M≥${a.magnitud_min}` : ''}`, seleccionar_sismo: () => '📍 Seleccionando sismo',
     simular_ondas: () => '🌊 Simulando ondas P y S', consultar_clima: (a) => `🌦️ Clima de ${a.municipio}`, consultar_rio: () => '💧 Caudal del río (GloFAS)',
-    consultar_enso: () => '🌡️ Índice ONI (NOAA)', preparar_aviso: (a) => `📣 Aviso para ${a.audiencia || 'acudientes'}`, simular_evacuacion: (a) => `🚨 Simulacro de ${a.escenario}`, explicar_tema: (a) => `🔬 Tarjeta: ${a.tema}`, info_comuna: (a) => `🏘️ ${a.nombre}`, buscar_barrio: (a) => `🔎 Barrio ${a.nombre}`, laboratorio_energia: (a) => `🧪 Energía de M ${a.magnitud}`,
+    consultar_enso: () => '🌡️ Índice ONI (NOAA)', preparar_aviso: (a) => `📣 Aviso para ${a.audiencia || 'acudientes'}`, simular_evacuacion: (a) => `🚨 Simulacro de ${a.escenario}${a.modo && a.modo !== 'pie' ? ` (${a.modo})` : ''}`, explicar_tema: (a) => `🔬 Tarjeta: ${a.tema}`, info_comuna: (a) => `🏘️ ${a.nombre}`, buscar_barrio: (a) => `🔎 Barrio ${a.nombre}`, laboratorio_energia: (a) => `🧪 Energía de M ${a.magnitud}`,
   };
 
   async function ejecutar(nombre, args, onAccion) {

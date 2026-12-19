@@ -222,3 +222,32 @@ input[type='range'] { width: 100%; accent-color: var(--acento); }
   .aviso { display: none; }
   #toast { top: 200px; }
 }
+
+/* ---- Evacuación: rutas alternativas, avisos, guía y ubicación real ---- */
+.sub-evac { margin: 10px 0 6px; font-size: 12.5px; }
+.sub-evac small { color: var(--suave); font-weight: 400; }
+.rutas-evac { display: flex; flex-direction: column; gap: 6px; }
+.rutas-evac button { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; text-align: left; border: 1px solid var(--borde); background: rgba(255, 255, 255, 0.04); border-radius: 10px; padding: 7px 10px; font-size: 12.5px; transition: border-color 0.2s, background 0.2s; }
+.rutas-evac button small { margin-left: auto; color: var(--suave); font-family: 'JetBrains Mono', monospace; font-size: 11.5px; }
+.rutas-evac button:hover { border-color: rgba(45, 212, 191, 0.5); }
+.rutas-evac button.activo { border-color: var(--acento); background: rgba(45, 212, 191, 0.14); }
+.chip-evac { font-size: 10.5px; padding: 1px 7px; border-radius: 99px; background: rgba(251, 191, 36, 0.18); color: #fde68a; border: 1px solid rgba(251, 191, 36, 0.4); }
+.aviso-evac { margin: 6px 0; padding: 8px 10px; border-radius: 10px; font-size: 12.5px; line-height: 1.45; background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.45); }
+.pasos-evac { margin: 8px 0; border: 1px solid var(--borde); border-radius: 10px; padding: 6px 10px; font-size: 12.5px; }
+.pasos-evac summary { cursor: pointer; font-weight: 600; }
+.pasos-evac ol { margin: 8px 0 2px; padding-left: 20px; line-height: 1.55; }
+.pasos-evac li span { margin-right: 6px; }
+.pasos-evac small { color: var(--suave); }
+#evacDestInst { width: 100%; margin: 2px 0 4px; }
+.enlace { border: 0; background: none; color: var(--acento); padding: 0; font-size: inherit; text-decoration: underline; cursor: pointer; }
+.pin-evac.destino { background: #4ade80; }
+.punto-yo { width: 18px; height: 18px; border-radius: 50%; background: #3b82f6; border: 3px solid #fff; box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.6); animation: pulsoYo 1.8s ease-out infinite; }
+@keyframes pulsoYo { to { box-shadow: 0 0 0 18px rgba(59, 130, 246, 0); } }
+.evac-guia { position: absolute; left: 50%; bottom: 86px; /* encima del aviso educativo inferior y lejos del encabezado */ transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 12px; min-width: min(460px, 90%); max-width: 92%; padding: 10px 12px; border-radius: 16px; background: rgba(6, 78, 59, 0.92); border: 1px solid rgba(74, 222, 128, 0.6); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5); backdrop-filter: blur(6px); }
+.evac-guia[hidden] { display: none; }
+.eg-flecha { flex: none; width: 46px; height: 46px; display: grid; place-items: center; font-size: 26px; border-radius: 12px; background: rgba(255, 255, 255, 0.12); }
+.eg-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.eg-texto b { font-size: 15px; line-height: 1.3; }
+.eg-texto small { color: #bbf7d0; font-size: 12px; }
+.evac-guia button { flex: none; border: 1px solid rgba(255, 255, 255, 0.25); background: rgba(0, 0, 0, 0.25); border-radius: 50%; width: 32px; height: 32px; }
+@media (prefers-reduced-motion: reduce) { .punto-yo { animation: none; } }
