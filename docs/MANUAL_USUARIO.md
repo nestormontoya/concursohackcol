@@ -38,6 +38,14 @@ Abrir `index.html` con doble clic **no funciona**: el navegador bloquea la lectu
 
 La aplicación se adapta a celulares, tablets y computadores. Para que funcionen el GPS, los sensores y la vibración, el navegador exige una conexión segura (**https**) o `localhost`. Ábrala desde su dirección publicada en https; si la abre con la IP del computador (`http://192.168…`), esas funciones no estarán disponibles y la aplicación lo indicará.
 
+### Instalarla y usarla sin internet
+
+- **Instalar como aplicación:** en el celular, menú del navegador → «Instalar aplicación» o «Agregar a la pantalla de inicio». Se abre a pantalla completa, con su propio icono.
+- **Menú ⋯ → Este dispositivo:** brújula hacia el punto de encuentro, pantalla siempre encendida durante un simulacro, vibración, compartir y el estado de la batería y de la conexión.
+- **📥 Descargar para usar sin internet** (menú ⋯ → Este dispositivo, o el último paso de Ayuda): guarda en el aparato el mapa, las librerías, las teselas de Cartago y los datos (unos **32 MB**). Pide confirmación, muestra una barra de progreso y se puede cancelar y continuar después. Hágalo **antes** de una emergencia, con wifi: durante un desastre puede no haber red para descargar nada. Al terminar dice «Disponible sin conexión ✓» con la fecha.
+- Sin internet siguen funcionando el mapa local, las simulaciones, los juegos, SeñaSegura y los datos guardados. **VIVA IA, los sismos del día y el pronóstico del tiempo necesitan conexión.**
+- Para borrar lo guardado: menú ⋯ → Recursos del celular → **Borrar caché**.
+
 ### Primera vez
 
 - Pulse **▶ Recorrido** en la cabecera para ver una visita guiada.
