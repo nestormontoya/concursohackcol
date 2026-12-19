@@ -1,0 +1,25 @@
+{
+  "estilo": {
+    "tipo": "Ilustración 3D suave + lámina vectorial editorial",
+    "fondo": "#081929",
+    "acento_aguamarina": "#76eddb",
+    "acento_dorado": "#ffca80",
+    "nota_etica": "Personajes 100 % originales. Sin señas de LSC inventadas; gestos genéricos amables. Las señas reales se enlazan al INSOR."
+  },
+  "sena_segura": [
+    { "archivo": "assets/ilustraciones/sena-segura/sami.webp", "dimension": "1024x1024", "titulo": "Sami", "alt": "Joven estudiante protagonista de SeñaSegura saludando amablemente" },
+    { "archivo": "assets/ilustraciones/sena-segura/don-oscar.webp", "dimension": "1024x1024", "titulo": "Don Óscar", "alt": "Rescatista vial con chaleco naranja reflectivo y casco de seguridad" },
+    { "archivo": "assets/ilustraciones/sena-segura/escena-carretera.webp", "dimension": "1536x864", "titulo": "Vía de montaña", "alt": "Carretera andina del Valle del Cauca al atardecer con un bus intermunicipal" },
+    { "archivo": "assets/ilustraciones/sena-segura/escena-puente.webp", "dimension": "1536x864", "titulo": "Puente con grietas", "alt": "Puente vehicular sobre un valle con grietas estructurales tras un sismo" },
+    { "archivo": "assets/ilustraciones/sena-segura/escena-talud.webp", "dimension": "1536x864", "titulo": "Talud inestable", "alt": "Talud rocoso junto a una vía de montaña con piedras cayendo hacia la berma" },
+    { "archivo": "assets/ilustraciones/sena-segura/escena-zona-segura.webp", "dimension": "1536x864", "titulo": "Zona segura abierta", "alt": "Explanada abierta y plana junto a la vía con dos vehículos detenidos de forma segura" },
+    { "archivo": "assets/ilustraciones/sena-segura/kit-emergencia.webp", "dimension": "1024x1024", "titulo": "Kit de emergencia", "alt": "Mochila de emergencia con linterna, botella de agua, botiquín y silbato" },
+    { "archivo": "assets/ilustraciones/sena-segura/laboratorio-talud.webp", "dimension": "1536x864", "titulo": "Laboratorio de talud y relieve", "alt": "Diorama topográfico en relieve de montañas andinas con carretera serpenteante" },
+    { "archivo": "assets/ilustraciones/sena-segura/bienvenida.webp", "dimension": "1536x864", "titulo": "Portada Cartago Viva", "alt": "Panorama crepuscular del valle andino de Cartago con río luminoso" }
+  ],
+  "modos": [
+    { "modulo": "Educativo", "archivo": "assets/ilustraciones/modos/educativo-atmosfera-sismos.webp", "dimension": "1536x864", "titulo": "Atmósfera, agua y ondas sísmicas en los Andes", "alt": "Diorama educativo 3D de ciclo del agua, atmósfera, río en valle y ondas sísmicas subterráneas" },
+    { "modulo": "Científico", "archivo": "assets/ilustraciones/modos/cientifico-subduccion-datos.webp", "dimension": "1536x864", "titulo": "Subducción de la placa de Nazca y rayos sísmicos", "alt": "Corte geológico 3D de la subducción oceánica bajo los Andes con hipocentros y trayectorias sísmicas" },
+    { "modulo": "Docente", "archivo": "assets/ilustraciones/modos/docente-aula-simulacro.webp", "dimension": "1536x864", "titulo": "Del dato científico al simulacro escolar inclusivo", "alt": "Lámina didáctica en español con los tres pilares del Modo Docente: Semáforo, Simulacro inclusivo y Juegos ICFES" }
+  ]
+}

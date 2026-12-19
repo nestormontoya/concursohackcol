@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Grabador Headless · Cartago Viva 360 IA</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+  <style>
+    html, body { margin: 0; padding: 0; background: #07111a; overflow: hidden; width: 1280px; height: 720px; }
+    canvas { display: block; width: 1280px; height: 720px; }
+  </style>
+</head>
+<body>
+  <canvas id="c" width="1280" height="720"></canvas>
+  <script src="../../js/tutorial-video/guion.js"></script>
+  <script src="../../js/tutorial-video/voz.js"></script>
+  <script src="../../js/tutorial-video/lib.js"></script>
+  <script src="../../js/tutorial-video/escenas_1.js"></script>
+  <script src="../../js/tutorial-video/escenas_2.js"></script>
+  <script src="../../js/tutorial-video/motor.js"></script>
+  <script>
+    (function () {
+      const canvas = document.getElementById('c');
+      const ctx = canvas.getContext('2d');
+      const timelines = window.CV360_TUTORIAL_GUION.map((cap) => window.CV360_TUTORIAL_MOTOR.buildTimeline(cap));
+
+      window.__CV360_GRABAR__ = {
+        ready: false,
+        timelines: timelines.map((k, idx) => ({
+          idx,
+          id: window.CV360_TUTORIAL_GUION[idx].id,
+          ch: window.CV360_TUTORIAL_GUION[idx].ch,
+          dur: k.dur,
+          spans: k.spans
+        })),
+        render(capIdx, lt, drawRedBand) {
+          window.CV360_TUTORIAL_MOTOR.renderFrame(ctx, capIdx, lt, { k: timelines[capIdx], subtitulos: true });
+          if (drawRedBand) {
+            // Línea roja de auditoría en y = 595 (franja de subtítulos) para hojas de contacto
+            ctx.save();
+            ctx.strokeStyle = 'rgba(239, 68, 68, 0.95)';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([8, 6]);
+            ctx.beginPath();
+            ctx.moveTo(0, 595);
+            ctx.lineTo(1280, 595);
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+      };
+
+      async function init() {
+        try {
+          await Promise.all([
+            document.fonts.load('400 16px Inter'),
+            document.fonts.load('600 20px Inter'),
+            document.fonts.load('700 24px Inter'),
+            document.fonts.load('800 34px Inter'),
+            document.fonts.load('600 16px "JetBrains Mono"'),
+            document.fonts.load('italic 600 20px Georgia')
+          ]);
+        } catch (_) {}
+        // Truco crítico del Método Maestro: dibujar símbolos especiales antes del primer fotograma
+        ctx.save();
+        ctx.font = '600 20px Inter, Georgia, serif';
+        ctx.fillStyle = '#07111a';
+        ctx.fillText('→ ⟨⟩ ∠ ≈ ≤ ≥ ± √ ∫ ⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺ Δ ρ ω ζ λ · °', 10, 40);
+        ctx.restore();
+        window.__CV360_GRABAR__.ready = true;
+      }
+      init();
+    })();
+  </script>
+</body>
+</html>

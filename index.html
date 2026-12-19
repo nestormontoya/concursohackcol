@@ -41,7 +41,9 @@
 <link href="css/riesgos.css" rel="stylesheet">
 <link href="css/lab3d.css" rel="stylesheet">
 <link href="css/credito.css" rel="stylesheet">
+<link href="css/ia-config.css" rel="stylesheet">
 <link href="css/centro-avisos.css" rel="stylesheet">
+<link href="css/viva-chat.css" rel="stylesheet">
 </head>
 <body>
 <div id="mapa" aria-label="Mapa interactivo de Cartago y el norte del Valle"></div>
@@ -332,25 +334,15 @@
 </footer>
 
 <!-- Diálogo de configuración IA -->
-<dialog id="dlgClave" class="vidrio">
-  <form method="dialog" id="formClave">
-    <h2>Configurar VIVA IA</h2>
-    <p class="nota">La clave se guarda solo en este navegador y viaja directo al proveedor. No se sube al repositorio ni a ningún servidor propio.</p>
-    <label>Proveedor
-      <select id="selProv">
-        <option value="gemini">Google AI Studio (Gemini)</option>
-        <option value="groq">Groq</option>
-        <option value="mistral">Mistral</option>
-      </select>
-    </label>
-    <label>Clave de API<input type="password" id="inpClave" placeholder="Pega aquí tu clave" autocomplete="off"></label>
-    <label>Modelo <input type="text" id="inpModelo" placeholder="automático (el más reciente)"></label>
-    <p class="nota" id="estadoClave"></p>
-    <menu>
-      <button value="cancel" class="btn-fantasma">Cancelar</button>
-      <button id="btnProbar" type="button" class="btn-fantasma">Probar</button>
-      <button value="ok" class="btn" id="btnGuardarClave">Guardar</button>
-    </menu>
+<dialog id="dlgClave" class="vidrio iac-dlg" aria-labelledby="iacTitulo">
+  <!-- Centro de configuración de IA: lo dibuja js/ia.js (IA.abrirConfiguracion) con estilos de css/ia-config.css -->
+  <div id="iacRaiz" class="iac"></div>
+  <!-- Campos antiguos ocultos: js/app.js aún los enlaza al iniciar; no se usan ni guardan nada -->
+  <form method="dialog" id="formClave" hidden>
+    <input type="hidden" id="selProv"><input type="hidden" id="inpClave"><input type="hidden" id="inpModelo">
+    <span id="estadoClave"></span>
+    <button id="btnProbar" type="button" tabindex="-1">Probar</button>
+    <button value="cancel" id="btnGuardarClave" tabindex="-1">Cerrar</button>
   </form>
 </dialog>
 
@@ -386,10 +378,14 @@
 <script src="js/mapa-colombia.js"></script>
 <script src="js/modo-cientifico.js"></script>
 <script src="js/modo-docente.js"></script>
+<script src="js/sena-segura-personajes.js"></script>
+<script src="js/sena-segura-juegos.js"></script>
 <script src="js/sena-segura.js"></script>
 <script src="js/lab3d.js"></script>
 <script src="js/riesgos.js"></script>
 <script src="js/centro-avisos.js"></script>
+<!-- VIVA: asistente flotante en todas las vistas (usa el motor de js/ia.js) -->
+<script src="js/viva-chat.js"></script>
 <script src="js/app.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/movil.js"></script>
