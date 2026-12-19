@@ -1,9 +1,9 @@
 {
  "nombre": "Cartago Viva 360 IA — paquete sin conexión",
- "version": "d97d88213b00",
- "generado": "2026-12-19T14:42:05",
+ "version": "2c5ce9e792d6",
+ "generado": "2026-12-19T14:45:39",
  "total_archivos": 1018,
- "total_bytes": 39108937,
+ "total_bytes": 39120164,
  "total_mb": 39.1,
  "por_carpeta_mb": {
   "(raíz)": 0.03,
@@ -12,7 +12,7 @@
   "data": 4.29,
   "figuras": 1.16,
   "img": 0.12,
-  "js": 2.56,
+  "js": 2.58,
   "tiles": 21.98,
   "vendor": 3.98
  },
@@ -20,7 +20,7 @@
  "archivos": [
   {
    "url": "index.html",
-   "bytes": 26932
+   "bytes": 27419
   },
   {
    "url": "manifest.webmanifest",
@@ -28,7 +28,7 @@
   },
   {
    "url": "css/apariencia.css",
-   "bytes": 10245
+   "bytes": 10554
   },
   {
    "url": "css/app.css",
@@ -272,7 +272,7 @@
   },
   {
    "url": "js/temas.js",
-   "bytes": 6603
+   "bytes": 17034
   },
   {
    "url": "js/ui.js",

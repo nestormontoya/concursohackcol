@@ -7,7 +7,8 @@
 <meta name="description" content="Atlas vivo de Cartago y el norte del Valle: sismos, clima, El Niño y ríos con datos reales, laboratorios y una IA que maneja el mapa.">
 <meta name="theme-color" content="#0b1620">
 <!-- Tema de color (js/temas.js): «Oscuro» por defecto; claro/contraste solo si el usuario lo eligió. Se aplica ANTES del primer pintado. -->
-<script>try{var t=localStorage.getItem('cv360.tema');if(t==='claro'||t==='contraste')document.documentElement.setAttribute('data-tema',t)}catch(e){}</script>
+<!-- Apariencia (panel 🎨): 'cv360.apariencia' = {letra, movimiento, texto, auto}; «auto» sigue el modo del sistema. -->
+<script>try{var r=document.documentElement,t=localStorage.getItem('cv360.tema'),a=JSON.parse(localStorage.getItem('cv360.apariencia')||'{}')||{};if(a.auto)t=matchMedia('(prefers-color-scheme: light)').matches?'claro':'oscuro';if(t==='claro'||t==='contraste')r.setAttribute('data-tema',t);if(a.letra==1||a.letra==2)r.classList.add('ap-letra-'+a.letra);if(a.movimiento)r.classList.add('ap-sin-movimiento');if(a.texto)r.classList.add('ap-texto-fuerte')}catch(e){}</script>
 <!-- App instalable (PWA): js/movil.js registra sw.js (red primero) -->
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="img/icono-192.png">
@@ -49,6 +50,7 @@
 <link href="css/rotulos.css" rel="stylesheet">
 <!-- Temas de color (claro y alto contraste): SIEMPRE el último CSS -->
 <link href="css/temas.css" rel="stylesheet">
+<link href="css/apariencia.css" rel="stylesheet">
 <link href="css/volver.css" rel="stylesheet">
 </head>
 <body>

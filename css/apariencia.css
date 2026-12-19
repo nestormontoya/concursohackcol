@@ -1,0 +1,181 @@
+/* =====================================================================
+   css/apariencia.css · Panel «🎨 Apariencia» (js/temas.js)
+   ---------------------------------------------------------------------
+   · Tarjetas de tema con miniatura dibujada en CSS, vista previa en vivo.
+   · Tamaño de letra (clases ap-letra-1 | ap-letra-2 en <html>): amplía los
+     paneles, indicadores y avisos con `zoom`; la cabecera no se escala para
+     que nunca se desborde.
+   · Reducir movimiento (ap-sin-movimiento) y textos con más contraste
+     (ap-texto-fuerte).
+   Prefijo ap-. Se carga DESPUÉS de css/temas.css.
+   ===================================================================== */
+
+/* ---------- Preferencias globales en <html> ---------- */
+html.ap-letra-1 .panel > :not([class*="ui-asa"]),
+html.ap-letra-1 .indicadores,
+html.ap-letra-1 .aviso,
+html.ap-letra-1 #toast { zoom: 1.12; }
+html.ap-letra-2 .panel > :not([class*="ui-asa"]),
+html.ap-letra-2 .indicadores,
+html.ap-letra-2 .aviso,
+html.ap-letra-2 #toast { zoom: 1.25; }
+
+html.ap-sin-movimiento *,
+html.ap-sin-movimiento *::before,
+html.ap-sin-movimiento *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}
+
+html.ap-texto-fuerte,
+html.ap-texto-fuerte[data-tema] { --suave: var(--texto) !important; }
+html.ap-texto-fuerte .marca p,
+html.ap-texto-fuerte small { color: var(--texto); }
+
+/* ---------- Colores propios del panel (siguen el tema) ---------- */
+.ap-dlg {
+  --ap-acento: #76eddb;
+  --ap-oro: #ffca80;
+  --ap-fondo: rgba(10, 24, 40, 0.94);
+  --ap-linea: rgba(118, 237, 219, 0.28);
+  --ap-tarjeta: rgba(255, 255, 255, 0.04);
+}
+[data-tema="claro"] .ap-dlg {
+  --ap-acento: #0f766e;
+  --ap-oro: #b45309;
+  --ap-fondo: rgba(248, 250, 252, 0.98);
+  --ap-linea: rgba(15, 118, 110, 0.35);
+  --ap-tarjeta: rgba(15, 23, 42, 0.04);
+}
+[data-tema="contraste"] .ap-dlg {
+  --ap-acento: #5eead4;
+  --ap-oro: #fde047;
+  --ap-fondo: #000;
+  --ap-linea: #fff;
+  --ap-tarjeta: #000;
+}
+
+/* ---------- Ventana ---------- */
+.ap-dlg {
+  width: min(560px, calc(100vw - 20px));
+  max-height: calc(100dvh - 20px);
+  padding: 0;
+  border: 1px solid var(--ap-linea);
+  border-radius: 20px;
+  background: var(--ap-fondo);
+  color: var(--texto);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(16px) saturate(1.3);
+  -webkit-backdrop-filter: blur(16px) saturate(1.3);
+  overflow: hidden;
+  font-size: 15px;
+}
+.ap-dlg[open] { display: flex; flex-direction: column; }
+.ap-dlg::backdrop { background: rgba(2, 8, 16, 0.55); backdrop-filter: blur(2px); }
+[data-tema="contraste"] .ap-dlg { border-width: 2px; backdrop-filter: none; }
+
+.ap-cab { display: flex; align-items: center; gap: 10px; padding: 14px 14px 10px 18px; border-bottom: 1px solid var(--ap-linea); }
+.ap-cab h2 { margin: 0; font-size: 18px; flex: 1; }
+.ap-cab h2 span { color: var(--ap-oro); }
+.ap-cerrar { min-width: 44px; min-height: 44px; border-radius: 12px; border: 1px solid var(--ap-linea); background: transparent; font-size: 20px; line-height: 1; }
+.ap-cerrar:hover { background: var(--ap-tarjeta); border-color: var(--ap-acento); }
+
+.ap-cuerpo { overflow-y: auto; padding: 12px 18px 16px; display: grid; gap: 14px; }
+.ap-sec h3 { margin: 0 0 8px; font-size: 13px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ap-acento); }
+.ap-nota { margin: 6px 0 0; font-size: 13px; color: var(--suave); }
+.ap-dlg kbd { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; padding: 2px 6px; border-radius: 6px; border: 1px solid var(--ap-linea); background: var(--ap-tarjeta); }
+
+/* ---------- Tarjetas de tema ---------- */
+.ap-temas { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.ap-tema {
+  position: relative; display: flex; flex-direction: column; gap: 6px; align-items: stretch;
+  min-height: 44px; padding: 7px; border-radius: 14px; text-align: center;
+  border: 1.5px solid var(--ap-linea); background: var(--ap-tarjeta); font-size: 13px; font-weight: 600;
+  transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s;
+}
+.ap-tema:hover, .ap-tema:focus-visible { transform: translateY(-2px); border-color: var(--ap-acento); }
+.ap-tema[aria-checked="true"] { border-color: var(--ap-oro); box-shadow: 0 0 0 2px var(--ap-oro); }
+.ap-tema[aria-checked="true"]::after {
+  content: '✓'; position: absolute; top: -8px; right: -8px; width: 24px; height: 24px; border-radius: 50%;
+  display: grid; place-items: center; background: var(--ap-oro); color: #1a1205; font-size: 14px; font-weight: 800;
+}
+.ap-tema:focus-visible { outline: 3px solid var(--ap-acento); outline-offset: 2px; }
+
+/* Miniatura: cabecera, mapa, tarjeta y líneas de texto, con los colores de cada tema */
+.ap-mini {
+  --m-fondo: #0b1620; --m-vidrio: rgba(12, 22, 32, 0.85); --m-borde: rgba(148, 163, 184, 0.3);
+  --m-texto: #e2e8f0; --m-suave: #94a3b8; --m-acento: #2dd4bf; --m-acento2: #a78bfa; --m-sol: #fbbf24;
+  --m-mapa: linear-gradient(140deg, #13324a 0%, #1d4d4a 45%, #2b3f2a 70%, #10283c 100%);
+  position: relative; height: 66px; border-radius: 9px; overflow: hidden; background: var(--m-mapa);
+  border: 1px solid var(--m-borde);
+}
+.ap-mini.claro {
+  --m-fondo: #e8eef3; --m-vidrio: rgba(248, 250, 252, 0.96); --m-borde: rgba(15, 23, 42, 0.2);
+  --m-texto: #0f172a; --m-suave: #475569; --m-acento: #0f766e; --m-acento2: #6d28d9; --m-sol: #d97706;
+  --m-mapa: linear-gradient(140deg, #13324a 0%, #1d4d4a 45%, #2b3f2a 70%, #10283c 100%);
+}
+.ap-mini.contraste {
+  --m-fondo: #000; --m-vidrio: #000; --m-borde: #fff;
+  --m-texto: #fff; --m-suave: #f1f5f9; --m-acento: #5eead4; --m-acento2: #ddd6fe; --m-sol: #fde047;
+  --m-mapa: #000;
+}
+.ap-mini.auto { background: linear-gradient(135deg, #0b1620 0 50%, #e8eef3 50% 100%); }
+.ap-mini i { position: absolute; display: block; border-radius: 3px; }
+.ap-mini .m-cab { left: 4px; right: 4px; top: 4px; height: 11px; background: var(--m-vidrio); border: 1px solid var(--m-borde); border-radius: 4px; }
+.ap-mini .m-cab::before { content: ''; position: absolute; left: 3px; top: 3px; width: 14px; height: 3px; border-radius: 2px; background: linear-gradient(90deg, var(--m-acento), var(--m-acento2)); }
+.ap-mini .m-cab::after { content: ''; position: absolute; right: 3px; top: 3px; width: 8px; height: 3px; border-radius: 2px; background: var(--m-sol); }
+.ap-mini .m-tarj { left: 4px; top: 19px; bottom: 4px; width: 42%; background: var(--m-vidrio); border: 1px solid var(--m-borde); border-radius: 4px; }
+.ap-mini .m-t1 { left: 8px; top: 24px; width: 26%; height: 3px; background: var(--m-texto); }
+.ap-mini .m-t2 { left: 8px; top: 31px; width: 32%; height: 3px; background: var(--m-suave); }
+.ap-mini .m-t3 { left: 8px; top: 38px; width: 20%; height: 3px; background: var(--m-suave); }
+.ap-mini .m-btn { left: 8px; bottom: 8px; width: 18%; height: 6px; background: var(--m-acento); border-radius: 3px; }
+.ap-mini .m-pin { right: 22%; top: 34%; width: 8px; height: 8px; border-radius: 50%; background: var(--m-sol); box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.3); }
+.ap-mini .m-pin2 { right: 10%; top: 62%; width: 6px; height: 6px; border-radius: 50%; background: var(--m-acento); }
+.ap-mini.auto .m-sol { right: 8px; top: 22px; width: 18px; height: 18px; border-radius: 50%; background: #fbbf24; box-shadow: 0 0 8px #fbbf24; }
+.ap-mini.auto .m-luna { left: 9px; bottom: 9px; width: 18px; height: 18px; border-radius: 50%; background: transparent; box-shadow: inset -5px -2px 0 0 #e2e8f0; }
+
+/* ---------- Letra ---------- */
+.ap-letra { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ap-paso { min-width: 52px; min-height: 44px; border-radius: 12px; border: 1px solid var(--ap-linea); background: var(--ap-tarjeta); font-weight: 700; }
+.ap-paso:hover:not(:disabled) { border-color: var(--ap-acento); }
+.ap-paso:disabled { opacity: 0.45; cursor: not-allowed; }
+.ap-paso.chico { font-size: 13px; } .ap-paso.medio { font-size: 16px; } .ap-paso.grande { font-size: 20px; }
+.ap-valor { min-width: 56px; text-align: center; font-weight: 800; color: var(--ap-oro); font-variant-numeric: tabular-nums; }
+
+/* ---------- Interruptores ---------- */
+.ap-interr { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 6px 10px; border-radius: 12px; border: 1px solid var(--ap-linea); background: var(--ap-tarjeta); text-align: left; }
+.ap-interr + .ap-interr { margin-top: 8px; }
+.ap-interr b { display: block; font-size: 14px; }
+.ap-interr small { display: block; font-size: 12.5px; color: var(--suave); font-weight: 400; }
+.ap-interr .ap-tx { flex: 1; }
+.ap-interr .ap-riel { flex: none; position: relative; width: 44px; height: 24px; border-radius: 99px; background: rgba(148, 163, 184, 0.35); transition: background 0.2s; }
+.ap-interr .ap-riel::after { content: ''; position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform 0.2s; }
+.ap-interr[aria-checked="true"] .ap-riel { background: var(--ap-acento); }
+.ap-interr[aria-checked="true"] .ap-riel::after { transform: translateX(20px); }
+.ap-interr:focus-visible, .ap-paso:focus-visible, .ap-cerrar:focus-visible, .ap-pie button:focus-visible { outline: 3px solid var(--ap-acento); outline-offset: 2px; }
+
+/* ---------- Pie ---------- */
+.ap-pie { display: flex; gap: 10px; justify-content: space-between; align-items: center; flex-wrap: wrap; padding: 10px 18px 14px; border-top: 1px solid var(--ap-linea); }
+.ap-pie button { min-height: 44px; padding: 0 16px; border-radius: 12px; font-weight: 700; border: 1px solid var(--ap-linea); background: transparent; }
+.ap-pie .ap-listo { background: linear-gradient(135deg, var(--ap-acento), #38bdf8); color: #04221f; border: 0; }
+[data-tema="claro"] .ap-pie .ap-listo { color: #fff; background: linear-gradient(135deg, #0f766e, #0369a1); }
+[data-tema="contraste"] .ap-pie .ap-listo { background: #fde047; color: #000; }
+
+/* ---------- Teléfono ---------- */
+@media (max-width: 520px) {
+  .ap-temas { grid-template-columns: repeat(2, 1fr); }
+  .ap-mini { height: 58px; }
+  .ap-cuerpo { padding: 10px 12px 12px; gap: 12px; }
+  .ap-pie { padding: 8px 12px 12px; }
+  .ap-pie button { flex: 1; }
+}
+
+/* En el teléfono la letra más grande se limita a 115 % para no tapar el mapa */
+@media (max-width: 520px) {
+  html.ap-letra-2 .panel > :not([class*="ui-asa"]),
+  html.ap-letra-2 .indicadores,
+  html.ap-letra-2 .aviso,
+  html.ap-letra-2 #toast { zoom: 1.15; }
+}
