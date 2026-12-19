@@ -154,3 +154,18 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 [data-equipo="tableta"] .em-cuerpo button { min-height: 40px; }
 /* Celular en horizontal: la barra flotante no tapa el mapa bajo; se oculta el texto largo. */
 [data-equipo="celular"][data-orientacion="horizontal"] .cel-instalar-b { font-size: 12.5px; }
+
+/* ---------- Cabecera: fila de botones con desplazamiento horizontal (761 px en adelante) ---------- */
+@media (min-width: 761px) and (min-height: 521px) {
+  .barra:not(.con-menu) { flex-wrap: nowrap; }
+  .barra:not(.con-menu) .marca, .barra:not(.con-menu) .modos, .barra:not(.con-menu) > button { flex: none; }
+}
+.barra.acciones-desliza .acciones { flex: 1 1 auto !important; min-width: 0; overflow-x: auto; overflow-y: hidden;
+  scrollbar-width: thin; scrollbar-color: rgba(118, 237, 219, .6) transparent; padding-bottom: 3px; overscroll-behavior-x: contain; }
+.barra.acciones-desliza .acciones > * { flex: none; }
+.barra.acciones-desliza .acciones::-webkit-scrollbar { height: 5px; }
+.barra.acciones-desliza .acciones::-webkit-scrollbar-thumb { background: rgba(118, 237, 219, .6); border-radius: 5px; }
+/* Sugerencias de VIVA y chips: barra de desplazamiento visible para poder verlas todas. */
+.sugerencias.cel-desliza { scrollbar-width: thin !important; scrollbar-color: rgba(118, 237, 219, .6) transparent; padding-bottom: 4px; }
+.sugerencias.cel-desliza::-webkit-scrollbar { display: block !important; height: 5px; }
+.sugerencias.cel-desliza::-webkit-scrollbar-thumb { background: rgba(118, 237, 219, .6); border-radius: 5px; }

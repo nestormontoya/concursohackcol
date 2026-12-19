@@ -211,7 +211,7 @@ const Celular = (() => {
   /* ---------- 2. Desplazamiento cómodo ---------- */
   const franjas = new WeakSet();
   function marcarFranjas() {
-    document.querySelectorAll('.indicadores, .em-indice, [role="tablist"], .ci-tabla-envoltura, .cel-x').forEach((el) => {
+    document.querySelectorAll('.indicadores, .em-indice, [role="tablist"], .ci-tabla-envoltura, #accionesBarra, .sugerencias, .acciones-ia, .cel-x').forEach((el) => {
       const sobra = el.scrollWidth > el.clientWidth + 8 && /auto|scroll/.test(getComputedStyle(el).overflowX);
       el.classList.toggle('cel-desliza', sobra);
       if (!sobra) return;
@@ -233,6 +233,14 @@ const Celular = (() => {
     window.addEventListener('pointermove', (e) => { if (!activo) return; const dx = e.clientX - x0; if (Math.abs(dx) > 5) { movido = true; el.scrollLeft = s0 - dx; el.classList.add('cel-arrastrando'); } });
     window.addEventListener('pointerup', () => { if (!activo) return; activo = false; el.classList.remove('cel-arrastrando'); });
     el.addEventListener('click', (e) => { if (movido) { e.preventDefault(); e.stopPropagation(); movido = false; } }, true);
+    /* Rueda del ratón: si la franja solo se desplaza de lado, la rueda vertical la mueve de lado. */
+    el.addEventListener('wheel', (e) => {
+      if (el.scrollWidth <= el.clientWidth + 4 || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+      if (el.scrollHeight > el.clientHeight + 4) return;
+      const antes = el.scrollLeft;
+      el.scrollLeft += e.deltaY * (e.deltaMode === 1 ? 32 : 1);
+      if (el.scrollLeft !== antes) e.preventDefault();
+    }, { passive: false });
   }
 
   /* «⇡ Arriba» para la zona larga que se está leyendo. */
@@ -260,15 +268,26 @@ const Celular = (() => {
   }
   function ocultarArriba() { arriba?.classList.remove('cel-visible'); }
 
+  let tAjuste = 0;
   function iniciar() {
     pintarBoton();
     aplicarTeclado();
     new MutationObserver(() => { if (!tecladoOn()) aplicarTeclado(); }).observe(document.body, { childList: true, subtree: true });
     marcarFranjas();
     document.addEventListener('scroll', alDesplazar, { capture: true, passive: true });
-    window.addEventListener('resize', () => { marcarFranjas(); pintarBoton(); ubicarBoton(); });
+    window.addEventListener('resize', () => { marcarFranjas(); pintarBoton(); ubicarBoton(); clearTimeout(tAjuste); tAjuste = setTimeout(() => { try { UI.ajustarBarra(); } catch { /* sin cabecera */ } marcarFranjas(); }, 200); });
     document.addEventListener('click', () => setTimeout(marcarFranjas, 400), true);
     setInterval(() => { marcarFranjas(); ubicarBoton(); }, 3000);
+    /* Si cambia el ancho (ventana, giro, vista del navegador), la cabecera vuelve a medirse:
+       fila completa, solo iconos con desplazamiento horizontal o menú «⋯». */
+    let anchoPrevio = innerWidth;
+    new ResizeObserver(() => {
+      if (innerWidth === anchoPrevio) return;
+      anchoPrevio = innerWidth;
+      // Se mide dos veces: la cabecera reacomoda los botones de modo justo después del cambio.
+      const ajustar = () => { try { UI.ajustarBarra(); } catch { /* sin cabecera */ } marcarFranjas(); ubicarBoton(); };
+      ajustar(); requestAnimationFrame(() => requestAnimationFrame(ajustar)); setTimeout(ajustar, 400);
+    }).observe(document.documentElement);
     try { if (typeof UI !== 'undefined' && UI.agregarAlMenu) UI.agregarAlMenu({ id: 'celInstalar', ico: '📲', txt: 'Instalar en el celular o PC', titulo: 'Cómo instalar la app en Android, iPhone o Windows', fn: abrir }); } catch { /* menú no disponible */ }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else iniciar();

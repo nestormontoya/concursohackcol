@@ -23,7 +23,9 @@
      · menu:     ≤ 1280 px de ancho o poca altura → los botones de la barra van al menú «⋯». */
   const hoja = matchMedia('(max-width: 900px) and (min-height: 521px)');
   const movil = matchMedia('(max-width: 900px), (max-height: 520px)');
-  const conMenu = matchMedia('(max-width: 1280px), (max-height: 520px)');
+  /* Solo en pantallas angostas (celular) todo va al menú «⋯»; desde 761 px los botones se ven
+     y, si no caben, su fila se desplaza de lado (rueda del ratón, arrastre o barra). */
+  const conMenu = matchMedia('(max-width: 760px), (max-height: 520px)');
   const sinMovimiento = matchMedia('(prefers-reduced-motion: reduce)');
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -880,11 +882,12 @@
   function ajustarBarra() {
     const b = $('.barra'); if (!b) return;
     const desborda = () => b.scrollWidth > b.clientWidth + 1;
-    b.classList.remove('solo-iconos');
+    b.classList.remove('solo-iconos', 'acciones-desliza');
     if (conMenu.matches) { b.classList.add('con-menu'); medirCabecera(); return; }
     b.classList.remove('con-menu');
     if (desborda()) b.classList.add('solo-iconos');
-    if (desborda()) { b.classList.remove('solo-iconos'); b.classList.add('con-menu'); }
+    if (desborda()) b.classList.add('acciones-desliza');   // fila de iconos con desplazamiento horizontal
+    if (desborda()) { b.classList.remove('solo-iconos', 'acciones-desliza'); b.classList.add('con-menu'); }
     medirCabecera();
   }
   let tBarra;
