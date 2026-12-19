@@ -1,0 +1,15 @@
+# Sube Cartago Viva 360 IA a https://profenestor.com/cartagoviva/
+# Uso (desde PowerShell):
+#   & "C:\Program Files (x86)\WinSCP\WinSCP.com" /script=tools\publicar\subir_cartagoviva.txt /parameter // "<carpeta local limpia>"
+# Usa la sesión guardada «profenestor» de WinSCP: la contraseña la guarda WinSCP, nunca va en este archivo.
+# El hosting (Hostinger) exige FTP pasivo. Se usa «put» (no «synchronize») porque listar la carpeta remota
+# por la conexión cifrada se queda colgado; «put» sobrescribe sin borrar nada del servidor.
+option batch abort
+option confirm off
+option reconnecttime 120
+open profenestor -passive=on -timeout=60
+option batch continue
+mkdir /cartagoviva
+option batch abort
+put -nopermissions -nopreservetime "%1%\*" /cartagoviva/
+exit

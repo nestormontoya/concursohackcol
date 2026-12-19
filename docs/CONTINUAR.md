@@ -48,3 +48,7 @@ Contratos de API entre módulos: `docs/CONTRATO_JUEGOS.md` y `docs/CONTRATO_CIEN
 - **Privacidad:** ningún dato personal (nombres, celulares, direcciones de la familia del profesor) en código, comentarios ni commits; viven solo en el `localStorage` del navegador. Antes de cada commit, revisar el diff con un `grep` de esos datos. La ubicación no se guarda ni se envía a la IA.
 - Commits en español; código comentado en español; módulos IIFE `const X = (() => { … })()` (no van en `window`).
 - Recarga en el navegador tras cambios: `fetch(url,{cache:'reload'})` y luego `location.reload()`.
+
+## Coordinación con otras herramientas (19-dic, tarde)
+- **El video tutorial lo hace Antigravity.** Ningún agente de Claude debe hacer videos ni tutoriales animados. Para el guion y las rutas de la demo ver `docs/PITCH.md` y `docs/MANUAL_USUARIO.md`.
+- **Publicación en el hosting:** https://profenestor.com/cartagoviva/ (Hostinger, FTP pasivo) con WinSCP y la sesión guardada «profenestor»: `tools/publicar/subir_cartagoviva.txt`. Se sube una copia limpia (`git archive HEAD`), sin `.claude/` ni `.git/`. Cada publicación requiere permiso del profesor.

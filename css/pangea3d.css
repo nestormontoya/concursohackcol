@@ -1,0 +1,84 @@
+/* ============================================================================
+ *  pangea3d.css — globo 3D «De Pangea a hoy» (js/pangea3d.js). Prefijo pg-.
+ *  Paleta: azul noche #081929, aguamarina #76eddb, dorado #ffca80.
+ * ============================================================================ */
+.pg-raiz { --pg-noche: #081929; --pg-agua: #76eddb; --pg-oro: #ffca80; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.pg-escena { position: relative; contain: strict; width: 100%; height: clamp(320px, 56vh, 640px); border-radius: 16px; overflow: hidden;
+  background: radial-gradient(ellipse at 50% 45%, #0b2236 0%, #050d18 70%); border: 1px solid rgba(118, 237, 219, 0.22);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(255, 255, 255, 0.03); }
+.pg-raiz .pg-lienzo { display: block; width: 100%; height: 100%; max-height: none; border-radius: 0; touch-action: none; cursor: grab; outline: none; }
+.pg-raiz .pg-lienzo:active { cursor: grabbing; }
+.pg-rotulos { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.pg-rot { position: absolute; left: 0; top: 0; white-space: nowrap; font: 600 12px/1.2 Inter, system-ui, sans-serif; color: #eaf6ff;
+  padding: 3px 7px; border-radius: 7px; background: rgba(5, 14, 26, 0.72); border: 1px solid rgba(148, 163, 184, 0.25);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8); will-change: transform; }
+.pg-rot-super { font-size: 15px; font-weight: 800; letter-spacing: 0.18em; color: var(--pg-oro); background: rgba(5, 14, 26, 0.6); border-color: rgba(255, 202, 128, 0.4); }
+.pg-rot-cont { font-size: 12px; }
+.pg-rot-mar { font-style: italic; font-weight: 500; color: #a9e7ff; background: rgba(5, 14, 26, 0.45); border-color: rgba(118, 237, 219, 0.18); }
+.pg-rot-ev { font-size: 11px; font-weight: 500; color: #fff3d6; background: rgba(40, 24, 5, 0.7); border-color: rgba(255, 202, 128, 0.35); }
+.pg-rot-co { font-weight: 800; color: #071a22; background: var(--pg-agua); border-color: #b9fff3; box-shadow: 0 0 0 3px rgba(118, 237, 219, 0.25), 0 0 18px rgba(118, 237, 219, 0.55); }
+.pg-rot-co::after { content: ''; position: absolute; left: 50%; top: 100%; width: 9px; height: 9px; margin: 3px 0 0 -4.5px; border-radius: 50%;
+  background: var(--pg-agua); box-shadow: 0 0 0 0 rgba(118, 237, 219, 0.7); animation: pg-pulso 1.8s ease-out infinite; }
+@keyframes pg-pulso { 0% { box-shadow: 0 0 0 0 rgba(118, 237, 219, 0.75); } 100% { box-shadow: 0 0 0 14px rgba(118, 237, 219, 0); } }
+.pg-hud { position: absolute; left: 12px; top: 10px; pointer-events: none; display: flex; flex-direction: column; gap: 4px; }
+.pg-ma { display: flex; align-items: baseline; gap: 7px; padding: 6px 12px; border-radius: 12px; background: rgba(5, 14, 26, 0.7); border: 1px solid rgba(255, 202, 128, 0.35); }
+.pg-ma b { font: 800 28px/1 Inter, system-ui, sans-serif; color: var(--pg-oro); font-variant-numeric: tabular-nums; min-width: 2.2em; text-align: right; }
+.pg-ma span { font-size: 12px; color: #cbd5e1; }
+.pg-era-nom { align-self: flex-start; padding: 3px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 700; color: #0a1420; background: var(--c, var(--pg-agua)); }
+.pg-carga { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 10px; color: #cbd5e1; font-size: 14px; padding: 16px; text-align: center; }
+.pg-giro { width: 22px; height: 22px; border-radius: 50%; border: 3px solid rgba(118, 237, 219, 0.25); border-top-color: var(--pg-agua); animation: pg-gira 0.9s linear infinite; flex: none; }
+@keyframes pg-gira { to { transform: rotate(360deg); } }
+.pg-leyenda { position: absolute; right: 10px; bottom: 10px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 10px; max-width: 60%;
+  padding: 5px 9px; border-radius: 10px; background: rgba(5, 14, 26, 0.7); font-size: 11.5px; color: #dbe7f3; pointer-events: none; }
+.pg-leyenda span { display: inline-flex; align-items: center; gap: 5px; }
+.pg-leyenda i { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
+
+/* Línea de tiempo */
+.pg-linea { position: relative; padding: 4px 2px 0; contain: layout paint; }
+.pg-eras { position: relative; height: 24px; border-radius: 8px; overflow: hidden; background: rgba(255, 255, 255, 0.04); }
+.pg-eras span { position: absolute; top: 0; bottom: 0; background: var(--c); opacity: 0.88; display: flex; align-items: center; justify-content: center; overflow: hidden; border-right: 1px solid rgba(8, 25, 41, 0.6); }
+.pg-eras em { font-style: normal; font-size: 11px; font-weight: 700; color: #0a1420; white-space: nowrap; overflow: hidden; text-overflow: clip; padding: 0 3px; }
+.pg-rango { width: 100%; margin: 6px 0 0; height: 30px; accent-color: var(--pg-oro); cursor: pointer; }
+.pg-eventos { position: relative; height: 22px; }
+.pg-ev { position: absolute; top: 0; transform: translateX(-50%); width: 30px; height: 30px; margin-top: -6px; padding: 0; border: 0; background: none; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.pg-ev i { width: 11px; height: 11px; transform: rotate(45deg); background: var(--pg-agua); border: 1px solid #d7fff8; box-shadow: 0 0 8px rgba(118, 237, 219, 0.6); transition: transform 0.2s; }
+.pg-ev.cerca i, .pg-ev:hover i, .pg-ev:focus-visible i { background: var(--pg-oro); border-color: #fff1dc; transform: rotate(45deg) scale(1.35); }
+.pg-ev:focus-visible { outline: 2px solid var(--pg-oro); outline-offset: 1px; border-radius: 6px; }
+.pg-escala { display: flex; justify-content: space-between; font-size: 11px; color: #94a3b8; margin-top: 6px; font-variant-numeric: tabular-nums; }
+
+/* Controles */
+.pg-controles, .pg-chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pg-btn, .pg-chip, .pg-vel select { min-height: 44px; border-radius: 12px; font: 600 13.5px Inter, system-ui, sans-serif; cursor: pointer; }
+.pg-btn { padding: 0 14px; color: #e8f6ff; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(148, 163, 184, 0.3); }
+.pg-btn:hover { background: rgba(118, 237, 219, 0.12); border-color: rgba(118, 237, 219, 0.5); }
+.pg-play { background: linear-gradient(135deg, #ffca80, #f59e0b); color: #1a1205; border-color: transparent; min-width: 132px; }
+.pg-play:hover { background: linear-gradient(135deg, #ffd9a3, #fbbf24); }
+.pg-vel { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #cbd5e1; }
+.pg-vel select { padding: 0 10px; color: #e8f6ff; background: #0d2236; border: 1px solid rgba(148, 163, 184, 0.3); }
+.pg-chip { padding: 0 12px; color: #cbd5e1; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(148, 163, 184, 0.25); }
+.pg-chip.activo { color: #062a26; background: var(--pg-agua); border-color: #b9fff3; }
+.pg-btn:focus-visible, .pg-chip:focus-visible, .pg-vel select:focus-visible, .pg-rango:focus-visible { outline: 2px solid var(--pg-oro); outline-offset: 2px; }
+
+/* Información */
+.pg-info { display: flex; flex-direction: column; gap: 6px; }
+.pg-info p { margin: 0; font-size: 13.5px; line-height: 1.5; color: #dbe7f3; }
+.pg-evento:empty { display: none; }
+.pg-evento { padding: 7px 10px; border-radius: 10px; background: rgba(255, 202, 128, 0.1); border: 1px solid rgba(255, 202, 128, 0.3); }
+.pg-lecturas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.pg-lecturas > div { min-width: 0; height: 86px; overflow: hidden; contain: strict; padding: 8px 10px; border-radius: 12px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(148, 163, 184, 0.2); display: flex; flex-direction: column; gap: 2px; }
+.pg-lecturas span { font-size: 11.5px; color: #94a3b8; }
+.pg-lecturas b { font-size: 15px; line-height: 1.25; color: var(--pg-agua); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.pg-lecturas small { font-size: 11px; color: #94a3b8; }
+.pg-fuente { margin: 0; font-size: 11.5px; color: #94a3b8; }
+
+@media (max-width: 760px) {
+  .pg-escena { height: clamp(280px, 46vh, 420px); }
+  .pg-lecturas { grid-template-columns: minmax(0, 1fr); }
+  .pg-eras em { font-size: 9.5px; }
+  .pg-ma b { font-size: 22px; }
+  .pg-rot { font-size: 11px; padding: 2px 6px; }
+  .pg-rot-super { font-size: 13px; letter-spacing: 0.12em; }
+  .pg-leyenda { max-width: 72%; font-size: 10.5px; }
+  .pg-escala span:nth-child(2), .pg-escala span:nth-child(4) { visibility: hidden; }
+}
+@media (prefers-reduced-motion: reduce) { .pg-rot-co::after, .pg-giro { animation: none; } }

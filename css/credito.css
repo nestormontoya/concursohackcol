@@ -1,0 +1,30 @@
+/* ============================================================
+   Pie de página con el crédito del autor.
+   En PC y tableta horizontal va dentro del aviso educativo
+   (segunda línea). En pantallas angostas, donde el aviso se
+   oculta para no tapar el mapa, queda una línea discreta sobre
+   el borde inferior, sin capturar toques (pointer-events: none).
+   ============================================================ */
+.aviso .aviso-texto { display: block; }
+.aviso .credito {
+  display: block; margin-top: 3px; padding-top: 3px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  font-size: 11px; color: #94a3b8; letter-spacing: 0.01em;
+}
+.aviso .credito b { color: #ffca80; font-weight: 600; }
+
+/* Pantallas angostas o bajas: el aviso completo se oculta (ui.css); queda solo el crédito,
+   en una franja de 18 px bajo la hoja inferior, que se sube para dejarle sitio. */
+@media (max-width: 900px), (max-height: 520px) {
+  footer.aviso {
+    display: block !important; left: 50%; right: auto; transform: translateX(-50%);
+    bottom: env(safe-area-inset-bottom); width: max-content; max-width: calc(100% - 16px);
+    padding: 1px 10px; border-radius: 8px 8px 0 0; z-index: 7; pointer-events: none;
+    background: rgba(8, 25, 41, 0.78); backdrop-filter: blur(6px);
+  }
+  footer.aviso .aviso-texto { display: none; }
+  footer.aviso .credito { margin: 0; padding: 0; border: 0; font-size: 10px; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .panel.der { bottom: calc(20px + env(safe-area-inset-bottom)) !important; }
+  .ui-dock { bottom: calc(20px + env(safe-area-inset-bottom)) !important; }
+}
+@media print { .aviso .credito { color: #333; } .aviso .credito b { color: #000; } }
