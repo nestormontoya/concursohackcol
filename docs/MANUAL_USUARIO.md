@@ -24,15 +24,22 @@ Sirve a cuatro públicos, cada uno con su modo:
 
 ## 2. Cómo abrirla
 
-### En un computador
+### En internet (lo más fácil)
 
-1. Abra una terminal en la carpeta del proyecto y escriba:
+- **GitHub Pages:** https://nestormontoya.github.io/concursohackcol/
+- **Hosting del profesor:** https://profenestor.com/cartagoviva/
+- Códigos QR para abrirla con el celular: `docs/qr/qr_github.png` y `docs/qr/qr_hosting.png`.
+
+### En un computador (copia local)
+
+1. En la carpeta del proyecto haga doble clic en **`INICIAR_APP.bat`**. Se abre el navegador en **http://localhost:8001/** (deje abierta la ventana negra mientras usa la app).
+2. O, desde una terminal en esa carpeta:
    ```powershell
-   python -m http.server 8000 --bind 127.0.0.1
+   python -m http.server 8001 --bind 127.0.0.1
    ```
-2. Abra el navegador (Chrome, Edge o Firefox) en **http://localhost:8000**.
+   y abra **http://localhost:8001/**.
 
-Abrir `index.html` con doble clic **no funciona**: el navegador bloquea la lectura de los datos sin un servidor local.
+Abrir `index.html` con doble clic **no funciona**: el navegador bloquea la lectura de los datos, los mapas y los módulos sin un servidor. Si lo hace, la app muestra un aviso con estas mismas instrucciones.
 
 ### En un celular o tablet
 
@@ -42,7 +49,8 @@ La aplicación se adapta a celulares, tablets y computadores. Para que funcionen
 
 - **Instalar como aplicación:** en el celular, menú del navegador → «Instalar aplicación» o «Agregar a la pantalla de inicio». Se abre a pantalla completa, con su propio icono.
 - **Menú ⋯ → Este dispositivo:** brújula hacia el punto de encuentro, pantalla siempre encendida durante un simulacro, vibración, compartir y el estado de la batería y de la conexión.
-- **📥 Descargar para usar sin internet** (menú ⋯ → Este dispositivo, o el último paso de Ayuda): guarda en el aparato el mapa, las librerías, las teselas de Cartago y los datos (unos **32 MB**). Pide confirmación, muestra una barra de progreso y se puede cancelar y continuar después. Hágalo **antes** de una emergencia, con wifi: durante un desastre puede no haber red para descargar nada. Al terminar dice «Disponible sin conexión ✓» con la fecha.
+- **📥 Descargar para usar sin internet** (menú ⋯ → Este dispositivo, o el último paso de Ayuda): guarda en el aparato el mapa, las librerías, las teselas de Cartago y los datos (unos **39 MB**, 1012 archivos). Pide confirmación, muestra una barra de progreso y se puede cancelar y continuar después. Hágalo **antes** de una emergencia, con wifi: durante un desastre puede no haber red para descargar nada. Al terminar dice «Disponible sin conexión ✓» con la fecha.
+- **Mapa sin conexión automático:** si se cae la red (o el wifi no tiene salida a internet), el mapa cambia solo a la base **🛟 Sin conexión** de Cartago (imagen Sentinel‑2 con calles, barrios y ríos) y aparece la franja «🛟 Sin internet: mapa local de Cartago». Al volver la red, regresa el mapa anterior. El relieve, Pangea y el Laboratorio 3D usan primero las copias guardadas en el proyecto.
 - Sin internet siguen funcionando el mapa local, las simulaciones, los juegos, SeñaSegura y los datos guardados. **VIVA IA, los sismos del día y el pronóstico del tiempo necesitan conexión.**
 - Para borrar lo guardado: menú ⋯ → Recursos del celular → **Borrar caché**.
 
@@ -58,7 +66,7 @@ La aplicación se adapta a celulares, tablets y computadores. Para que funcionen
 
 | Zona | Qué hay |
 |---|---|
-| **Cabecera** | Nombre, selector de modo (Ciudadano, Educativo, Científico, Docente) y botones: Ayuda, 💬 Avisar, 👤 Mi perfil, 🏠 Inicio, ▶ Recorrido, ⚙️ IA |
+| **Cabecera** | Nombre, selector de modo (Ciudadano, Educativo, Científico, Docente) y botones: 💬 Avisar, Ayuda, 🤟 SeñaSegura, 🔔 Avisos, ⛰️ Riesgos, 🧊 3D, 👤 Mi perfil, 🏠 Inicio, ▶ Recorrido, 🎬 Video, ⚙️ IA. En pantallas pequeñas varios pasan al menú **⋯** |
 | **Indicadores** (arriba) | Tarjetas de sismos, El Niño (ONI), clima de hoy y caudal de los ríos. Se pueden arrastrar y plegar |
 | **Mapa 3D** (centro) | Cartago y el norte del Valle. Arrastre para mover, rueda o pellizco para acercar, clic derecho o dos dedos para girar e inclinar |
 | **Panel de capas** (izquierda) | Encender o apagar comunas, barrios, colegios, ríos, reservas, sismos y más |
@@ -94,7 +102,7 @@ Cada cifra dice de dónde viene:
 
 ### 4.3 VIVA IA
 
-1. La primera vez pulse **⚙️ IA** y pegue su **clave gratuita** (Google AI Studio, Groq o Mistral). La clave se guarda **solo en su navegador**; nunca se sube a internet ni al código.
+1. La primera vez pulse **⚙️ IA** y pegue su **clave gratuita**. Puede elegir entre seis proveedores gratuitos: **Google AI Studio** (por defecto), Groq, Mistral, OpenRouter, Cerebras y Hugging Face; elegir el modelo, **probar** cada clave y guardar **varias claves del mismo proveedor**, que se turnan si una se agota. Las claves se guardan **solo en su navegador** (se ven solo sus últimos 4 caracteres); nunca se suben a internet ni al código.
 2. Escriba su pregunta en el chat. Ejemplos:
    - «¿Por qué tiembla tanto en Cartago?»
    - «¿Cuál fue el sismo más fuerte cerca de aquí?»
@@ -102,6 +110,8 @@ Cada cifra dice de dónde viene:
    - «Muéstrame los colegios de la comuna 3.»
 3. VIVA IA responde con datos de la aplicación, puede **mover el mapa** y adapta su lenguaje al modo en que esté.
 4. Si la respuesta es larga, ábrala en la **ventana grande de lectura**.
+
+**VIVA flotante en todos los módulos.** El botón redondo con la montaña sonriente (abajo a la derecha) abre a VIVA encima de cualquier módulo: Educativo, Científico, Docente, SeñaSegura, Riesgos, 3D… Se puede **arrastrar** por la cabecera, cambiar de tamaño por la esquina y devolver a su sitio con doble clic. Conoce toda la aplicación (su manual, su teoría y sus secciones) y ofrece **📖 Abrir esta sección**. Sin clave responde en *modo local* con ese conocimiento; con clave, usa la IA. Tiene lectura en voz alta, micrófono, copiar y exportar la conversación. Si aún no tiene clave, su tarjeta **«Conecta la IA gratis en 3 pasos»** lo guía.
 
 ### 4.4 Simulador de evacuación
 
@@ -114,17 +124,48 @@ Cada cifra dice de dónde viene:
 ### 4.5 Avisar a mi familia (💬 Avisar)
 
 1. Pulse **💬 Avisar** en la cabecera.
-2. Elija a quién avisar (contactos de *Mi perfil*) o «elegir en WhatsApp».
-3. Combine mensajes rápidos: *Estoy bien*, *Me encuentro en…*, *Voy en camino*, *Ya llegué*, *Necesito ayuda*…
-4. Agregue su ubicación: dirección aproximada, barrio y comuna.
-5. Revise la **vista previa** y pulse **WhatsApp** o **SMS**. Después de un sismo las llamadas se saturan; el SMS suele llegar mejor.
-6. **Seguimiento en vivo:** el mensaje se actualiza mientras usted se mueve y la aplicación le recuerda enviarlo de nuevo.
+2. **Un toque:** *Estoy bien*, *Necesito ayuda* o *Voy al punto de encuentro*. Arma el mensaje con la hora y, si autorizó el GPS, su barrio, su comuna y enlaces de Google Maps y OpenStreetMap, y abre WhatsApp en el chat de su contacto ⭐ favorito (o le deja elegir el chat o grupo).
+3. **🖼️ Tarjeta‑imagen:** crea una imagen con su estado y un mini mapa de su barrio. En el celular se comparte directo a WhatsApp con el texto; en el PC se copia o se descarga para adjuntarla.
+4. Elija la **situación** (sismo, inundación, deslizamiento, vendaval, evacuación del colegio, simulacro) y **a quién** escribe (familia, acudientes, vecinos). También puede pedirle a VIVA IA que lo redacte: **su ubicación nunca se envía a la IA**.
+5. Revise la **vista previa**, igual a un chat de WhatsApp.
+6. **Varias personas:** «Enviar a todos» abre los chats uno por uno.
+7. **Sin señal:** el mensaje queda listo y WhatsApp lo envía cuando vuelva; también puede usar **SMS**, **Telegram**, copiarlo o llamar al **123**.
 
-La aplicación **nunca envía mensajes sola**: abre WhatsApp o SMS con el texto listo y usted decide si lo envía.
+WhatsApp no permite envíos masivos ni automáticos sin un servidor: la aplicación **nunca envía mensajes sola**; usted siempre toca *Enviar*. Los contactos y las plantillas se guardan solo en su navegador.
 
 ### 4.6 Mi perfil (👤)
 
 Guarde sus lugares (residencia, trabajo, estudio) y su familia. Puede escribir direcciones colombianas como «Cra 6 # 13-50»: se ubican **en su propio dispositivo** con el callejero de OpenStreetMap, sin enviarlas a ningún servicio. Todo queda solo en su navegador.
+
+### 4.7 Centro de avisos (🔔 Avisos)
+
+- **Sismos publicados** por el Servicio Geológico Colombiano (SGC) y, como respaldo, por el USGS, sin duplicados. Siempre se indica la fuente y la antigüedad del dato.
+- Cada sismo se clasifica por **alcance** (cerca de Cartago ≤ 100 km, región ≤ 300 km, Colombia, global M ≥ 6,5) y por **nivel** (Informativo, Advertencia, Crítico), con color, forma y texto. La regla es de la app: por magnitud y distancia; **no estima sacudida ni daños**.
+- **Clima:** pronóstico de Open‑Meteo para Cartago (calor, lluvia, rayos UV, ráfagas), separado de los sismos y con enlace al IDEAM.
+- **Ver en el mapa** lleva al epicentro. **Configuración:** umbral de magnitud, sonido, vibración y notificaciones.
+- Sin internet muestra los últimos datos guardados y lo dice.
+- **No es una alerta oficial.** Las alertas oficiales las emiten el SGC, la UNGRD y el Consejo Municipal de Gestión del Riesgo.
+
+### 4.8 Riesgos (⛰️ Riesgos)
+
+Tres amenazas de Cartago, cada una con teoría, simulación y actividades:
+
+| Amenaza | Modelo | Ejemplo |
+|---|---|---|
+| **Deslizamientos** | Talud infinito: factor de seguridad FS según pendiente, cohesión y suelo saturado | con 30° de pendiente y c′ = 8 kPa, FS ≈ 1,32 seco y ≈ 0,81 saturado (< 1: se desliza) |
+| **Inundaciones** | Ecuación de Manning con el caudal de GloFAS | 261 m³/s → profundidad ≈ 2,85 m en el cauce modelo |
+| **Vendavales** | Presión del viento q = ½ ρ v² | 90 km/h → q ≈ 344 Pa sobre un techo |
+
+Los resultados son **educativos**: los parámetros son representativos, no un estudio de un sitio real.
+
+### 4.9 Laboratorio 3D (🧊 3D)
+
+- **Sismos bajo nuestros pies:** los hipocentros reales del USGS en una caja 3D bajo el relieve real de la región, con tamaño según la magnitud y color según la profundidad. Filtros de magnitud y años, animación 1973 → hoy, vista **Corte O–E** para ver los focos hundiéndose hacia el oriente, y la **placa de Nazca** ajustada a esos datos (buzamiento ≈ 25°). Toque una esfera para ver su ficha. La profundidad puede exagerarse (×1, ×1,5, ×3) y siempre se rotula.
+- **La Tierra en corte:** se abre una cuña del planeta (corteza, manto, núcleo externo e interno) y viajan las ondas **P y S**, con sus **zonas de sombra** calculadas.
+
+### 4.10 Temas de color
+
+Menú **⋯ → Este dispositivo → 🎨 Tema**: **🌙 Oscuro** (por defecto), **☀️ Claro** y **◐ Alto contraste** (para baja visión). La elección se recuerda en el dispositivo. El mapa y las escenas 3D se mantienen oscuros.
 
 ---
 
@@ -174,6 +215,10 @@ Laboratorio de datos reales en 15 secciones: tablero en vivo, deriva continental
 - Cartago está sobre un terreno que se unió al continente después: antes de unos 100 millones de años el modelo dice «aún no existe».
 - Botones de capas: límites de placa (subducción, dorsal, transformante, rift), continentes coloreados, rótulos, fósiles y rocas de Wegener, glaciaciones y giro automático. **Mapa plano** cambia a un mapa rectangular.
 - Los climas y los casquetes de hielo son **ilustrativos**. Sin WebGL o sin internet aparece un esquema plano más sencillo.
+
+### Mapa de Colombia (sección «Tectónica»)
+
+Mapa interactivo con **relieve real** y fondo marino, departamentos, ríos principales, cordilleras, la **fosa de Colombia**, la flecha de convergencia de la placa de Nazca (≈ 5–6 cm/año, aproximado), **13 volcanes activos** y **5724 sismos** reales del USGS (M ≥ 4 desde 1990) coloreados por profundidad. Se acerca y se mueve como cualquier mapa; al tocar un sismo o un volcán aparece su ficha. Funciona sin internet.
 
 ### Plano estilo GeoGebra
 - Rueda del ratón o pellizco: acercar o alejar.
@@ -328,6 +373,12 @@ La alerta también se activa en el **simulacro de evacuación** (casilla de aler
 | Caudal de los ríos | Copernicus GloFAS vía Open‑Meteo |
 | Normales de lluvia y temperatura | IDEAM |
 | Rutas | OSRM sobre OpenStreetMap |
+| Sismos publicados en Colombia (Centro de avisos) | Servicio Geológico Colombiano (SGC), vía el puente del profesor; respaldo USGS |
+| Relieve y batimetría (mapa de Colombia, Lab 3D, base Relieve) | Mapzen Terrain Tiles en AWS Open Data (SRTM, GMTED2010, ETOPO1) |
+| Departamentos de Colombia | geoBoundaries gbOpen (fuente IGAC), CC BY 4.0 |
+| Ciudades | Natural Earth (dominio público) |
+| Volcanes activos | Smithsonian GVP y SGC, contrastados con Wikidata (CC0) |
+| Imagen satelital sin conexión | Sentinel‑2 cloudless 2016 de EOX (CC BY 4.0), con datos Copernicus |
 
 ## Créditos
 
