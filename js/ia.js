@@ -6,10 +6,31 @@
  *                   «function calling»: el modelo no inventa datos, llama a
  *                   herramientas (HERRAMIENTAS) cuya ejecución (EJECUTAR) usa
  *                   los datos reales de `Datos.estado` y la API de `Mapa`.
- *  PROVEEDORES      Google AI Studio (Gemini, API nativa), Groq y Mistral
- *                   (API compatible con OpenAI). Se elige en ⚙️ IA.
- *  SEGURIDAD        La clave se guarda SOLO en localStorage del navegador y
- *                   viaja directo al proveedor; nunca al repositorio.
+ *  PROVEEDORES      Google AI Studio (Gemini, API nativa, por defecto) y los
+ *                   compatibles con OpenAI: Groq, Mistral, OpenRouter (:free),
+ *                   Cerebras y Hugging Face. Se configuran en el «Centro de
+ *                   configuración de IA» (⚙️ IA → IA.abrirConfiguracion()):
+ *                   clave por proveedor, modelo, pruebas, orden de respaldo
+ *                   y ajustes (temperatura, longitud, estilo).
+ *  SEGURIDAD        Las claves se guardan SOLO en localStorage del navegador
+ *                   ('cv360.ia') y viajan directo al proveedor; nunca al
+ *                   repositorio, a la consola ni a una URL. La interfaz solo
+ *                   muestra los últimos 4 caracteres.
+ *  API PÚBLICA (IA.…)
+ *    preguntar(texto, onAccion) → {texto, modelo, proveedor, modeloId, clave(alias)}
+ *        con rotación de claves del mismo proveedor y respaldo entre proveedores.
+ *    redactar(pedido) → texto · lista() → bool (hay alguna clave)
+ *    config() → {proveedor, clave, modelo, orden, respaldo, ajustes} (principal; compatibilidad)
+ *    guardarConfig({proveedor, clave, modelo}) (compatibilidad) · reiniciarModelo()
+ *    probar({proveedor, clave, modelo}) → texto «Conectado a …» (compatibilidad)
+ *    estado() → {proveedor, nombre, modelo, conClave, claves, clavesTotales, respaldo}
+ *    agregarClave(proveedor, clave, alias?) → Promise<{ok, guardada, alias, modelo, ms, herramientas,
+ *        error:{titulo, detalle}|null, mensaje:texto}>
+ *        prueba la clave y la guarda (una clave inválida NO se guarda).
+ *    abrirConfiguracion(opciones?) 'groq' | 'general' | {proveedor, agregar:true}
+ *    probarProveedor(p, {clave?, modelo?}) · probarTodos() · probarLlaves(p)
+ *    listarModelos(p, clave) · proveedores() (sin claves) · explicarError(e) · ajustes()
+ *    Evento window 'cv360:ia-config' (detail sin claves) cuando cambia la configuración.
  *  PARA AGREGAR UNA HERRAMIENTA
  *    1) Declararla en HERRAMIENTAS (nombre, descripción, parámetros JSON Schema);
  *    2) implementarla en EJECUTAR con el mismo nombre (devuelve JSON serializable);
@@ -24,9 +45,97 @@ const IA = (() => {
   const historial = []; // [{role:'user'|'assistant', text}]
   let modeloGemini = null;
 
-  const config = () => JSON.parse(localStorage.getItem(CLAVE_LS) || '{}');
-  const guardarConfig = (c) => localStorage.setItem(CLAVE_LS, JSON.stringify(c));
-  const lista = () => !!config().clave;
+  /* ------------------------------------------------------------------
+   * CONFIGURACIÓN (solo localStorage, clave 'cv360.ia')
+   *   Formato v2: { v:2, claves:{proveedor:[{id, clave, alias, estado, hasta, prueba}]},
+   *   modelos:{proveedor:id},
+   *   orden:[…], respaldo:bool, ajustes:{temperatura,maxTokens,estilo},
+   *   proveedor, clave, modelo }  ← los tres últimos son un ESPEJO del
+   *   proveedor principal para el código antiguo que lee config().
+   *   Migración: el formato v1 {proveedor, clave, modelo} pasa a v2 sin
+   *   perder la clave (queda como «Clave 1»). Varias claves por proveedor:
+   *   si una da 429 (cuota) o 401/403 (inválida) se ROTA a la siguiente del
+   *   mismo proveedor antes de pasar al proveedor de respaldo.
+   *   estado de cada clave: 'ok' | 'cuota' (hasta = ms) | 'invalida' | 'error' | null.
+   *   Cambios → evento window 'cv360:ia-config' (sin claves).
+   * ------------------------------------------------------------------ */
+  const ORDEN_DEF = ['gemini', 'groq', 'mistral', 'openrouter', 'cerebras', 'huggingface'];
+  const AJUSTES_DEF = { temperatura: 0.4, maxTokens: 2048, estilo: 'normal' };
+  const nuevaLlave = (clave, alias) => ({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), clave, alias, estado: null, hasta: 0, prueba: 0 });
+  /** 0 = usable, 1 = cuota ya vencida, 2 = cuota vigente, 3 = inválida. */
+  const rango = (k, t = Date.now()) => (k.estado === 'invalida' ? 3 : k.estado === 'cuota' ? (k.hasta > t ? 2 : 1) : 0);
+  /** Claves en orden de uso: las usables primero; las agotadas o inválidas solo si no hay otras. */
+  function ordenarLlaves(lista = []) {
+    const l = lista.filter((k) => k && k.clave).map((k, i) => ({ k, i })).sort((a, b) => rango(a.k) - rango(b.k) || a.i - b.i).map((x) => x.k);
+    const buenas = l.filter((k) => rango(k) < 2);
+    return buenas.length ? buenas : l;
+  }
+  const tiene = (s, p) => (s.claves[p] || []).some((k) => k && k.clave);
+  const primeraClave = (s, p) => (ordenarLlaves(s.claves[p])[0] || {}).clave || '';
+  function estado() {
+    let s = {};
+    try { s = JSON.parse(localStorage.getItem(CLAVE_LS) || '{}') || {}; } catch { s = {}; }
+    if (s.v !== 2) { // migración v1 → v2
+      const prov = ORDEN_DEF.includes(s.proveedor) ? s.proveedor : 'gemini';
+      s = {
+        v: 2, claves: s.clave ? { [prov]: [nuevaLlave(s.clave, 'Clave 1')] } : {}, modelos: s.modelo ? { [prov]: s.modelo } : {},
+        orden: [prov, ...ORDEN_DEF.filter((p) => p !== prov)], respaldo: true, ajustes: { ...AJUSTES_DEF },
+      };
+      if (Object.keys(s.claves).length) guardarEstado(s, false);
+    }
+    s.claves = s.claves || {}; s.modelos = s.modelos || {};
+    let convertido = false;
+    for (const p of Object.keys(s.claves)) { // v2 temprano: una cadena por proveedor → lista (se guarda una sola vez)
+      const v = s.claves[p];
+      if (!Array.isArray(v)) convertido = true;
+      s.claves[p] = typeof v === 'string' ? (v ? [nuevaLlave(v, 'Clave 1')] : []) : Array.isArray(v) ? v.filter((k) => k && k.clave && k.id) : [];
+    }
+    s.orden = [...(s.orden || []).filter((p) => ORDEN_DEF.includes(p)), ...ORDEN_DEF.filter((p) => !(s.orden || []).includes(p))];
+    s.ajustes = { ...AJUSTES_DEF, ...(s.ajustes || {}) };
+    if (convertido) guardarEstado(s, false);
+    return s;
+  }
+  function guardarEstado(s, emitir = true) {
+    const principal = s.orden.find((p) => tiene(s, p)) || s.orden[0];
+    const datos = { ...s, v: 2, proveedor: principal, clave: primeraClave(s, principal), modelo: s.modelos[principal] || '' };
+    localStorage.setItem(CLAVE_LS, JSON.stringify(datos));
+    if (emitir) {
+      try {
+        window.dispatchEvent(new CustomEvent('cv360:ia-config', { detail: {
+          proveedor: principal, modelo: datos.modelo, conClave: s.orden.filter((p) => tiene(s, p)), respaldo: s.respaldo !== false, ajustes: { ...s.ajustes },
+        } }));
+      } catch { /* entorno sin window */ }
+    }
+  }
+  const ajustes = () => ({ ...estado().ajustes });
+  /** Compatibilidad: {proveedor, clave, modelo} del proveedor principal (+ ajustes). */
+  const config = () => {
+    const s = estado(), p = s.orden.find((x) => tiene(s, x)) || s.orden[0];
+    return { proveedor: p, clave: primeraClave(s, p), modelo: s.modelos[p] || '', orden: [...s.orden], respaldo: s.respaldo !== false, ajustes: { ...s.ajustes } };
+  };
+  /** Compatibilidad: guarda {proveedor, clave, modelo}, lo pone de principal y conserva las demás claves. */
+  const guardarConfig = (c = {}) => {
+    const s = estado(), p = ORDEN_DEF.includes(c.proveedor) ? c.proveedor : 'gemini';
+    if ('clave' in c) {
+      const l = s.claves[p] || [];
+      if (!c.clave) s.claves[p] = [];
+      else if (!l.some((k) => k.clave === c.clave)) s.claves[p] = [nuevaLlave(c.clave, `Clave ${l.length + 1}`), ...l];
+    }
+    modeloGemini = null;
+    if ('modelo' in c) { if (c.modelo) s.modelos[p] = c.modelo; else delete s.modelos[p]; }
+    if (c.ajustes) s.ajustes = { ...s.ajustes, ...c.ajustes };
+    if (typeof c.respaldo === 'boolean') s.respaldo = c.respaldo;
+    s.orden = [p, ...s.orden.filter((x) => x !== p)];
+    guardarEstado(s);
+  };
+  const lista = () => { const s = estado(); return ORDEN_DEF.some((p) => tiene(s, p)); };
+  /** Cambia el estado de una clave (sin emitir evento: es un dato de uso). */
+  function marcarLlave(prov, id, cambios) {
+    const s = estado(), k = (s.claves[prov] || []).find((x) => x.id === id);
+    if (!k) return;
+    Object.assign(k, cambios);
+    guardarEstado(s, false);
+  }
 
   /* ---------- Herramientas (esquema neutro) ---------- */
   const CAPAS_TXT = 'municipios, comunas, barrios, perimetro, reservas, equipamientos, instituciones, rios, parques, sismos, energia (columnas 3D de energía sísmica), clima';
@@ -221,7 +330,15 @@ Reglas:
 2. Cita la fuente de cada cifra (USGS, NOAA, Open-Meteo, Copernicus GloFAS, Gobernación del Valle) y distingue: dato observado, pronóstico, modelo y simulación educativa.
 3. Nunca predigas sismos ni emitas alertas. Para emergencias remite a la línea 123, la UNGRD, el IDEAM, el SGC, la CVC y el Consejo Municipal de Gestión del Riesgo de Cartago.
 4. Responde en español de Colombia, con Markdown breve (máximo unas 180 palabras salvo que pidan una clase o un plan). Usa viñetas y negritas con moderación.
-5. Cuando sea útil, termina con una pregunta o un reto corto para seguir aprendiendo.`;
+5. Cuando sea útil, termina con una pregunta o un reto corto para seguir aprendiendo.${estiloExtra()}`;
+  }
+
+  /** Estilo elegido en el Centro de configuración (se suma al del modo). */
+  function estiloExtra() {
+    const e = ajustes().estilo;
+    if (e === 'sencillo') return '\n6. ESTILO PEDIDO POR EL USUARIO: sencillo, para niños de 8 a 12 años. Palabras simples, frases muy cortas, una comparación con algo de la vida diaria y sin fórmulas.';
+    if (e === 'tecnico') return '\n6. ESTILO PEDIDO POR EL USUARIO: técnico. Vocabulario científico preciso, unidades SI, ecuaciones cuando ayuden y supuestos explícitos.';
+    return '';
   }
 
   /* ---------- Proveedores ---------- */
@@ -235,14 +352,127 @@ Reglas:
     return s;
   };
 
-  /* Parámetros de resiliencia (usados por Gemini, Groq y Mistral). */
+  /* ==========================================================================
+   *  PROVEEDORES DE IA (todos con nivel gratuito y llamables desde el navegador)
+   *  CORS verificado el 19-dic-2026 con `curl -X OPTIONS` y Origin
+   *  http://localhost:8001: Gemini, Groq, Mistral, OpenRouter, Cerebras y
+   *  Hugging Face responden Access-Control-Allow-Origin. GitHub Models NO
+   *  (sin encabezados CORS): se descartó porque el navegador lo bloquearía.
+   *  Los OpenAI-compatibles comparten UN adaptador (turnoOpenAI) con
+   *  herramientas en formato tools / tool_calls.
+   * ========================================================================== */
+  const PROVEEDORES = {
+    gemini: {
+      nombre: 'Google AI Studio (Gemini)', corto: 'Gemini', tipo: 'gemini', icono: '✨',
+      consola: 'https://aistudio.google.com/apikey', modeloDef: '', herramientas: 'sí',
+      pasos: ['Entra a Google AI Studio con tu cuenta de Google.', 'Pulsa «Create API key» (Crear clave de API).', 'Copia la clave y pégala aquí.'],
+      limites: 'Nivel gratuito con límites por minuto y por día que cambian según el modelo; consulta la página del proveedor.',
+      placeholder: 'Clave de Google AI Studio',
+    },
+    groq: {
+      nombre: 'Groq', corto: 'Groq', tipo: 'openai', icono: '⚡', base: 'https://api.groq.com/openai/v1',
+      consola: 'https://console.groq.com/keys', modeloDef: 'llama-3.3-70b-versatile', herramientas: 'sí',
+      pasos: ['Crea una cuenta gratuita en GroqCloud.', 'Ve a «API Keys» y pulsa «Create API Key».', 'Copia la clave (empieza por gsk_) y pégala aquí.'],
+      limites: 'Plan gratuito con límites de peticiones y tokens por minuto y por día; consulta la página del proveedor.',
+      placeholder: 'gsk_…',
+    },
+    mistral: {
+      nombre: 'Mistral (La Plateforme)', corto: 'Mistral', tipo: 'openai', icono: '🌬️', base: 'https://api.mistral.ai/v1',
+      consola: 'https://console.mistral.ai/api-keys', modeloDef: 'mistral-medium-latest', herramientas: 'sí',
+      pasos: ['Crea una cuenta en La Plateforme de Mistral y elige el plan gratuito «Experiment».', 'Abre «API Keys» y crea una clave nueva.', 'Copia la clave y pégala aquí.'],
+      limites: 'Plan «Experiment» gratuito con límites de uso (puede pedir verificar un teléfono); consulta la página del proveedor.',
+      placeholder: 'Clave de Mistral',
+    },
+    openrouter: {
+      nombre: 'OpenRouter (modelos «:free»)', corto: 'OpenRouter', tipo: 'openai', icono: '🔀', base: 'https://openrouter.ai/api/v1',
+      consola: 'https://openrouter.ai/keys', modeloDef: '', soloGratis: true, herramientas: 'según el modelo',
+      pasos: ['Crea una cuenta en OpenRouter.', 'En «Keys» pulsa «Create Key».', 'Pega la clave aquí: la app usa solo modelos terminados en «:free».'],
+      limites: 'El 19-dic-2026 la lista pública ofrecía 14 modelos «:free», todos con herramientas. Límites diarios: consulta la página del proveedor.',
+      placeholder: 'sk-or-…',
+    },
+    cerebras: {
+      nombre: 'Cerebras Inference', corto: 'Cerebras', tipo: 'openai', icono: '🧠', base: 'https://api.cerebras.ai/v1',
+      consola: 'https://cloud.cerebras.ai', modeloDef: '', herramientas: 'según el modelo',
+      pasos: ['Crea una cuenta gratuita en Cerebras Cloud.', 'Abre «API Keys» y genera una clave.', 'Copia la clave (empieza por csk-) y pégala aquí.'],
+      limites: 'Nivel gratuito con límites de tokens por minuto y por día; consulta la página del proveedor.',
+      placeholder: 'csk-…',
+    },
+    huggingface: {
+      nombre: 'Hugging Face (Inference Providers)', corto: 'Hugging Face', tipo: 'openai', icono: '🤗', base: 'https://router.huggingface.co/v1',
+      consola: 'https://huggingface.co/settings/tokens', modeloDef: '', herramientas: 'según el modelo',
+      pasos: ['Crea una cuenta gratuita en Hugging Face.', 'En «Access Tokens» crea un token «Fine-grained» con permiso para llamar a Inference Providers.', 'Copia el token (hf_…) y pégalo aquí.'],
+      limites: 'Las cuentas gratuitas reciben un crédito mensual pequeño; consulta la página del proveedor.',
+      placeholder: 'hf_…',
+    },
+  };
+  const IDS = Object.keys(PROVEEDORES);
+
+  /* Parámetros de resiliencia. */
   const ESPERAS_MS = [1500, 4000];      // esperas entre reintentos ante saturación
-  const TIEMPO_MAX_MS = 20000;          // límite por petición antes de pasar al modelo de respaldo
+  const TIEMPO_MAX_MS = 20000;          // límite por petición antes de pasar al modelo o proveedor de respaldo
   // Alias que Google mantiene apuntando siempre a su Flash vigente (sirven para claves nuevas y antiguas).
   const RESPALDO_GEMINI = ['gemini-flash-latest', 'gemini-flash-lite-latest'];
-  let modelosAnunciados = []; // modelos que la API lista para la clave actual
+  let modelosAnunciados = []; // modelos Gemini que la API lista para la clave actual
+  const modelosAuto = {};     // modelo automático elegido por proveedor OpenAI-compatible (sesión)
   const esPasajero = (status) => status === 429 || status >= 500;
   const dormir = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  const ahora = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+
+  /* ------------------------------------------------------------------
+   * Errores con estado HTTP y traducción a español claro.
+   * Nunca incluyen la clave (los cuerpos de error de los proveedores no
+   * la repiten) y se recortan a 140 caracteres.
+   * ------------------------------------------------------------------ */
+  function ErrorIA(prov, status, cuerpo, extra = {}) {
+    const e = new Error(`${PROVEEDORES[prov]?.corto || prov} ${status}: ${String(cuerpo || '').slice(0, 300)}`);
+    Object.assign(e, { prov, status, cuerpo: String(cuerpo || ''), ...extra });
+    return e;
+  }
+  async function errorDeRespuesta(prov, r) {
+    let txt = '';
+    try { txt = await r.text(); } catch { /* cuerpo ilegible */ }
+    return ErrorIA(prov, r.status, txt);
+  }
+  /** Convierte una falla de red de fetch en un ErrorIA con tipo. */
+  function errorDeRed(prov, e, ms) {
+    if (e && (e.name === 'TimeoutError' || e.name === 'AbortError')) return ErrorIA(prov, 0, `sin respuesta en ${Math.round(ms / 1000)} s`, { tipo: 'tiempo' });
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return ErrorIA(prov, 0, 'sin conexión', { tipo: 'sin_red' });
+    return ErrorIA(prov, 0, String(e?.message || e), { tipo: 'red' });
+  }
+
+  /** Explicación en español claro de cualquier error de la IA. */
+  function explicarError(e) {
+    const s = e?.status ?? 0, c = String(e?.cuerpo || e?.message || '');
+    const p = PROVEEDORES[e?.prov]?.corto || 'El proveedor';
+    if (String(e?.message) === 'SIN_CLAVE') return { titulo: 'No hay ninguna clave guardada', detalle: 'Pega una clave gratuita en ⚙️ IA (Google AI Studio es la opción por defecto).' };
+    if (e?.tipo === 'tiempo') return { titulo: `${p} no respondió a tiempo`, detalle: `Pasaron más de ${Math.round(TIEMPO_MAX_MS / 1000)} s. Suele ser saturación pasajera: intenta en un minuto o usa otro proveedor.` };
+    if (e?.tipo === 'sin_red') return { titulo: 'Sin conexión a internet', detalle: 'El equipo está desconectado. El mapa y los laboratorios siguen funcionando sin IA.' };
+    if (e?.tipo === 'red') return { titulo: 'El navegador no pudo comunicarse con el proveedor', detalle: 'Causas probables: sin conexión, un bloqueador o cortafuegos de la red escolar, o el proveedor no permite llamadas desde el navegador (CORS).' };
+    if (/API_KEY_INVALID|API key not valid|invalid.?api.?key|wrong.?api.?key|Invalid username or password|unauthori[sz]ed|Missing Authentication/i.test(c) || s === 401) return { titulo: `Clave inválida (${s || 401})`, detalle: `${p} no reconoce la clave. Cópiala de nuevo desde su consola, sin espacios.` };
+    if (s === 402) return { titulo: 'Sin crédito gratuito (402)', detalle: `${p} pide saldo para este modelo. Elige un modelo gratuito o usa otro proveedor.` };
+    if (s === 403) return { titulo: 'Permiso denegado (403)', detalle: `La clave existe pero no tiene permiso para este servicio o modelo (o tu país/cuenta no está habilitado).` };
+    if (s === 404 || /model.*(not.?found|does not exist|decommission|not supported)|unknown model|invalid model/i.test(c)) return { titulo: `Modelo inexistente o no disponible (${s || 404})`, detalle: 'Elige «Automático (recomendado)» o pulsa «Cargar modelos» y escoge uno de la lista.' };
+    if (s === 429) return { titulo: 'Límite gratuito agotado por ahora (429)', detalle: 'Se acabó la cuota por minuto o por día. Espera un poco o deja que responda el proveedor de respaldo.' };
+    if (s >= 500) return { titulo: `${p} está saturado o caído (${s})`, detalle: 'Es una falla del proveedor, no de tu clave. Intenta en un minuto o usa otro proveedor.' };
+    if (/tool|function/i.test(c) && s === 400) return { titulo: 'El modelo no admite herramientas (400)', detalle: 'VIVA IA responderá con este modelo pero sin mover el mapa. Para acciones elige otro modelo.' };
+    if (s === 400) return { titulo: 'Petición rechazada (400)', detalle: c.replace(/\s+/g, ' ').slice(0, 140) };
+    return { titulo: 'Error inesperado', detalle: c.replace(/\s+/g, ' ').slice(0, 140) };
+  }
+  const mensajeError = (e) => { const x = explicarError(e); return `${PROVEEDORES[e?.prov]?.corto ? `${PROVEEDORES[e.prov].corto}: ` : ''}${x.titulo}. ${x.detalle}`; };
+  const esClaveInvalida = (e) => e?.status === 401 || e?.status === 403 || /API_KEY_INVALID|API key not valid|invalid.?api.?key|wrong.?api.?key|Invalid username or password|Missing Authentication/i.test(e?.cuerpo || '');
+  /** Estado que deja un error en la clave usada: 'cuota' (429), 'invalida' (401/403) o null (no es culpa de la clave). */
+  const estadoPorError = (e) => (e?.status === 429 ? 'cuota' : esClaveInvalida(e) ? 'invalida' : null);
+  /** Hasta cuándo esperar una cuota agotada: lo que diga el proveedor; si no, 1 min (o 1 h si es cuota diaria). */
+  function hastaCuota(e) {
+    const c = String(e?.cuerpo || '');
+    const m = c.match(/retry.?delay"?\s*[:=]\s*"?(\d+(?:\.\d+)?)s/i);
+    if (m) return Date.now() + Math.ceil(+m[1]) * 1000;
+    const g = c.match(/try again in (?:(\d+)h)?(?:(\d+)m)?(?:(\d+(?:\.\d+)?)s)?/i);
+    if (g && (g[1] || g[2] || g[3])) return Date.now() + ((+g[1] || 0) * 3600 + (+g[2] || 0) * 60 + Math.ceil(+g[3] || 0)) * 1000;
+    return Date.now() + (/per.?day|PerDay|daily|\bRPD\b|\bTPD\b/i.test(c) ? 3600e3 : 60e3);
+  }
+  const rechazaHerramientas = (e) => e?.status === 400 && /tool|function/i.test(e.cuerpo || '');
+  const esErrorDeModelo = (e) => e?.status === 404 || (e?.status === 400 && /model/i.test(e.cuerpo || '') && !/tool|function/i.test(e.cuerpo || ''));
 
   /* ------------------------------------------------------------------
    * Autenticación con Google AI Studio
@@ -256,7 +486,8 @@ Reglas:
 
   /** fetch a la API de Gemini con la clave en el encabezado. */
   const fetchGemini = (ruta, clave, opciones = {}) =>
-    fetch(`${GEMINI_URL}/${ruta}`, { ...opciones, headers: { ...(opciones.headers || {}), 'x-goog-api-key': clave } });
+    fetch(`${GEMINI_URL}/${ruta}`, { ...opciones, headers: { ...(opciones.headers || {}), 'x-goog-api-key': clave } })
+      .catch((e) => { throw errorDeRed('gemini', e, TIEMPO_MAX_MS); });
 
   /** Versión numérica de un modelo («gemini-3.5-flash» → 3.5) para ordenar del más nuevo al más antiguo. */
   const versionModelo = (n) => parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/) || [])[1] || 0);
@@ -273,12 +504,12 @@ Reglas:
    * adelante falla (404 «no disponible para usuarios nuevos» o saturación),
    * llamarGemini() pasa a los siguientes y a los alias «-latest».
    */
-  async function elegirModeloGemini(clave) {
-    if (config().modelo) return config().modelo;
+  async function elegirModeloGemini(clave, modeloFijo) {
+    if (modeloFijo) return modeloFijo;
     if (modeloGemini) return modeloGemini;
     // 1) Listar los modelos que Google ofrece a ESTA clave (valida la clave; ~0,5 s).
     const r = await fetchGemini('models?pageSize=200', clave, { signal: AbortSignal.timeout(15000) });
-    if (!r.ok) throw new Error(`Gemini ${r.status}: ${(await r.text()).slice(0, 220)}`);
+    if (!r.ok) throw await errorDeRespuesta('gemini', r);
     modelosAnunciados = ((await r.json()).models || []).map((m) => m.name.replace('models/', ''));
     // 2) «Carrera»: los 2 Flash completos y los 2 «lite» más nuevos + alias, probados A LA VEZ
     //    con un mensaje mínimo. Gana el MEJOR CLASIFICADO que responda antes de 10 s.
@@ -295,8 +526,8 @@ Reglas:
         .catch(() => ({ modelo, ok: false, status: 0, txt: 'sin respuesta en 10 s' }))));
     const ganador = resultados.find((x) => x.ok); // `candidatos` ya va en orden de preferencia
     if (ganador) { modeloGemini = ganador.modelo; return modeloGemini; }
-    const resumen = resultados.map((x) => `${x.modelo}: ${x.status || '⏱'}`).join(' · ');
-    throw new Error(`Ningún modelo Gemini respondió ahora (${resumen}). Google puede estar saturado: intenta en un minuto o usa Groq.`);
+    const peor = resultados.find((x) => x.status === 429) || resultados.find((x) => x.status >= 500) || resultados[0];
+    throw ErrorIA('gemini', peor?.status || 0, `Ningún modelo Gemini respondió ahora (${resultados.map((x) => `${x.modelo}: ${x.status || '⏱'}`).join(' · ')})`, peor?.status ? {} : { tipo: 'tiempo' });
   }
 
   /* ------------------------------------------------------------------
@@ -306,56 +537,60 @@ Reglas:
    *   · Si el modelo sigue saturado, se pasa al siguiente modelo de la
    *     lista de respaldo (todos gratuitos en Google AI Studio).
    *   · 400/401/403 (clave o petición inválida) NO se reintentan.
+   *   · `rapido` (hay otro proveedor de respaldo con clave): menos
+   *     reintentos para que el relevo ocurra en segundos.
    * ------------------------------------------------------------------ */
-
-  /**
-   * POST a generateContent con reintentos y modelos de respaldo.
-   * @returns {Promise<{json: object, modelo: string}>}
-   */
-  async function llamarGemini(clave, modeloPreferido, cuerpo) {
+  async function llamarGemini(clave, modeloPreferido, cuerpo, { fijo = false, rapido = false } = {}) {
     // Orden: el preferido → otros Flash anunciados para esta clave → alias «-latest».
-    const otrosFlash = modelosAnunciados.filter(esFlashEstable).sort(ordenFlash);
-    const modelos = [...new Set([modeloPreferido, ...otrosFlash, ...RESPALDO_GEMINI])].slice(0, 5);
+    const otrosFlash = fijo ? [] : modelosAnunciados.filter(esFlashEstable).sort(ordenFlash);
+    const modelos = [...new Set([modeloPreferido, ...otrosFlash, ...(fijo ? [] : RESPALDO_GEMINI)])].slice(0, rapido ? 2 : 5);
+    const esperas = rapido ? [] : ESPERAS_MS, limite = rapido ? 12000 : TIEMPO_MAX_MS;
     let ultimoError;
     for (const modelo of modelos) {
-      for (let intento = 0; intento <= ESPERAS_MS.length; intento++) {
+      for (let intento = 0; intento <= esperas.length; intento++) {
         let r;
         try {
           r = await fetchGemini(`models/${encodeURIComponent(modelo)}:generateContent`, clave, {
             method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo),
-            signal: AbortSignal.timeout(TIEMPO_MAX_MS), // una petición colgada cuenta como saturación pasajera
+            signal: AbortSignal.timeout(limite), // una petición colgada cuenta como saturación pasajera
           });
         } catch (e) {
-          ultimoError = new Error(`Gemini no respondió en ${TIEMPO_MAX_MS / 1000} s (${modelo})`);
+          ultimoError = e.prov ? e : errorDeRed('gemini', e, limite);
+          if (ultimoError.tipo !== 'tiempo') throw ultimoError; // sin red: no tiene sentido seguir
           break; // pasar directo al modelo de respaldo
         }
         if (r.ok) {
-          if (!config().modelo) modeloGemini = modelo; // recordar el que funcionó para los siguientes turnos
+          if (!fijo) modeloGemini = modelo; // recordar el que funcionó para los siguientes turnos
           return { json: await r.json(), modelo };
         }
-        ultimoError = new Error(`Gemini ${r.status}: ${(await r.text()).slice(0, 300)}`);
+        ultimoError = await errorDeRespuesta('gemini', r);
         if (r.status === 404) break;                 // modelo no disponible para esta clave → siguiente
         if (!esPasajero(r.status)) throw ultimoError; // clave inválida u otra falla definitiva
-        if (intento < ESPERAS_MS.length) await dormir(ESPERAS_MS[intento]);
+        if (intento < esperas.length) await dormir(esperas[intento]);
       }
     }
     throw ultimoError;
   }
 
-  async function turnoGemini(c, onAccion) {
-    let modelo = await elegirModeloGemini(c.clave);
+  const herramientasGemini = (lista = HERRAMIENTAS) => [{ functionDeclarations: lista.map((h) => ({ name: h.name, description: h.description, parameters: aGemini(h.parameters) })) }];
+
+  async function turnoGemini(clave, modeloFijo, onAccion, ctx) {
+    const aj = ajustes();
+    let modelo = await elegirModeloGemini(clave, modeloFijo);
     const contents = historial.map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.text }] }));
     const cuerpo = () => ({
       systemInstruction: { parts: [{ text: sistema() }] },
       contents,
-      tools: [{ functionDeclarations: HERRAMIENTAS.map((h) => ({ name: h.name, description: h.description, parameters: aGemini(h.parameters) })) }],
-      generationConfig: { temperature: 0.4, maxOutputTokens: 2048 },
+      ...(ctx.sinHerramientas ? {} : { tools: herramientasGemini() }),
+      generationConfig: { temperature: aj.temperatura, maxOutputTokens: aj.maxTokens },
     });
     for (let vuelta = 0; vuelta < 6; vuelta++) {
       let j;
       try {
-        ({ json: j, modelo } = await llamarGemini(c.clave, modelo, cuerpo()));
+        ({ json: j, modelo } = await llamarGemini(clave, modelo, cuerpo(), { fijo: !!modeloFijo, rapido: ctx.rapido }));
       } catch (e) {
+        // Si el modelo rechaza las herramientas, se responde sin ellas (y se avisa).
+        if (vuelta === 0 && !ctx.sinHerramientas && rechazaHerramientas(e)) { ctx.sinHerramientas = true; vuelta--; continue; }
         // Si ya se ejecutaron acciones en el mapa, no se pierde el trabajo: se informa con calma.
         if (vuelta > 0) return { texto: 'Ya hice la acción en el mapa (mírala en pantalla). El servicio de Google está saturado en este momento y no pude redactar la explicación; pregúntame de nuevo en unos segundos.', modelo };
         throw e;
@@ -367,6 +602,7 @@ Reglas:
       contents.push(cand.content);
       const respuestas = [];
       for (const p of llamadas) {
+        ctx.acciones++;
         const res = await ejecutar(p.functionCall.name, p.functionCall.args || {}, onAccion);
         respuestas.push({ functionResponse: { name: p.functionCall.name, response: { resultado: res } } });
       }
@@ -375,36 +611,106 @@ Reglas:
     return { texto: 'Hice varias acciones en el mapa; ¿quieres que te explique lo que se ve?', modelo };
   }
 
-  const OPENAI_COMPAT = {
-    groq: { url: 'https://api.groq.com/openai/v1/chat/completions', modelo: 'llama-3.3-70b-versatile' },
-    mistral: { url: 'https://api.mistral.ai/v1/chat/completions', modelo: 'mistral-medium-latest' },
-  };
+  /* ------------------------------------------------------------------
+   * Adaptador ÚNICO para los proveedores compatibles con OpenAI
+   * (Groq, Mistral, OpenRouter, Cerebras, Hugging Face).
+   * ------------------------------------------------------------------ */
+  async function postOpenAI(prov, clave, cuerpo, limite = TIEMPO_MAX_MS) {
+    const P = PROVEEDORES[prov];
+    let r;
+    try {
+      r = await fetch(`${P.base}/chat/completions`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${clave}` },
+        body: JSON.stringify(cuerpo), signal: AbortSignal.timeout(limite),
+      });
+    } catch (e) { throw errorDeRed(prov, e, limite); }
+    if (!r.ok) throw await errorDeRespuesta(prov, r);
+    return r.json();
+  }
 
-  async function turnoOpenAI(c, onAccion) {
-    const p = OPENAI_COMPAT[c.proveedor];
-    const modelo = c.modelo || p.modelo;
+  /** Lista los modelos de chat que el proveedor ofrece a esa clave: [{id, etiqueta, herramientas}]. */
+  async function listarModelos(prov, clave) {
+    const P = PROVEEDORES[prov];
+    if (!P) throw new Error('Proveedor desconocido');
+    if (!clave && prov !== 'openrouter' && prov !== 'huggingface') throw new Error('SIN_CLAVE');
+    let r;
+    try {
+      r = P.tipo === 'gemini'
+        ? await fetchGemini('models?pageSize=200', clave, { signal: AbortSignal.timeout(15000) })
+        : await fetch(`${P.base}/models`, { headers: clave ? { Authorization: `Bearer ${clave}` } : {}, signal: AbortSignal.timeout(15000) });
+    } catch (e) { throw e.prov ? e : errorDeRed(prov, e, 15000); }
+    if (!r.ok) throw await errorDeRespuesta(prov, r);
+    const j = await r.json();
+    const NO_CHAT = /(embed|whisper|tts|speech|audio|transcri|image|imagen|veo|vision-only|moderation|guard|ocr|rerank|aqa|robotics|computer-use|orpheus|playai|distil)/i;
+    let lista;
+    if (P.tipo === 'gemini') {
+      lista = (j.models || []).filter((m) => (m.supportedGenerationMethods || []).includes('generateContent'))
+        .map((m) => ({ id: m.name.replace('models/', ''), etiqueta: m.displayName || '', herramientas: !/gemma/i.test(m.name) }))
+        .filter((m) => !NO_CHAT.test(m.id));
+    } else if (prov === 'openrouter') {
+      lista = (j.data || []).filter((m) => m.id.endsWith(':free'))
+        .map((m) => ({ id: m.id, etiqueta: m.name || '', herramientas: (m.supported_parameters || []).includes('tools') }));
+    } else if (prov === 'huggingface') {
+      lista = (j.data || []).map((m) => ({ id: m.id, etiqueta: '', herramientas: (m.providers || []).some((x) => x.supports_tools && x.status === 'live') }));
+    } else if (prov === 'mistral') {
+      lista = (j.data || []).filter((m) => m.capabilities?.completion_chat !== false)
+        .map((m) => ({ id: m.id, etiqueta: '', herramientas: m.capabilities ? !!m.capabilities.function_calling : null }));
+    } else {
+      lista = (j.data || []).filter((m) => m.active !== false).map((m) => ({ id: m.id, etiqueta: '', herramientas: null }));
+    }
+    lista = lista.filter((m) => !NO_CHAT.test(m.id));
+    const vistos = new Set();
+    return lista.filter((m) => !vistos.has(m.id) && vistos.add(m.id)).sort((a, b) => a.id.localeCompare(b.id));
+  }
+
+  /** Modelo automático de un proveedor OpenAI-compatible: su modelo por defecto o el mejor de /models. */
+  const PREFERENCIA = [/llama-3\.3-70b/i, /gpt-oss-120b/i, /qwen-?3.*(235|32)b/i, /glm/i, /gemma-?4/i, /nemotron.*super/i, /llama/i, /qwen/i, /mistral-(medium|small)/i, /deepseek/i];
+  async function modeloAuto(prov, clave, descartar) {
+    const P = PROVEEDORES[prov];
+    if (P.modeloDef && !descartar) return P.modeloDef;
+    if (modelosAuto[prov] && modelosAuto[prov] !== descartar) return modelosAuto[prov];
+    const lista = (await listarModelos(prov, clave)).filter((m) => m.id !== descartar && m.id !== P.modeloDef);
+    const conH = lista.filter((m) => m.herramientas !== false);
+    const pool = conH.length ? conH : lista;
+    const elegido = PREFERENCIA.map((re) => pool.find((m) => re.test(m.id))).find(Boolean) || pool[0];
+    if (!elegido) throw ErrorIA(prov, 404, 'El proveedor no ofrece modelos de chat a esta clave');
+    modelosAuto[prov] = elegido.id;
+    return elegido.id;
+  }
+
+  async function turnoOpenAI(prov, clave, modeloFijo, onAccion, ctx) {
+    const aj = ajustes();
+    let modelo = modeloFijo || await modeloAuto(prov, clave);
     const messages = [{ role: 'system', content: sistema() }, ...historial.map((m) => ({ role: m.role, content: m.text }))];
     const tools = HERRAMIENTAS.map((h) => ({ type: 'function', function: h }));
+    let cambioModelo = false;
     for (let vuelta = 0; vuelta < 6; vuelta++) {
-      let r;
+      let j;
       for (let intento = 0; ; intento++) { // mismos reintentos que Gemini ante saturación pasajera
-        r = await fetch(p.url, {
-          method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${c.clave}` },
-          body: JSON.stringify({ model: modelo, messages, tools, tool_choice: 'auto', temperature: 0.4, max_tokens: 2048 }),
-        });
-        if (r.ok || !esPasajero(r.status) || intento >= ESPERAS_MS.length) break;
-        await dormir(ESPERAS_MS[intento]);
+        try {
+          j = await postOpenAI(prov, clave, {
+            model: modelo, messages, temperature: aj.temperatura, max_tokens: aj.maxTokens,
+            ...(ctx.sinHerramientas ? {} : { tools, tool_choice: 'auto' }),
+          }, ctx.rapido ? 12000 : TIEMPO_MAX_MS);
+          break;
+        } catch (e) {
+          if (vuelta === 0 && !ctx.sinHerramientas && rechazaHerramientas(e)) { ctx.sinHerramientas = true; continue; }
+          // Modelo por defecto retirado o inexistente: se elige otro de /models (una sola vez).
+          if (vuelta === 0 && !modeloFijo && !cambioModelo && esErrorDeModelo(e)) { cambioModelo = true; modelo = await modeloAuto(prov, clave, modelo); continue; }
+          const ultimo = ctx.rapido || !esPasajero(e.status) || intento >= ESPERAS_MS.length;
+          if (!ultimo) { await dormir(ESPERAS_MS[intento]); continue; }
+          if (vuelta > 0) return { texto: 'Ya hice la acción en el mapa (mírala en pantalla). El servicio de IA está saturado y no pude redactar la explicación; pregúntame de nuevo en unos segundos.', modelo };
+          throw e;
+        }
       }
-      if (!r.ok) {
-        if (vuelta > 0) return { texto: 'Ya hice la acción en el mapa (mírala en pantalla). El servicio de IA está saturado y no pude redactar la explicación; pregúntame de nuevo en unos segundos.', modelo };
-        throw new Error(`${c.proveedor} ${r.status}: ${(await r.text()).slice(0, 300)}`);
-      }
-      const msg = (await r.json()).choices?.[0]?.message;
+      const msg = j.choices?.[0]?.message;
+      modelo = j.model || modelo;
       if (!msg?.tool_calls?.length) return { texto: (msg?.content || '').trim(), modelo };
       messages.push({ role: 'assistant', content: msg.content || '', tool_calls: msg.tool_calls });
       for (const tc of msg.tool_calls) {
         let args = {};
         try { args = JSON.parse(tc.function.arguments || '{}'); } catch { /* argumentos vacíos */ }
+        ctx.acciones++;
         const res = await ejecutar(tc.function.name, args, onAccion);
         messages.push({ role: 'tool', tool_call_id: tc.id, name: tc.function.name, content: JSON.stringify(res) });
       }
@@ -429,52 +735,598 @@ Reglas:
     }
   }
 
+  /** Proveedores con clave, en el orden de respaldo elegido (solo el primero si el respaldo está apagado). */
+  function cadena() {
+    const st = estado();
+    const con = st.orden.filter((p) => tiene(st, p));
+    return st.respaldo === false ? con.slice(0, 1) : con;
+  }
+
+  /**
+   * Turno de conversación con RESPALDO: si el proveedor principal falla
+   * (429, 5xx, tiempo, clave…) ANTES de ejecutar acciones en el mapa,
+   * la pregunta pasa al siguiente proveedor con clave. `r.modelo` dice
+   * quién respondió (la burbuja del chat lo muestra).
+   */
   async function preguntar(texto, onAccion) {
-    const c = config();
-    if (!c.clave) throw new Error('SIN_CLAVE');
+    const provs = cadena();
+    if (!provs.length) throw new Error('SIN_CLAVE');
+    const st = estado();
     historial.push({ role: 'user', text: texto });
+    const fallas = [];
     try {
-      const r = c.proveedor === 'groq' || c.proveedor === 'mistral' ? await turnoOpenAI(c, onAccion) : await turnoGemini(c, onAccion);
-      historial.push({ role: 'assistant', text: r.texto || '(sin texto)' });
-      while (historial.length > 16) historial.shift();
-      return r;
+      for (let i = 0; i < provs.length; i++) {
+        const prov = provs[i], P = PROVEEDORES[prov], llaves = ordenarLlaves(st.claves[prov]);
+        for (let j = 0; j < llaves.length; j++) {
+          const k = llaves[j], ultimaLlave = j === llaves.length - 1, ultimoTodo = ultimaLlave && i === provs.length - 1;
+          const ctx = { acciones: 0, rapido: !ultimoTodo, sinHerramientas: false };
+          try {
+            const r = P.tipo === 'gemini'
+              ? await turnoGemini(k.clave, st.modelos[prov] || '', onAccion, ctx)
+              : await turnoOpenAI(prov, k.clave, st.modelos[prov] || '', onAccion, ctx);
+            if (k.estado !== 'ok') marcarLlave(prov, k.id, { estado: 'ok', hasta: 0 });
+            const notas = [];
+            if (llaves.length > 1) notas.push(k.alias);
+            if (fallas.length) notas.push(`respaldo: ${fallas.map((f) => `${PROVEEDORES[f.prov].corto}${f.alias ? ` ${f.alias}` : ''} ${f.motivo}`).join(', ')}`);
+            if (ctx.sinHerramientas) notas.push('sin herramientas del mapa');
+            r.proveedor = prov;
+            r.modeloId = r.modelo;
+            r.clave = k.alias; // alias, nunca la clave
+            r.modelo = `${P.corto} · ${r.modelo}${notas.length ? ` (${notas.join('; ')})` : ''}`;
+            if (ctx.sinHerramientas) r.texto = `${r.texto || ''}\n\n_Nota: el modelo ${r.modeloId} no admite herramientas; respondí sin acciones en el mapa._`.trim();
+            historial.push({ role: 'assistant', text: r.texto || '(sin texto)' });
+            while (historial.length > 16) historial.shift();
+            return r;
+          } catch (e) {
+            const err = e.prov ? e : ErrorIA(prov, e.status || 0, e.message);
+            const est = estadoPorError(err);
+            if (est) marcarLlave(prov, k.id, { estado: est, hasta: est === 'cuota' ? hastaCuota(err) : 0, prueba: Date.now() });
+            const motivo = est === 'cuota' ? 'cuota agotada' : est === 'invalida' ? 'clave inválida' : err.tipo === 'tiempo' ? 'sin respuesta' : (err.status ? `error ${err.status}` : 'sin conexión');
+            fallas.push({ prov, alias: llaves.length > 1 ? k.alias : '', motivo, err });
+            // No se cambia de clave ni de proveedor si ya hubo acciones (se repetirían) o si no hay red.
+            if (ctx.acciones > 0 || err.tipo === 'sin_red' || ultimoTodo) throw err;
+            // Cuota o clave inválida → siguiente clave del MISMO proveedor; otra falla → siguiente proveedor.
+            if (!ultimaLlave && (est || i === provs.length - 1)) {
+              onAccion && onAccion(`🔑 ${P.corto} · ${k.alias}: ${motivo}; uso ${llaves[j + 1].alias}`);
+              continue;
+            }
+            if (i < provs.length - 1) onAccion && onAccion(`↪️ ${P.corto} no respondió (${motivo}); pregunto a ${PROVEEDORES[provs[i + 1]].corto}`);
+            break;
+          }
+        }
+      }
+      throw fallas[fallas.length - 1].err;
     } catch (e) {
       historial.pop();
-      throw e;
+      const err = new Error(mensajeError(e));
+      Object.assign(err, { prov: e.prov, status: e.status, tipo: e.tipo, fallas: fallas.map((f) => ({ proveedor: f.prov, clave: f.alias, motivo: f.motivo })) });
+      throw err;
     }
   }
 
-  /** Redacción directa (sin herramientas ni historial) para los avisos. */
+  /** Redacción directa (sin herramientas ni historial) para los avisos; también usa el respaldo. */
   async function redactar(pedido) {
-    const c = config();
-    if (!c.clave) throw new Error('SIN_CLAVE');
+    const provs = cadena();
+    if (!provs.length) throw new Error('SIN_CLAVE');
+    const st = estado();
     const sis = 'Eres VIVA IA, asistente de comunicación escolar en Cartago (Valle del Cauca). Redactas avisos breves, claros y responsables, solo con los datos que se te entregan.';
-    if (c.proveedor === 'groq' || c.proveedor === 'mistral') {
-      const p = OPENAI_COMPAT[c.proveedor];
-      const r = await fetch(p.url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${c.clave}` }, body: JSON.stringify({ model: c.modelo || p.modelo, messages: [{ role: 'system', content: sis }, { role: 'user', content: pedido }], temperature: 0.5, max_tokens: 700 }) });
-      if (!r.ok) throw new Error(`${r.status}`);
-      return (await r.json()).choices[0].message.content;
-    }
-    const { json } = await llamarGemini(c.clave, await elegirModeloGemini(c.clave),
-      { systemInstruction: { parts: [{ text: sis }] }, contents: [{ role: 'user', parts: [{ text: pedido }] }], generationConfig: { temperature: 0.5, maxOutputTokens: 1024 } });
-    return (json.candidates?.[0]?.content?.parts || []).filter((p) => p.text && !p.thought).map((p) => p.text).join('');
-  }
-
-  async function probar(c) {
-    if (c.proveedor === 'gemini' || !c.proveedor) {
-      // La «carrera» de elegirModeloGemini ya envía un mensaje real a cada candidato.
-      modeloGemini = null;
-      if (c.modelo) {
-        const { modelo } = await llamarGemini(c.clave, c.modelo, { contents: [{ role: 'user', parts: [{ text: 'Responde solo: ok' }] }] });
-        return `Conectado a Gemini · modelo ${modelo}`;
+    let ultimo;
+    const intentos = provs.flatMap((prov) => ordenarLlaves(st.claves[prov]).map((k) => ({ prov, k })));
+    for (let i = 0; i < intentos.length; i++) {
+      const { prov, k } = intentos[i], P = PROVEEDORES[prov], clave = k.clave, fijo = st.modelos[prov] || '';
+      const rapido = i < intentos.length - 1;
+      try {
+        if (P.tipo === 'gemini') {
+          const { json } = await llamarGemini(clave, await elegirModeloGemini(clave, fijo),
+            { systemInstruction: { parts: [{ text: sis }] }, contents: [{ role: 'user', parts: [{ text: pedido }] }], generationConfig: { temperature: 0.5, maxOutputTokens: 1024 } }, { fijo: !!fijo, rapido });
+          return (json.candidates?.[0]?.content?.parts || []).filter((p) => p.text && !p.thought).map((p) => p.text).join('');
+        }
+        const j = await postOpenAI(prov, clave, { model: fijo || await modeloAuto(prov, clave), messages: [{ role: 'system', content: sis }, { role: 'user', content: pedido }], temperature: 0.5, max_tokens: 700 }, rapido ? 12000 : TIEMPO_MAX_MS);
+        return j.choices[0].message.content;
+      } catch (e) {
+        ultimo = e.prov ? e : ErrorIA(prov, 0, e.message);
+        const est = estadoPorError(ultimo);
+        if (est) marcarLlave(prov, k.id, { estado: est, hasta: est === 'cuota' ? hastaCuota(ultimo) : 0, prueba: Date.now() });
+        if (ultimo.tipo === 'sin_red') break;
       }
-      return `Conectado a Gemini · modelo ${await elegirModeloGemini(c.clave)}`;
     }
-    const p = OPENAI_COMPAT[c.proveedor];
-    const r = await fetch(p.url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${c.clave}` }, body: JSON.stringify({ model: c.modelo || p.modelo, messages: [{ role: 'user', content: 'Responde solo: ok' }], max_tokens: 5 }) });
-    if (!r.ok) throw new Error(`${r.status}: ${(await r.text()).slice(0, 160)}`);
-    return `Conectado a ${c.proveedor} · modelo ${c.modelo || p.modelo}`;
+    throw new Error(mensajeError(ultimo));
   }
 
-  return { config, guardarConfig, lista, preguntar, probar, redactar, reiniciarModelo: () => { modeloGemini = null; modelosAnunciados = []; } };
+  /* ------------------------------------------------------------------
+   * PRUEBAS: pregunta corta + llamada de prueba con function calling.
+   * Devuelve {ok, proveedor, modelo, ms, herramientas, msHerr, error}.
+   * La herramienta de prueba NO se ejecuta: solo se comprueba que el
+   * modelo sepa pedirla.
+   * ------------------------------------------------------------------ */
+  const HERR_PRUEBA = { name: 'marcar_ciudad', description: 'Marca una ciudad en el mapa de prueba.', parameters: { type: 'object', properties: { ciudad: { type: 'string', description: 'Nombre de la ciudad' } }, required: ['ciudad'] } };
+  const PIDE_HERR = 'Usa la herramienta marcar_ciudad para marcar la ciudad de Cartago. No respondas con texto.';
+
+  async function probarProveedor(prov, { clave, modelo } = {}) {
+    const P = PROVEEDORES[prov];
+    const st = estado();
+    clave = clave ?? primeraClave(st, prov);
+    modelo = modelo ?? st.modelos[prov] ?? '';
+    const res = { ok: false, proveedor: prov, nombre: P?.corto || prov, modelo: modelo || '', ms: null, herramientas: null, msHerr: null, error: null, fecha: new Date().toISOString() };
+    if (!P) { res.error = { titulo: 'Proveedor desconocido', detalle: '' }; return res; }
+    if (!clave) { res.error = explicarError(new Error('SIN_CLAVE')); return res; }
+    try {
+      const t0 = ahora();
+      if (P.tipo === 'gemini') {
+        if (!modelo) modeloGemini = null;
+        const m = await elegirModeloGemini(clave, modelo);
+        const { modelo: usado } = await llamarGemini(clave, m, { contents: [{ role: 'user', parts: [{ text: 'Responde solo: ok' }] }], generationConfig: { maxOutputTokens: 20 } }, { fijo: !!modelo });
+        res.modelo = usado;
+      } else {
+        let m = modelo || await modeloAuto(prov, clave);
+        let j;
+        try {
+          j = await postOpenAI(prov, clave, { model: m, messages: [{ role: 'user', content: 'Responde solo: ok' }], max_tokens: 20 });
+        } catch (e) {
+          if (modelo || !esErrorDeModelo(e)) throw e;
+          m = await modeloAuto(prov, clave, m); // el modelo por defecto ya no existe: se elige otro
+          j = await postOpenAI(prov, clave, { model: m, messages: [{ role: 'user', content: 'Responde solo: ok' }], max_tokens: 20 });
+        }
+        res.modelo = j.model || m;
+      }
+      res.ms = Math.round(ahora() - t0);
+      res.ok = true;
+    } catch (e) {
+      const err = e.prov ? e : ErrorIA(prov, 0, e.message);
+      res.error = explicarError(err);
+      res.status = err.status || 0;
+      res.estadoClave = estadoPorError(err);
+      if (res.estadoClave === 'cuota') res.hasta = hastaCuota(err);
+      return res;
+    }
+    // Prueba de herramientas (function calling).
+    try {
+      const t1 = ahora();
+      if (P.tipo === 'gemini') {
+        const { json } = await llamarGemini(clave, res.modelo, { contents: [{ role: 'user', parts: [{ text: PIDE_HERR }] }], tools: herramientasGemini([HERR_PRUEBA]), generationConfig: { maxOutputTokens: 1024 } }, { fijo: true });
+        res.herramientas = (json.candidates?.[0]?.content?.parts || []).some((p) => p.functionCall?.name === 'marcar_ciudad');
+      } else {
+        const j = await postOpenAI(prov, clave, { model: res.modelo, messages: [{ role: 'user', content: PIDE_HERR }], tools: [{ type: 'function', function: HERR_PRUEBA }], tool_choice: 'auto', max_tokens: 1024 });
+        res.herramientas = (j.choices?.[0]?.message?.tool_calls || []).some((t) => t.function?.name === 'marcar_ciudad');
+      }
+      res.msHerr = Math.round(ahora() - t1);
+      if (!res.herramientas) res.notaHerr = 'El modelo respondió con texto en vez de pedir la herramienta: VIVA IA podría no mover el mapa.';
+    } catch (e) {
+      res.herramientas = false;
+      res.notaHerr = explicarError(e.prov ? e : ErrorIA(prov, 0, e.message)).titulo;
+    }
+    return res;
+  }
+
+  /** Compatibilidad: probar({proveedor, clave, modelo}) → texto; lanza Error en español si falla. */
+  async function probar(c = {}) {
+    const r = await probarProveedor(c.proveedor || 'gemini', { clave: c.clave, modelo: c.modelo || '' });
+    if (!r.ok) throw new Error(`${r.error.titulo}. ${r.error.detalle}`);
+    return `Conectado a ${r.nombre} · modelo ${r.modelo} · ${r.ms} ms · herramientas ${r.herramientas ? 'sí' : 'no'}`;
+  }
+
+  /** Prueba en paralelo todos los proveedores con clave (con su primera clave usable). */
+  const probarTodos = () => { const s = estado(); return Promise.all(s.orden.filter((p) => tiene(s, p)).map((p) => probarProveedor(p))); };
+
+  /** Prueba UNA clave guardada y anota su estado (✔ / ⏳ / ✖) y la hora. */
+  async function probarLlave(prov, id) {
+    const k = (estado().claves[prov] || []).find((x) => x.id === id);
+    if (!k) return null;
+    const r = await probarProveedor(prov, { clave: k.clave });
+    marcarLlave(prov, id, { estado: r.ok ? 'ok' : (r.estadoClave || 'error'), hasta: r.hasta || 0, prueba: Date.now(), nota: r.ok ? '' : r.error.titulo });
+    r.alias = k.alias;
+    return r;
+  }
+  /** Prueba todas las claves de un proveedor, una tras otra (para no gastar la cuota en ráfaga). */
+  async function probarLlaves(prov) {
+    const res = [];
+    for (const k of [...(estado().claves[prov] || [])]) res.push(await probarLlave(prov, k.id));
+    return res;
+  }
+
+  /**
+   * Agrega una clave: la PRUEBA y la guarda si sirve (o si no se pudo
+   * comprobar por cuota, saturación o red). Una clave inválida no se guarda.
+   * @returns {Promise<{ok, guardada, alias, modelo, ms, herramientas, error}>}
+   */
+  async function agregarClave(prov, clave, alias) {
+    if (!PROVEEDORES[prov]) return { ok: false, guardada: false, error: { titulo: 'Proveedor desconocido', detalle: `Usa uno de: ${IDS.join(', ')}` } };
+    clave = String(clave || '').trim();
+    if (!clave) return { ok: false, guardada: false, error: explicarError(new Error('SIN_CLAVE')) };
+    const s0 = estado(), lista0 = s0.claves[prov] || [];
+    const repetida = lista0.find((k) => k.clave === clave);
+    const txt = (e) => (e ? `${e.titulo}. ${e.detalle}` : '');
+    if (repetida) { const r = await probarLlave(prov, repetida.id); return { ok: r.ok, guardada: true, repetida: true, alias: repetida.alias, modelo: r.modelo, ms: r.ms, herramientas: r.herramientas, error: r.error, mensaje: txt(r.error) }; }
+    const r = await probarProveedor(prov, { clave });
+    if (!r.ok && r.estadoClave === 'invalida') return { ok: false, guardada: false, modelo: '', ms: null, error: r.error, mensaje: txt(r.error) };
+    const s = estado(), lista1 = s.claves[prov] || [];
+    const k = nuevaLlave(clave, String(alias || '').trim().slice(0, 40) || `Clave ${lista1.length + 1}`);
+    Object.assign(k, { estado: r.ok ? 'ok' : (r.estadoClave || 'error'), hasta: r.hasta || 0, prueba: Date.now(), nota: r.ok ? '' : r.error.titulo });
+    s.claves[prov] = [...lista1, k];
+    if (prov === 'gemini') modeloGemini = null;
+    guardarEstado(s);
+    ui.resultados[prov] = r;
+    return { ok: r.ok, guardada: true, alias: k.alias, modelo: r.modelo, ms: r.ms, herramientas: r.herramientas, error: r.error, mensaje: txt(r.error) };
+  }
+
+  /** Estado público (sin claves) para el chatbot y otros módulos. */
+  function estadoPublico() {
+    const s = estado(), p = s.orden.find((x) => tiene(s, x)) || s.orden[0];
+    return {
+      proveedor: p, nombre: PROVEEDORES[p].corto, modelo: s.modelos[p] || 'automático', conClave: tiene(s, p),
+      claves: (s.claves[p] || []).length, clavesTotales: ORDEN_DEF.reduce((n, x) => n + (s.claves[x] || []).length, 0),
+      respaldo: s.respaldo === false ? [] : s.orden.filter((x) => x !== p && tiene(s, x)),
+    };
+  }
+
+  /* ==========================================================================
+   *  CENTRO DE CONFIGURACIÓN DE IA (interfaz dentro de #dlgClave)
+   *  Pestañas: un proveedor por pestaña + «Respaldo y ajustes».
+   *  Estilos en css/ia-config.css (prefijo iac-).
+   * ========================================================================== */
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  const ui = { pestana: null, resultados: {}, modelos: {}, cargando: {}, probandoLlave: {}, montado: false };
+  const avisar = (t) => { try { if (typeof App !== 'undefined' && App.toast) App.toast(t); } catch { /* sin toast */ } };
+
+  function htmlResultado(r) {
+    if (!r) return '<p class="iac-res-vacio">Aún no se ha probado en esta sesión.</p>';
+    if (r.probando) return '<p class="iac-res-vacio"><span class="iac-giro" aria-hidden="true"></span> Probando… (pregunta corta y prueba de herramientas)</p>';
+    if (!r.ok) {
+      return `<div class="iac-res iac-res-mal"><b class="iac-res-titulo">✖ ${esc(r.error.titulo)}</b><p>${esc(r.error.detalle)}</p></div>`;
+    }
+    const h = r.herramientas === true ? '✔ funcionan' : r.herramientas === false ? `✖ no funcionan${r.notaHerr ? ` — ${esc(r.notaHerr)}` : ''}` : 'sin probar';
+    return `<div class="iac-res iac-res-bien"><b class="iac-res-titulo">✔ Conectado</b>
+      <dl class="iac-res-datos"><dt>Modelo</dt><dd><code>${esc(r.modelo)}</code></dd>
+      <dt>Latencia</dt><dd>${r.ms} ms</dd>
+      <dt>Herramientas del mapa</dt><dd>${h}${r.msHerr ? ` (${r.msHerr} ms)` : ''}</dd></dl></div>`;
+  }
+
+  function puntoEstado(p) {
+    const st = estado(), r = ui.resultados[p];
+    if (!tiene(st, p)) return '<span class="iac-punto iac-punto-sin" title="Sin clave"></span>';
+    if (r?.ok) return `<span class="iac-punto iac-punto-ok" title="Probado: conectado"></span>`;
+    if (r && !r.probando) return `<span class="iac-punto iac-punto-mal" title="La última prueba falló"></span>`;
+    return '<span class="iac-punto iac-punto-clave" title="Clave guardada (sin probar)"></span>';
+  }
+
+  function htmlTabs() {
+    const st = estado();
+    const tabs = IDS.map((p) => {
+      const P = PROVEEDORES[p], pos = st.orden.indexOf(p), principal = cadena()[0] === p;
+      return `<button type="button" role="tab" class="iac-tab" id="iacTab-${p}" data-pest="${p}" aria-selected="${ui.pestana === p}" aria-controls="iacPanel">
+        <span class="iac-tab-ico" aria-hidden="true">${P.icono}</span>
+        <span class="iac-tab-txt"><b>${esc(P.corto)}</b><small>${p === 'gemini' ? 'Por defecto' : P.herramientas === 'sí' ? 'Con herramientas' : 'Herramientas según modelo'}${principal ? ' · <em>principal</em>' : tiene(st, p) ? ` · respaldo ${pos + 1}` : ''}${(st.claves[p] || []).length > 1 ? ` · ${st.claves[p].length} claves` : ''}</small></span>
+        ${puntoEstado(p)}</button>`;
+    }).join('');
+    return `${tabs}<button type="button" role="tab" class="iac-tab iac-tab-general" id="iacTab-general" data-pest="general" aria-selected="${ui.pestana === 'general'}" aria-controls="iacPanel">
+      <span class="iac-tab-ico" aria-hidden="true">⚙️</span><span class="iac-tab-txt"><b>Respaldo y ajustes</b><small>Orden, pruebas, estilo</small></span></button>`;
+  }
+
+  function htmlOpcionesModelo(p) {
+    const st = estado(), actual = st.modelos[p] || '', lista = ui.modelos[p] || [];
+    const enLista = !actual || lista.some((m) => m.id === actual);
+    const ops = [`<option value="">Automático (recomendado)</option>`];
+    if (!enLista) ops.push(`<option value="${esc(actual)}" selected>${esc(actual)} (guardado)</option>`);
+    lista.forEach((m) => ops.push(`<option value="${esc(m.id)}"${m.id === actual ? ' selected' : ''}>${esc(m.id)}${m.herramientas === true ? '  · 🛠️' : m.herramientas === false ? '  · sin herramientas' : ''}</option>`));
+    ops.push('<option value="__otro__">✏️ Escribir otro modelo…</option>');
+    return ops.join('');
+  }
+
+  const horaCO = (ms) => new Date(ms).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
+  function estadoLlave(k) {
+    if (k.estado === 'ok') return ['ok', '✔ funciona'];
+    if (k.estado === 'cuota') return k.hasta > Date.now() ? ['cuota', `⏳ cuota agotada hasta ~${horaCO(k.hasta)}`] : ['cuota', '⏳ cuota: ya puede reintentarse'];
+    if (k.estado === 'invalida') return ['mal', '✖ inválida'];
+    if (k.estado === 'error') return ['medio', `⚠ ${k.nota || 'falló la prueba'}`];
+    return ['sin', 'sin probar'];
+  }
+  function htmlLlaves(p) {
+    const l = estado().claves[p] || [];
+    if (!l.length) return '<p class="iac-res-vacio">Aún no hay claves para este proveedor. Pulsa «Obtener clave gratis», cópiala y pégala abajo.</p>';
+    return `<ul class="iac-llaves">${l.map((k) => {
+      const [cls, txt] = ui.probandoLlave[k.id] ? ['sin', '<span class="iac-giro" aria-hidden="true"></span> probando…'] : estadoLlave(k);
+      return `<li class="iac-llave">
+        <span class="iac-llave-nombre"><b>${esc(k.alias)}</b><code aria-label="termina en ${esc(k.clave.slice(-4))}">••••${esc(k.clave.slice(-4))}</code></span>
+        <span class="iac-llave-estado iac-est-${cls}">${cls === 'sin' && ui.probandoLlave[k.id] ? txt : esc(txt)}<small>${k.prueba ? `última prueba ${horaCO(k.prueba)}` : ''}</small></span>
+        <button type="button" class="iac-btn iac-btn-icono" data-probarllave="${k.id}" aria-label="Probar ${esc(k.alias)}" title="Probar esta clave">🧪</button>
+        <button type="button" class="iac-btn iac-btn-icono iac-btn-peligro" data-borrarllave="${k.id}" aria-label="Borrar ${esc(k.alias)}" title="Borrar esta clave">🗑</button>
+      </li>`;
+    }).join('')}</ul>`;
+  }
+
+  function htmlProveedor(p) {
+    const P = PROVEEDORES[p], st = estado(), n = (st.claves[p] || []).length;
+    const lista = ui.modelos[p];
+    return `<header class="iac-prov-cab">
+        <span class="iac-prov-ico" aria-hidden="true">${P.icono}</span>
+        <div><h3 id="iacProvTitulo">${esc(P.nombre)}</h3>
+          <p class="iac-chips"><span class="iac-chip iac-chip-ok">Gratis</span><span class="iac-chip iac-chip-ok">CORS ✔ (navegador)</span>
+          <span class="iac-chip ${P.herramientas === 'sí' ? 'iac-chip-ok' : 'iac-chip-medio'}">Herramientas del mapa: ${esc(P.herramientas)}</span>${p === 'gemini' ? '<span class="iac-chip iac-chip-def">Por defecto</span>' : ''}</p></div>
+        <a class="iac-btn iac-btn-enlace" href="${P.consola}" target="_blank" rel="noopener noreferrer">🔑 Obtener clave gratis ↗</a>
+      </header>
+      <ol class="iac-pasos">${P.pasos.map((x) => `<li>${esc(x)}</li>`).join('')}</ol>
+      <p class="iac-limites"><b>Límites gratuitos:</b> ${esc(P.limites)}</p>
+
+      <div class="iac-campo">
+        <p class="iac-campo-titulo"><b>Claves de ${esc(P.corto)}</b> <span class="iac-chip iac-chip-def">${n} ${n === 1 ? 'clave' : 'claves'}</span></p>
+        <div id="iacLlaves">${htmlLlaves(p)}</div>
+        ${n > 1 ? '<p class="iac-nota">Rotación automática: si una clave agota su cuota (429) o es inválida, VIVA IA usa la siguiente de la lista antes de pasar a otro proveedor.</p>' : ''}
+        <label for="iacClave" class="iac-sub-etiqueta">${n ? 'Agregar otra clave' : 'Pega tu clave'}</label>
+        <div class="iac-fila">
+          <input id="iacClave" class="iac-input" type="password" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="${esc(P.placeholder)}" aria-describedby="iacPriv">
+          <button type="button" class="iac-btn iac-btn-icono" id="iacVer" aria-pressed="false" aria-label="Mostrar clave" title="Mostrar u ocultar">👁</button>
+        </div>
+        <div class="iac-fila">
+          <input id="iacAlias" class="iac-input" type="text" maxlength="40" autocomplete="off" placeholder="Alias opcional (p. ej. Cuenta del colegio)" aria-label="Alias de la clave (opcional)">
+          <button type="button" class="iac-btn iac-btn-primario" id="iacGuardar">➕ Agregar y probar</button>
+        </div>
+        <div class="iac-fila iac-fila-acciones">
+          <button type="button" class="iac-btn" id="iacProbarLlaves" ${n ? '' : 'disabled'}>🧪 Probar todas las claves</button>
+        </div>
+        <p class="iac-nota" id="iacAgregarNota" aria-live="polite"></p>
+        <p class="iac-nota" id="iacPriv">🔒 La clave se guarda <b>solo en este navegador</b> (localStorage) y viaja directo a ${esc(P.corto)}. No se sube al repositorio, ni a un servidor propio, ni se escribe en la consola o en direcciones web. En un computador compartido, bórrala al terminar.</p>
+      </div>
+
+      <div class="iac-campo">
+        <label for="iacModelo">Modelo</label>
+        <div class="iac-fila">
+          <select id="iacModelo" class="iac-input">${htmlOpcionesModelo(p)}</select>
+          <button type="button" class="iac-btn" id="iacCargar" ${ui.cargando[p] ? 'disabled' : ''}>${ui.cargando[p] ? '⏳ Cargando…' : '📋 Cargar modelos'}</button>
+        </div>
+        <div class="iac-fila" id="iacOtroFila" hidden>
+          <input id="iacOtro" class="iac-input" type="text" spellcheck="false" autocapitalize="off" placeholder="id exacto del modelo, p. ej. ${p === 'openrouter' ? 'nombre/modelo:free' : 'nombre-del-modelo'}">
+          <button type="button" class="iac-btn" id="iacOtroOk">Usar</button>
+        </div>
+        <p class="iac-nota" id="iacModNota">${lista ? `${lista.length} modelos de chat disponibles para esta clave${p === 'openrouter' ? ' (solo «:free»)' : ''}. 🛠️ = admite herramientas.` : 'Automático elige un modelo que responda y admita herramientas. «Cargar modelos» muestra los que ofrece tu clave.'}</p>
+      </div>
+
+      <div class="iac-campo">
+        <div class="iac-fila iac-fila-acciones">
+          <button type="button" class="iac-btn iac-btn-primario" id="iacProbar">🧪 Probar conexión</button>
+        </div>
+        <div id="iacResultado" class="iac-resultado" aria-live="polite">${htmlResultado(ui.resultados[p])}</div>
+      </div>`;
+  }
+
+  function htmlGeneral() {
+    const st = estado(), aj = ajustes(), cad = cadena();
+    const filas = st.orden.map((p, i) => {
+      const P = PROVEEDORES[p], con = tiene(st, p);
+      return `<li class="iac-orden-item${con ? '' : ' iac-orden-sin'}">
+        <span class="iac-orden-num">${i + 1}</span><span class="iac-tab-ico" aria-hidden="true">${P.icono}</span>
+        <span class="iac-orden-nombre"><b>${esc(P.corto)}</b><small>${con ? `${cad[0] === p ? 'principal' : 'con clave'} · ${(st.claves[p] || []).length} ${(st.claves[p] || []).length === 1 ? 'clave' : 'claves'}` : 'sin clave (se salta)'}</small></span>
+        <button type="button" class="iac-btn iac-btn-icono" data-mover="${p}" data-dir="-1" ${i === 0 ? 'disabled' : ''} aria-label="Subir ${esc(P.corto)}">▲</button>
+        <button type="button" class="iac-btn iac-btn-icono" data-mover="${p}" data-dir="1" ${i === st.orden.length - 1 ? 'disabled' : ''} aria-label="Bajar ${esc(P.corto)}">▼</button>
+      </li>`;
+    }).join('');
+    const todos = st.orden.filter((p) => tiene(st, p));
+    const tabla = todos.length
+      ? `<table class="iac-tabla"><thead><tr><th>Proveedor</th><th>Estado</th><th>Modelo</th><th>ms</th><th>Herram.</th></tr></thead><tbody>${todos.map((p) => {
+        const r = ui.resultados[p];
+        if (!r) return `<tr><td>${esc(PROVEEDORES[p].corto)}</td><td colspan="4">sin probar</td></tr>`;
+        if (r.probando) return `<tr><td>${esc(PROVEEDORES[p].corto)}</td><td colspan="4">probando…</td></tr>`;
+        return `<tr><td>${esc(PROVEEDORES[p].corto)}</td><td>${r.ok ? '✔' : `✖ ${esc(r.error.titulo)}`}</td><td><code>${esc(r.modelo || '—')}</code></td><td>${r.ms ?? '—'}</td><td>${r.herramientas === true ? '✔' : r.herramientas === false ? '✖' : '—'}</td></tr>`;
+      }).join('')}</tbody></table>`
+      : '<p class="iac-res-vacio">Guarda al menos una clave para poder probar.</p>';
+    return `<h3>Orden de respaldo</h3>
+      <p class="iac-nota">Si el primero falla (límite gratuito 429, saturación 5xx, tiempo agotado o clave inválida) <b>antes</b> de mover el mapa, la pregunta pasa al siguiente con clave. La respuesta indica qué proveedor y modelo respondió.</p>
+      <ol class="iac-orden">${filas}</ol>
+      <label class="iac-interruptor"><input type="checkbox" id="iacRespaldo" ${st.respaldo !== false ? 'checked' : ''}> <span>Usar respaldo automático</span></label>
+
+      <h3>Probar todos</h3>
+      <div class="iac-fila iac-fila-acciones"><button type="button" class="iac-btn iac-btn-primario" id="iacProbarTodos" ${todos.length ? '' : 'disabled'}>🧪 Probar todos los proveedores con clave</button></div>
+      <div class="iac-tabla-cont" aria-live="polite">${tabla}</div>
+
+      <h3>Ajustes de respuesta</h3>
+      <div class="iac-ajustes">
+        <div class="iac-campo"><label for="iacTemp">Creatividad (temperatura): <output id="iacTempOut">${aj.temperatura.toFixed(1)}</output></label>
+          <input type="range" id="iacTemp" min="0" max="1" step="0.1" value="${aj.temperatura}" class="iac-rango">
+          <p class="iac-nota">0 = respuestas más precisas y repetibles; 1 = más variadas. Recomendado 0,4.</p></div>
+        <div class="iac-campo"><label for="iacMax">Longitud máxima</label>
+          <select id="iacMax" class="iac-input">${[[512, 'Corta (512 tokens)'], [1024, 'Media (1024)'], [2048, 'Normal (2048, recomendado)'], [4096, 'Larga (4096)']].map(([v, t]) => `<option value="${v}"${aj.maxTokens === v ? ' selected' : ''}>${t}</option>`).join('')}</select></div>
+        <fieldset class="iac-campo iac-estilos"><legend>Estilo de respuesta</legend>
+          ${[['normal', 'Normal', 'según el modo activo'], ['sencillo', 'Sencillo', 'para niños'], ['tecnico', 'Técnico', 'unidades y supuestos']].map(([v, t, d]) => `<label class="iac-opcion"><input type="radio" name="iacEstilo" value="${v}"${aj.estilo === v ? ' checked' : ''}><span><b>${t}</b><small>${d}</small></span></label>`).join('')}
+        </fieldset>
+      </div>
+      <p class="iac-nota">GitHub Models no aparece porque su API no permite llamadas desde el navegador (CORS, verificado el 19-dic-2026).</p>`;
+  }
+
+  function pintar() {
+    const raiz = document.getElementById('iacRaiz');
+    if (!raiz) return;
+    if (!ui.pestana) ui.pestana = cadena()[0] || 'gemini';
+    raiz.querySelector('#iacTabs').innerHTML = htmlTabs();
+    const panel = raiz.querySelector('#iacPanel');
+    panel.setAttribute('aria-labelledby', `iacTab-${ui.pestana}`);
+    panel.innerHTML = ui.pestana === 'general' ? htmlGeneral() : htmlProveedor(ui.pestana);
+    const lista = cadena();
+    raiz.querySelector('#iacResumen').textContent = lista.length
+      ? `Responde ${PROVEEDORES[lista[0]].corto}${lista.length > 1 ? `; respaldo: ${lista.slice(1).map((p) => PROVEEDORES[p].corto).join(' → ')}` : ''}.`
+      : 'Sin claves: pega una clave gratuita (Google AI Studio es la opción por defecto).';
+  }
+
+  function montar() {
+    const dlg = document.getElementById('dlgClave');
+    if (!dlg || ui.montado) return;
+    let raiz = document.getElementById('iacRaiz');
+    if (!raiz) { raiz = document.createElement('div'); raiz.id = 'iacRaiz'; dlg.prepend(raiz); }
+    raiz.className = 'iac';
+    dlg.classList.add('iac-dlg');
+    dlg.setAttribute('aria-labelledby', 'iacTitulo');
+    raiz.innerHTML = `<header class="iac-cab">
+        <div><h2 id="iacTitulo">🤖 Centro de configuración de VIVA IA</h2>
+        <p class="iac-sub" id="iacResumen"></p></div>
+        <button type="button" class="iac-btn iac-btn-icono iac-cerrar" id="iacCerrar" aria-label="Cerrar">✕</button>
+      </header>
+      <div class="iac-cuerpo">
+        <nav class="iac-tabs" id="iacTabs" role="tablist" aria-label="Proveedores de IA" aria-orientation="vertical"></nav>
+        <section class="iac-panel" id="iacPanel" role="tabpanel" tabindex="-1"></section>
+      </div>`;
+    ui.montado = true;
+
+    raiz.addEventListener('click', async (ev) => {
+      const t = ev.target.closest('button, a');
+      if (!t || !raiz.contains(t)) return;
+      if (t.id === 'iacCerrar') { dlg.close(); return; }
+      if (t.dataset.pest) { ui.pestana = t.dataset.pest; pintar(); raiz.querySelector(`#iacTab-${ui.pestana}`)?.focus(); return; }
+      const p = ui.pestana;
+      if (t.id === 'iacVer') {
+        const inp = raiz.querySelector('#iacClave'), ver = inp.type === 'password';
+        inp.type = ver ? 'text' : 'password';
+        t.setAttribute('aria-pressed', String(ver)); t.setAttribute('aria-label', ver ? 'Ocultar clave' : 'Mostrar clave'); t.textContent = ver ? '🙈' : '👁';
+        return;
+      }
+      if (t.id === 'iacGuardar') {
+        const inp = raiz.querySelector('#iacClave'), v = inp.value.trim();
+        if (!v) { avisar('Pega una clave antes de agregarla.'); inp.focus(); return; }
+        t.disabled = true; t.textContent = '⏳ Probando…';
+        ui.resultados[p] = { probando: true }; raiz.querySelector('#iacResultado').innerHTML = htmlResultado(ui.resultados[p]);
+        const r = await agregarClave(p, v, raiz.querySelector('#iacAlias').value);
+        if (!r.guardada || ui.resultados[p]?.probando) ui.resultados[p] = r.ok ? { ok: true, modelo: r.modelo, ms: r.ms, herramientas: r.herramientas } : { ok: false, error: r.error };
+        if (ui.pestana !== p) return;
+        pintar();
+        const nota = raiz.querySelector('#iacAgregarNota');
+        if (r.guardada) { avisar(`${r.alias} de ${PROVEEDORES[p].corto} ${r.ok ? 'funciona y quedó guardada' : 'quedó guardada (no se pudo comprobar del todo)'}.`); nota.textContent = r.repetida ? `Esa clave ya estaba guardada como «${r.alias}»: la volví a probar.` : `✔ ${r.alias} guardada solo en este navegador.`; }
+        else { raiz.querySelector('#iacClave').value = v; nota.textContent = `✖ No la guardé: ${r.error.titulo}. ${r.error.detalle}`; }
+        return;
+      }
+      if (t.dataset.borrarllave) {
+        const st = estado(), k = (st.claves[p] || []).find((x) => x.id === t.dataset.borrarllave);
+        if (!k || !confirm(`¿Borrar «${k.alias}» (••••${k.clave.slice(-4)}) de ${PROVEEDORES[p].corto} en este navegador?`)) return;
+        st.claves[p] = st.claves[p].filter((x) => x.id !== k.id);
+        if (!st.claves[p].length) { delete ui.resultados[p]; delete ui.modelos[p]; delete modelosAuto[p]; }
+        if (p === 'gemini') modeloGemini = null;
+        guardarEstado(st);
+        avisar(`${k.alias} de ${PROVEEDORES[p].corto} borrada.`); pintar(); return;
+      }
+      if (t.dataset.probarllave) {
+        const id = t.dataset.probarllave;
+        ui.probandoLlave[id] = true; raiz.querySelector('#iacLlaves').innerHTML = htmlLlaves(p);
+        ui.resultados[p] = await probarLlave(p, id);
+        delete ui.probandoLlave[id];
+        if (ui.pestana === p) pintar();
+        return;
+      }
+      if (t.id === 'iacProbarLlaves') {
+        const ids = (estado().claves[p] || []).map((k) => k.id);
+        ids.forEach((id) => { ui.probandoLlave[id] = true; });
+        t.disabled = true; raiz.querySelector('#iacLlaves').innerHTML = htmlLlaves(p);
+        for (const id of ids) {
+          const r = await probarLlave(p, id);
+          delete ui.probandoLlave[id];
+          if (r) ui.resultados[p] = r;
+          if (ui.pestana === p) raiz.querySelector('#iacLlaves').innerHTML = htmlLlaves(p);
+        }
+        if (ui.pestana === p) pintar();
+        return;
+      }
+      if (t.id === 'iacCargar') {
+        const clave = raiz.querySelector('#iacClave').value.trim() || primeraClave(estado(), p);
+        ui.cargando[p] = true; pintar();
+        try { ui.modelos[p] = await listarModelos(p, clave); } catch (e) {
+          ui.cargando[p] = false; pintar();
+          raiz.querySelector('#iacModNota').textContent = `✖ No pude cargar los modelos: ${explicarError(e.prov ? e : ErrorIA(p, 0, e.message)).titulo}. ${e.message === 'SIN_CLAVE' ? '' : explicarError(e).detalle}`;
+          return;
+        }
+        ui.cargando[p] = false; pintar(); return;
+      }
+      if (t.id === 'iacOtroOk') {
+        const v = raiz.querySelector('#iacOtro').value.trim();
+        if (!v) return;
+        const st = estado(); st.modelos[p] = v; guardarEstado(st); pintar(); avisar(`Modelo de ${PROVEEDORES[p].corto}: ${v}`); return;
+      }
+      if (t.id === 'iacProbar') {
+        const clave = raiz.querySelector('#iacClave').value.trim();
+        const sel = raiz.querySelector('#iacModelo').value;
+        ui.resultados[p] = { probando: true }; pintar();
+        ui.resultados[p] = await probarProveedor(p, { clave: clave || undefined, modelo: sel === '__otro__' ? undefined : sel });
+        if (ui.pestana === p) pintar(); else raiz.querySelector('#iacTabs').innerHTML = htmlTabs();
+        return;
+      }
+      if (t.id === 'iacProbarTodos') {
+        const st = estado();
+        st.orden.filter((x) => tiene(st, x)).forEach((x) => { ui.resultados[x] = { probando: true }; });
+        pintar();
+        await Promise.all(st.orden.filter((x) => tiene(st, x)).map(async (x) => { ui.resultados[x] = await probarProveedor(x); if (ui.pestana === 'general') pintar(); }));
+        pintar(); return;
+      }
+      if (t.dataset.mover) {
+        const st = estado(), i = st.orden.indexOf(t.dataset.mover), j = i + Number(t.dataset.dir);
+        if (j < 0 || j >= st.orden.length) return;
+        [st.orden[i], st.orden[j]] = [st.orden[j], st.orden[i]];
+        guardarEstado(st); pintar();
+        raiz.querySelector(`[data-mover="${t.dataset.mover}"][data-dir="${t.dataset.dir}"]:not([disabled])`)?.focus();
+      }
+    });
+
+    raiz.addEventListener('change', (ev) => {
+      const t = ev.target, p = ui.pestana;
+      if (t.id === 'iacModelo') {
+        if (t.value === '__otro__') { raiz.querySelector('#iacOtroFila').hidden = false; raiz.querySelector('#iacOtro').focus(); return; }
+        const st = estado();
+        if (t.value) st.modelos[p] = t.value; else delete st.modelos[p];
+        if (p === 'gemini') modeloGemini = null;
+        guardarEstado(st); delete ui.resultados[p];
+        avisar(`Modelo de ${PROVEEDORES[p].corto}: ${t.value || 'automático'}`);
+        raiz.querySelector('#iacTabs').innerHTML = htmlTabs();
+        raiz.querySelector('#iacResultado').innerHTML = htmlResultado(null);
+        return;
+      }
+      if (t.id === 'iacRespaldo') { const st = estado(); st.respaldo = t.checked; guardarEstado(st); pintar(); return; }
+      if (t.id === 'iacMax') { const st = estado(); st.ajustes.maxTokens = Number(t.value); guardarEstado(st); return; }
+      if (t.name === 'iacEstilo') { const st = estado(); st.ajustes.estilo = t.value; guardarEstado(st); avisar(`Estilo de VIVA IA: ${t.value}`); return; }
+      if (t.id === 'iacTemp') { const st = estado(); st.ajustes.temperatura = Number(t.value); guardarEstado(st); }
+    });
+    raiz.addEventListener('input', (ev) => { if (ev.target.id === 'iacTemp') raiz.querySelector('#iacTempOut').textContent = Number(ev.target.value).toFixed(1); });
+    raiz.addEventListener('keydown', (ev) => {
+      // Flechas entre pestañas (patrón ARIA de pestañas).
+      const tab = ev.target.closest?.('.iac-tab');
+      if (tab && ['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(ev.key)) {
+        ev.preventDefault();
+        const tabs = [...raiz.querySelectorAll('.iac-tab')], i = tabs.indexOf(tab);
+        const j = ev.key === 'Home' ? 0 : ev.key === 'End' ? tabs.length - 1 : (i + (/Down|Right/.test(ev.key) ? 1 : -1) + tabs.length) % tabs.length;
+        ui.pestana = tabs[j].dataset.pest; pintar(); raiz.querySelector(`#iacTab-${ui.pestana}`)?.focus();
+      }
+      if (ev.key === 'Enter' && (ev.target.id === 'iacClave' || ev.target.id === 'iacAlias')) { ev.preventDefault(); raiz.querySelector('#iacGuardar')?.click(); }
+      if (ev.key === 'Enter' && ev.target.id === 'iacOtro') { ev.preventDefault(); raiz.querySelector('#iacOtroOk')?.click(); }
+    });
+
+    // Se repinta cada vez que el diálogo se abre (app.js también llama dlgClave.showModal()).
+    new MutationObserver(() => { if (dlg.open) pintar(); }).observe(dlg, { attributes: true, attributeFilter: ['open'] });
+    // El botón ⚙️ IA abre este centro (antes que el manejador antiguo de app.js).
+    window.addEventListener('click', (ev) => {
+      if (ev.target.closest?.('#btnClave')) { ev.preventDefault(); ev.stopPropagation(); abrirConfiguracion(); }
+    }, true);
+  }
+
+  /**
+   * Abre el Centro de configuración.
+   * @param {string|{proveedor?:string, pestana?:string, agregar?:boolean}} [opciones]
+   *   'groq' | 'general' | {proveedor:'gemini', agregar:true} (enfoca el campo para pegar la clave).
+   */
+  function abrirConfiguracion(opciones) {
+    montar();
+    const dlg = document.getElementById('dlgClave');
+    if (!dlg) return;
+    const o = typeof opciones === 'string' ? { pestana: opciones } : (opciones || {});
+    const pest = o.proveedor || o.pestana;
+    if (pest && (PROVEEDORES[pest] || pest === 'general')) ui.pestana = pest;
+    if (!dlg.open) dlg.showModal(); else pintar();
+    if (o.agregar || !lista()) setTimeout(() => document.getElementById('iacClave')?.focus(), 60);
+  }
+
+  try { estado(); } catch { /* localStorage no disponible */ } // migra v1 → v2 al cargar
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', montar); else montar();
+
+  /** Datos públicos de los proveedores (sin claves). */
+  const proveedores = () => IDS.map((id) => {
+    const P = PROVEEDORES[id], st = estado();
+    return { id, nombre: P.nombre, corto: P.corto, consola: P.consola, herramientas: P.herramientas, conClave: tiene(st, id), claves: (st.claves[id] || []).map((k) => ({ alias: k.alias, final: k.clave.slice(-4), estado: k.estado, hasta: k.hasta, prueba: k.prueba })), modelo: st.modelos[id] || '', posicion: st.orden.indexOf(id) + 1 };
+  });
+
+  return {
+    config, guardarConfig, lista, preguntar, probar, redactar,
+    reiniciarModelo: () => { modeloGemini = null; modelosAnunciados = []; Object.keys(modelosAuto).forEach((k) => delete modelosAuto[k]); },
+    abrirConfiguracion, agregarClave, estado: estadoPublico, probarProveedor, probarTodos, probarLlaves, listarModelos, proveedores, explicarError, ajustes,
+  };
 })();
