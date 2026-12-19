@@ -1,0 +1,256 @@
+/* Orquestación de la interfaz. */
+const App = (() => {
+  const $ = (id) => document.getElementById(id);
+  let modoActual = 'ciudadano';
+  let pestanaActual = 'ia';
+
+  const SUGERENCIAS = {
+    ciudadano: ['Muéstrame los sismos más fuertes cerca de Cartago', '¿Cómo nos afecta El Niño que estamos viviendo?', '¿Cómo está el río cerca de Cartago?', 'Llévame a la Comuna 1 y dime qué barrios tiene'],
+    educativo: ['Simula cómo llegaron a Cartago las ondas del sismo de 1999', 'Explícame la diferencia entre magnitud e intensidad con un sismo real', '¿Cuánta energía liberó el sismo de agosto de 2026?', 'Reto: ¿por qué unos sismos profundos se sienten menos?'],
+    cientifico: ['Compara los sismos superficiales y profundos a menos de 100 km', 'Analiza el ONI de los últimos 3 años', 'Caudal del río: últimos 30 días vs pronóstico', 'Sismos M≥6 desde 1970 ordenados por cercanía'],
+    docente: ['Diseña una clase de física de grado 10 con el sismo de 1999', 'Actividad de estadística con los sismos por año', 'Proyecto STEM sobre El Niño y el agua en Cartago', 'Taller de prevención para primaria en la Comuna 4'],
+  };
+
+  /* ---------- Utilidades de interfaz ---------- */
+  function toast(msg, ms = 3200) {
+    const t = $('toast');
+    t.textContent = msg;
+    t.classList.add('ver');
+    clearTimeout(t._h);
+    t._h = setTimeout(() => t.classList.remove('ver'), ms);
+  }
+
+  function pestana(p) {
+    pestanaActual = p;
+    document.querySelectorAll('.pest').forEach((b) => b.classList.toggle('activa', b.dataset.pest === p));
+    document.querySelectorAll('.vista').forEach((v) => v.classList.toggle('activa', v.id === `vista-${p}`));
+    $('panelDer').classList.remove('plegado');
+    if (p === 'obs' || p === 'lab') setTimeout(() => window.dispatchEvent(new Event('resize')), 50);
+  }
+
+  /** La IA puede mostrar otra pestaña sin perder el chat: se ve 6 s y vuelve. */
+  function pestanaTemporal(p) {
+    if (pestanaActual === p) return;
+    pestana(p);
+    clearTimeout(pestanaTemporal._h);
+    pestanaTemporal._h = setTimeout(() => pestana('ia'), 7000);
+  }
+
+  const escapar = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  function markdown(md) {
+    const lineas = escapar(md).split('\n');
+    let html = '', lista = null;
+    const inline = (s) => s.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(^|[^*])\*(?!\s)(.+?)\*(?!\*)/g, '$1<i>$2</i>').replace(/`(.+?)`/g, '<code>$1</code>');
+    for (const l of lineas) {
+      const ul = l.match(/^\s*[-*•]\s+(.*)/), ol = l.match(/^\s*\d+[.)]\s+(.*)/), h = l.match(/^#{1,4}\s+(.*)/);
+      const tipo = ul ? 'ul' : ol ? 'ol' : null;
+      if (lista && lista !== tipo) { html += `</${lista}>`; lista = null; }
+      if (tipo) { if (!lista) { html += `<${tipo}>`; lista = tipo; } html += `<li>${inline((ul || ol)[1])}</li>`; continue; }
+      if (h) html += `<h4>${inline(h[1])}</h4>`;
+      else if (l.trim()) html += `<p>${inline(l)}</p>`;
+    }
+    if (lista) html += `</${lista}>`;
+    return html;
+  }
+
+  function burbuja(clase, html) {
+    const d = document.createElement('div');
+    d.className = `msg ${clase}`;
+    d.innerHTML = html;
+    $('chat').appendChild(d);
+    $('chat').scrollTop = $('chat').scrollHeight;
+    return d;
+  }
+
+  function sugerencias() {
+    $('sugerencias').innerHTML = '';
+    SUGERENCIAS[modoActual].forEach((s) => {
+      const b = document.createElement('button');
+      b.textContent = s;
+      b.onclick = () => preguntar(s);
+      $('sugerencias').appendChild(b);
+    });
+  }
+
+  /* ---------- Chat ---------- */
+  let ocupado = false;
+  async function preguntar(texto) {
+    texto = (texto || '').trim();
+    if (!texto || ocupado) return;
+    pestana('ia');
+    if (!IA.lista()) {
+      burbuja('yo', escapar(texto));
+      burbuja('ia', '<p>Para conversar conmigo necesito una clave gratuita de <b>Google AI Studio</b>, <b>Groq</b> o <b>Mistral</b>. Pulsa <b>⚙️ IA</b> arriba a la derecha. Mientras tanto, todo el mapa, los observatorios y los laboratorios funcionan sin IA.</p>');
+      $('dlgClave').showModal();
+      return;
+    }
+    ocupado = true;
+    $('btnEnviar').disabled = true;
+    burbuja('yo', escapar(texto));
+    const b = burbuja('ia pensando', '<div class="acciones-ia"></div><div class="puntos"><i></i><i></i><i></i></div>');
+    const acc = b.querySelector('.acciones-ia');
+    try {
+      const r = await IA.preguntar(texto, (etq) => {
+        const s = document.createElement('span');
+        s.textContent = etq;
+        acc.appendChild(s);
+        $('chat').scrollTop = $('chat').scrollHeight;
+      });
+      b.classList.remove('pensando');
+      b.querySelector('.puntos').remove();
+      b.insertAdjacentHTML('beforeend', markdown(r.texto) + `<small class="modelo">VIVA IA · ${escapar(r.modelo)} · puede equivocarse: verifica en las fuentes citadas</small>`);
+    } catch (e) {
+      b.classList.remove('pensando');
+      b.querySelector('.puntos')?.remove();
+      const msg = String(e.message || e);
+      b.insertAdjacentHTML('beforeend', `<p>No pude responder: <code>${escapar(msg.slice(0, 220))}</code></p><p>Revisa la clave en <b>⚙️ IA</b> o prueba otro proveedor.</p>`);
+    } finally {
+      ocupado = false;
+      $('btnEnviar').disabled = false;
+      $('chat').scrollTop = $('chat').scrollHeight;
+    }
+  }
+
+  /* ---------- Capas y filtros ---------- */
+  async function capaClima(on) {
+    Mapa.setCapa('clima', on);
+    if (on && Datos.estado.clima) Mapa.marcadoresClima(Datos.estado.clima);
+  }
+
+  function sincronizarFiltros() {
+    const F = Mapa.filtro;
+    $('rngMag').value = F.magMin; $('outMag').textContent = Geo.fmtNum(F.magMin, 1);
+    const hasta = Math.min(F.anioHasta, new Date().getFullYear());
+    $('rngAnio').value = hasta; $('outAnio').textContent = hasta;
+    indicadorSismos();
+  }
+
+  function indicadorSismos() {
+    const n = Mapa.sismosFiltrados().length;
+    $('indSismos').querySelector('b').textContent = n.toLocaleString('es-CO');
+  }
+
+  function conectar() {
+    document.querySelectorAll('input[data-capa]').forEach((i) => i.addEventListener('change', () => {
+      if (i.dataset.capa === 'clima') capaClima(i.checked);
+      else Mapa.setCapa(i.dataset.capa, i.checked);
+    }));
+    $('chkRelieve').onchange = (e) => Mapa.relieve(e.target.checked);
+    document.querySelectorAll('#baseMapa button').forEach((b) => b.onclick = () => {
+      document.querySelectorAll('#baseMapa button').forEach((x) => x.classList.toggle('activo', x === b));
+      Mapa.cambiarBase(b.dataset.base);
+    });
+    $('rngMag').oninput = (e) => { Mapa.filtro.magMin = +e.target.value; $('outMag').textContent = Geo.fmtNum(+e.target.value, 1); Mapa.aplicarFiltro(); indicadorSismos(); };
+    $('rngAnio').oninput = (e) => { Mapa.filtro.anioDesde = 1970; Mapa.filtro.anioHasta = +e.target.value; $('outAnio').textContent = e.target.value; Mapa.aplicarFiltro(); indicadorSismos(); };
+    $('btnPlay').onclick = () => {
+      const corriendo = Mapa.reproducir((a) => { $('rngAnio').value = a; $('outAnio').textContent = a; indicadorSismos(); }, () => { $('btnPlay').textContent = '▶ Reproducir 1970 → hoy'; });
+      $('btnPlay').textContent = corriendo ? '⏸ Detener' : '▶ Reproducir 1970 → hoy';
+      if (corriendo) Mapa.volarA('Norte del Valle');
+    };
+    document.querySelectorAll('.pest').forEach((b) => b.onclick = () => pestana(b.dataset.pest));
+    document.querySelectorAll('.modo').forEach((b) => b.onclick = () => {
+      modoActual = b.dataset.modo;
+      document.querySelectorAll('.modo').forEach((x) => x.classList.toggle('activo', x === b));
+      sugerencias();
+      toast(`Modo ${b.textContent.trim()}: VIVA IA adapta sus respuestas.`);
+    });
+    document.querySelectorAll('.plegar').forEach((b) => b.onclick = () => $(b.dataset.plegar).classList.toggle('plegado'));
+    $('formChat').onsubmit = (e) => { e.preventDefault(); const t = $('txtChat').value; $('txtChat').value = ''; preguntar(t); };
+    $('txtChat').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('formChat').requestSubmit(); } });
+    $('rngLabM').oninput = (e) => Paneles.labEnergia(+e.target.value);
+    $('btnOndas').onclick = () => Paneles.ondas();
+    $('btnTour').onclick = recorrido;
+
+    // Configuración de la IA
+    const dlg = $('dlgClave');
+    $('btnClave').onclick = () => {
+      const c = IA.config();
+      $('selProv').value = c.proveedor || 'gemini';
+      $('inpClave').value = c.clave || '';
+      $('inpModelo').value = c.modelo || '';
+      $('estadoClave').textContent = c.clave ? 'Hay una clave guardada en este navegador.' : '';
+      dlg.showModal();
+    };
+    const leer = () => ({ proveedor: $('selProv').value, clave: $('inpClave').value.trim(), modelo: $('inpModelo').value.trim() });
+    $('btnProbar').onclick = async () => {
+      $('estadoClave').textContent = 'Probando…';
+      try { $('estadoClave').textContent = `✅ ${await IA.probar(leer())}`; } catch (e) { $('estadoClave').textContent = `❌ ${e.message}`; }
+    };
+    $('formClave').addEventListener('submit', (e) => {
+      if (e.submitter?.value !== 'ok') return;
+      IA.guardarConfig(leer());
+      IA.reiniciarModelo();
+      toast('Configuración de VIVA IA guardada en este navegador.');
+    });
+  }
+
+  /* ---------- Recorrido cinematográfico ---------- */
+  async function recorrido() {
+    const m = Mapa.map;
+    const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
+    toast('Colombia · donde se encuentran las placas de Nazca, Caribe y Suramérica', 4000);
+    m.flyTo({ center: [-74.5, 4.6], zoom: 5.3, pitch: 20, bearing: 0, duration: 2500 });
+    await esperar(3200);
+    toast('El norte del Valle: entre la cordillera Occidental y la Central', 4000);
+    m.flyTo({ center: [-75.95, 4.62], zoom: 8.7, pitch: 60, bearing: -25, duration: 5000, essential: true });
+    await esperar(5600);
+    toast('470 sismos M≥4 registrados por el USGS a menos de 200 km desde 1970', 4200);
+    Mapa.setCapa('energia', true);
+    m.easeTo({ bearing: 20, duration: 5000 });
+    await esperar(5200);
+    Mapa.setCapa('energia', false);
+    toast('Cartago: 8 comunas y 213 barrios con cartografía oficial', 4000);
+    m.flyTo({ center: [-75.915, 4.748], zoom: 12.8, pitch: 58, bearing: -15, duration: 5000 });
+  }
+
+  /* ---------- Fichas (delegadas) ---------- */
+  const fichaSismo = (f) => Paneles.fichaSismo(f);
+  const fichaComuna = (n) => Paneles.fichaComuna(n);
+  const fichaMunicipio = (f) => Paneles.fichaMunicipio(f);
+
+  /* ---------- Arranque ---------- */
+  async function iniciar() {
+    Paneles.temaCharts();
+    conectar();
+    if (innerWidth < 900) $('panelCapas').classList.add('plegado');
+    sugerencias();
+    burbuja('ia', `<p>¡Hola! Soy <b>VIVA IA</b>, tu asistente científico y territorial. Puedo <b>mover el mapa</b>, mostrarte sismos reales, explicarte El Niño, el clima y el río, y proponerte retos.</p><p>Prueba una de las sugerencias o escríbeme. Elige arriba si eres ciudadano, estudiante, científico o docente.</p>`);
+    let E;
+    try {
+      E = await Datos.cargarLocales();
+    } catch (e) {
+      toast(`No se pudieron cargar los datos: ${e.message}. Abre la app con un servidor local.`, 9000);
+      return;
+    }
+    Mapa.crear(async () => {
+      Mapa.agregarCapas(E);
+      indicadorSismos();
+      Paneles.enso(); Paneles.sismosPorAnio(); Paneles.labEnergia(6);
+      const u = Datos.oniActual();
+      $('indEnso').querySelector('b').innerHTML = `<span style="color:${u.color}">${u.oni > 0 ? '+' : ''}${Geo.fmtNum(u.oni, 2)}</span>`;
+      $('indEnso').querySelector('small').textContent = `ONI ${u.temporada} ${u.anio} · ${u.fase} ${u.intensidad}`;
+      setTimeout(() => Mapa.map.flyTo({ center: [-75.95, 4.66], zoom: 9.2, pitch: 55, bearing: -18, duration: 4500 }), 600);
+
+      Datos.sismosEnVivo().then((n) => { if (n) { Mapa.map.getSource('sismos').setData(E.sismos); indicadorSismos(); toast(`USGS en vivo: ${n} sismo(s) nuevo(s) desde la descarga.`); } }).catch(() => {});
+      Datos.clima().then((c) => {
+        Paneles.clima('Cartago');
+        const k = c.Cartago;
+        if (k) {
+          const i = k.daily.time.indexOf(Datos.hoyISO());
+          $('indClima').querySelector('b').textContent = `${Geo.fmtNum(k.current.temperature_2m, 0)} °C`;
+          $('indClima').querySelector('small').textContent = `Cartago ahora · lluvia hoy ${i >= 0 ? k.daily.precipitation_probability_max[i] : '—'}% · UV ${k.current.uv_index ?? '—'}`;
+        }
+      }).catch(() => { $('indClima').querySelector('small').textContent = 'Open-Meteo sin conexión'; });
+      Datos.rio().then((r) => {
+        Paneles.rio();
+        const i = r.daily.time.indexOf(Datos.hoyISO());
+        $('indRio').querySelector('b').textContent = `${Geo.fmtNum(r.daily.river_discharge[i >= 0 ? i : 0], 0)} m³/s`;
+        $('indRio').querySelector('small').textContent = 'río principal cerca de Cartago · GloFAS';
+      }).catch(() => { $('indRio').querySelector('small').textContent = 'GloFAS sin conexión'; });
+    });
+  }
+
+  document.addEventListener('DOMContentLoaded', iniciar);
+
+  return { toast, pestana, pestanaTemporal, preguntar, capaClima, sincronizarFiltros, fichaSismo, fichaComuna, fichaMunicipio, modo: () => modoActual };
+})();

@@ -1,0 +1,12 @@
+# Claves y configuración local: nunca al repositorio
+.env
+*.key
+.claude/settings.local.json
+
+# Python
+__pycache__/
+*.pyc
+
+# Sistema
+Thumbs.db
+.DS_Store

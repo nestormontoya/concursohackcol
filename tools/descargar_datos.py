@@ -1,0 +1,159 @@
+"""Descarga los datos reales que usa Cartago Viva 360 IA y los guarda en data/.
+
+Fuentes:
+  - Gobernación del Valle del Cauca, servicio cartográfico CARTAGO (ArcGIS FeatureServer):
+    comunas, barrios, perímetros y áreas de conservación (geometrías oficiales).
+  - OpenStreetMap / Nominatim: límites de municipios vecinos (ODbL, con atribución).
+  - USGS Earthquake Catalog: sismos M >= 4 a menos de 200 km de Cartago desde 1970.
+  - NOAA CPC: índice ONI (El Niño / La Niña).
+
+Uso:  python tools/descargar_datos.py
+Solo usa la biblioteca estándar de Python.
+"""
+import json
+import time
+import urllib.parse
+import urllib.request
+from datetime import datetime, timezone
+from pathlib import Path
+
+RAIZ = Path(__file__).resolve().parent.parent
+DATA = RAIZ / "data"
+DATA.mkdir(exist_ok=True)
+UA = {"User-Agent": "cartago-viva-360-ia/1.0 (proyecto educativo)"}
+CARTAGO = (4.7464, -75.9117)  # lat, lon (centro aproximado de la cabecera)
+
+GOB = "https://infraestructura.valledelcauca.gov.co/server/rest/services/Hosted/CARTAGO/FeatureServer"
+CAPAS_GOB = {
+    5: "comunas",
+    7: "barrios",
+    21: "perimetro_municipal",
+    9: "perimetro_urbano",
+    11: "reservas_forestales",
+    6: "equipamientos_colectivos",
+}
+
+MUNICIPIOS = [
+    ("Cartago", "Valle del Cauca"), ("Ansermanuevo", "Valle del Cauca"),
+    ("Alcalá", "Valle del Cauca"), ("Obando", "Valle del Cauca"),
+    ("Toro", "Valle del Cauca"), ("La Victoria", "Valle del Cauca"),
+    ("Ulloa", "Valle del Cauca"), ("La Unión", "Valle del Cauca"),
+    ("Zarzal", "Valle del Cauca"), ("El Cairo", "Valle del Cauca"),
+    ("Argelia", "Valle del Cauca"), ("El Águila", "Valle del Cauca"),
+    ("Versalles", "Valle del Cauca"), ("Roldanillo", "Valle del Cauca"),
+    ("Pereira", "Risaralda"), ("Quimbaya", "Quindío"), ("Filandia", "Quindío"),
+]
+
+
+def get(url, binario=False):
+    req = urllib.request.Request(url, headers=UA)
+    with urllib.request.urlopen(req, timeout=90) as r:
+        datos = r.read()
+    return datos if binario else datos.decode("utf-8")
+
+
+def guardar(nombre, obj):
+    ruta = DATA / nombre
+    ruta.write_text(json.dumps(obj, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    print(f"  -> {ruta.name}: {ruta.stat().st_size/1024:.0f} KB")
+
+
+def ahora():
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def capas_gobernacion():
+    for capa, nombre in CAPAS_GOB.items():
+        print(f"Gobernación capa {capa} ({nombre})")
+        feats, offset = [], 0
+        while True:
+            q = urllib.parse.urlencode({
+                "where": "1=1", "outFields": "*", "outSR": 4326, "f": "geojson",
+                "geometryPrecision": 6, "maxAllowableOffset": 0.00002,
+                "resultOffset": offset, "resultRecordCount": 1000,
+            })
+            gj = json.loads(get(f"{GOB}/{capa}/query?{q}"))
+            lote = gj.get("features", [])
+            feats += lote
+            if len(lote) < 1000:
+                break
+            offset += 1000
+        for f in feats:
+            p = f.get("properties") or {}
+            f["properties"] = {k: v for k, v in p.items()
+                               if not k.lower().startswith(("shape", "globalid"))}
+        guardar(f"{nombre}.geojson", {
+            "type": "FeatureCollection", "features": feats,
+            "metadata": {"fuente": "Gobernación del Valle del Cauca — servicio cartográfico CARTAGO",
+                         "url": f"{GOB}/{capa}", "descargado": ahora()}})
+
+
+def municipios():
+    feats = []
+    for nombre, depto in MUNICIPIOS:
+        q = urllib.parse.urlencode({
+            "q": f"{nombre}, {depto}, Colombia", "format": "geojson", "polygon_geojson": 1,
+            "polygon_threshold": 0.0008, "limit": 1, "featuretype": "settlement"})
+        try:
+            gj = json.loads(get(f"https://nominatim.openstreetmap.org/search?{q}"))
+            f = gj["features"][0]
+            if f["geometry"]["type"] not in ("Polygon", "MultiPolygon"):
+                q2 = q.replace("featuretype=settlement", "")
+                gj = json.loads(get(f"https://nominatim.openstreetmap.org/search?{q2}"))
+                f = gj["features"][0]
+            f["properties"] = {"nombre": nombre, "departamento": depto,
+                               "osm": f["properties"].get("display_name")}
+            print(f"  {nombre}: {f['geometry']['type']}")
+            feats.append(f)
+        except Exception as e:  # noqa: BLE001
+            print(f"  {nombre}: sin polígono ({e})")
+        time.sleep(1.1)  # política de uso de Nominatim: 1 consulta por segundo
+    guardar("municipios.geojson", {
+        "type": "FeatureCollection", "features": feats,
+        "metadata": {"fuente": "© OpenStreetMap contributors (ODbL), vía Nominatim",
+                     "descargado": ahora()}})
+
+
+def sismos():
+    print("USGS sismos")
+    q = urllib.parse.urlencode({
+        "format": "geojson", "latitude": CARTAGO[0], "longitude": CARTAGO[1],
+        "maxradiuskm": 200, "minmagnitude": 4, "starttime": "1970-01-01", "orderby": "time"})
+    gj = json.loads(get(f"https://earthquake.usgs.gov/fdsnws/event/1/query?{q}"))
+    feats = []
+    for f in gj["features"]:
+        p = f["properties"]
+        lon, lat, prof = f["geometry"]["coordinates"]
+        feats.append({"type": "Feature", "geometry": {"type": "Point", "coordinates": [lon, lat]},
+                      "properties": {"id": f["id"], "mag": p["mag"], "lugar": p["place"],
+                                     "tiempo": p["time"], "prof_km": prof,
+                                     "tipo_mag": p.get("magType"), "url": p.get("url"),
+                                     "sentido": p.get("felt"), "mmi": p.get("mmi")}})
+    print(f"  {len(feats)} sismos")
+    guardar("sismos.geojson", {"type": "FeatureCollection", "features": feats,
+                               "metadata": {"fuente": "USGS Earthquake Catalog (ComCat)",
+                                            "consulta": "M>=4, radio 200 km de Cartago, desde 1970",
+                                            "descargado": ahora()}})
+
+
+def oni():
+    print("NOAA ONI")
+    txt = get("https://www.cpc.ncep.noaa.gov/data/indices/oni.ascii.txt")
+    serie = []
+    for linea in txt.splitlines()[1:]:
+        partes = linea.split()
+        if len(partes) == 4:
+            serie.append({"temporada": partes[0], "anio": int(partes[1]),
+                          "sst": float(partes[2]), "oni": float(partes[3])})
+    print(f"  {len(serie)} temporadas; última {serie[-1]}")
+    guardar("oni.json", {"fuente": "NOAA Climate Prediction Center — Oceanic Niño Index (ONI)",
+                         "url": "https://www.cpc.ncep.noaa.gov/data/indices/oni.ascii.txt",
+                         "descargado": ahora(), "serie": serie})
+
+
+if __name__ == "__main__":
+    for paso in (capas_gobernacion, sismos, oni, municipios):
+        try:
+            paso()
+        except Exception as e:  # noqa: BLE001
+            print(f"ERROR en {paso.__name__}: {e}")

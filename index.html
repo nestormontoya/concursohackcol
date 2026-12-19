@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cartago Viva 360 IA · Nuestro territorio, nuestro laboratorio</title>
+<meta name="description" content="Atlas vivo de Cartago y el norte del Valle: sismos, clima, El Niño y ríos con datos reales, laboratorios y una IA que maneja el mapa.">
+<meta name="theme-color" content="#0b1620">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
+<link href="css/app.css" rel="stylesheet">
+</head>
+<body>
+<div id="mapa" aria-label="Mapa interactivo de Cartago y el norte del Valle"></div>
+
+<!-- Barra superior -->
+<header class="barra vidrio">
+  <div class="marca">
+    <svg class="logo" viewBox="0 0 48 48" aria-hidden="true">
+      <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2dd4bf"/><stop offset="1" stop-color="#a78bfa"/></linearGradient></defs>
+      <circle cx="24" cy="24" r="22" fill="none" stroke="url(#lg)" stroke-width="3"/>
+      <path d="M6 32 L17 19 L24 27 L31 16 L42 32 Z" fill="url(#lg)" opacity=".9"/>
+      <path d="M8 36 Q16 32 24 36 T40 36" fill="none" stroke="#38bdf8" stroke-width="2.5" stroke-linecap="round"/>
+      <circle cx="34" cy="11" r="3.5" fill="#fbbf24"/>
+    </svg>
+    <div>
+      <h1>Cartago Viva <span>360 IA</span></h1>
+      <p>Conocer · Aprender · Prevenir · Transformar</p>
+    </div>
+  </div>
+  <nav class="modos" role="tablist" aria-label="Modo de uso">
+    <button class="modo activo" data-modo="ciudadano" role="tab">🏘️ Ciudadano</button>
+    <button class="modo" data-modo="educativo" role="tab">🎓 Educativo</button>
+    <button class="modo" data-modo="cientifico" role="tab">🔬 Científico</button>
+    <button class="modo" data-modo="docente" role="tab">📋 Docente</button>
+  </nav>
+  <div class="acciones">
+    <button id="btnTour" class="btn-fantasma" title="Recorrido de bienvenida">▶ Recorrido</button>
+    <button id="btnClave" class="btn-fantasma" title="Configurar la IA">⚙️ IA</button>
+  </div>
+</header>
+
+<!-- Indicadores -->
+<section class="indicadores" aria-label="Indicadores del territorio">
+  <div class="ind vidrio" id="indSismos"><span class="etq obs">Observado</span><b>—</b><small>sismos M≥4 · 200 km · desde 1970</small></div>
+  <div class="ind vidrio" id="indEnso"><span class="etq obs">Observado</span><b>—</b><small>Índice ONI · NOAA</small></div>
+  <div class="ind vidrio" id="indClima"><span class="etq pro">Pronóstico</span><b>—</b><small>Cartago hoy · Open-Meteo</small></div>
+  <div class="ind vidrio" id="indRio"><span class="etq mod">Modelo</span><b>—</b><small>caudal · GloFAS</small></div>
+</section>
+
+<!-- Panel de capas -->
+<aside class="panel izq vidrio" id="panelCapas">
+  <div class="panel-cab"><h2>Capas</h2><button class="plegar" data-plegar="panelCapas" aria-label="Plegar">–</button></div>
+  <div class="panel-cuerpo">
+    <div class="grupo">
+      <h3>Territorio <span class="fuente">Gobernación del Valle · OSM</span></h3>
+      <label class="capa"><input type="checkbox" data-capa="municipios" checked><i style="--c:#fbbf24"></i>Municipios vecinos</label>
+      <label class="capa"><input type="checkbox" data-capa="comunas" checked><i style="--c:#2dd4bf"></i>Comunas de Cartago</label>
+      <label class="capa"><input type="checkbox" data-capa="barrios"><i style="--c:#e2e8f0"></i>Barrios</label>
+      <label class="capa"><input type="checkbox" data-capa="perimetro"><i style="--c:#38bdf8"></i>Perímetro urbano</label>
+      <label class="capa"><input type="checkbox" data-capa="reservas"><i style="--c:#4ade80"></i>Reservas forestales</label>
+      <label class="capa"><input type="checkbox" data-capa="equipamientos"><i style="--c:#c084fc"></i>Equipamientos colectivos</label>
+    </div>
+    <div class="grupo">
+      <h3>Amenazas y ambiente</h3>
+      <label class="capa"><input type="checkbox" data-capa="sismos" checked><i style="--c:#f97316"></i>Epicentros sísmicos <span class="fuente">USGS</span></label>
+      <label class="capa"><input type="checkbox" data-capa="energia"><i style="--c:#ef4444"></i>Columnas de energía 3D</label>
+      <label class="capa"><input type="checkbox" data-capa="clima"><i style="--c:#fde047"></i>Temperatura y lluvia <span class="fuente">Open-Meteo</span></label>
+    </div>
+    <div class="grupo">
+      <h3>Mapa base</h3>
+      <div class="segmentado" id="baseMapa">
+        <button data-base="satelite" class="activo">Satélite</button>
+        <button data-base="oscuro">Oscuro</button>
+        <button data-base="calles">Calles</button>
+      </div>
+      <label class="capa"><input type="checkbox" id="chkRelieve" checked>Relieve 3D</label>
+    </div>
+    <div class="grupo" id="filtrosSismos">
+      <h3>Filtro de sismos</h3>
+      <div class="fila"><span>Magnitud mínima</span><output id="outMag">4.0</output></div>
+      <input type="range" id="rngMag" min="4" max="7.5" step="0.1" value="4">
+      <div class="fila"><span>Hasta el año</span><output id="outAnio">2026</output></div>
+      <input type="range" id="rngAnio" min="1970" max="2026" step="1" value="2026">
+      <button id="btnPlay" class="btn">▶ Reproducir 1970 → hoy</button>
+      <div class="leyenda-prof">
+        <span><i style="background:#ef4444"></i>0–35 km</span>
+        <span><i style="background:#f59e0b"></i>35–70</span>
+        <span><i style="background:#a3e635"></i>70–150</span>
+        <span><i style="background:#38bdf8"></i>&gt;150 km</span>
+      </div>
+    </div>
+  </div>
+</aside>
+
+<!-- Panel derecho -->
+<aside class="panel der vidrio" id="panelDer">
+  <div class="pestanas" role="tablist">
+    <button class="pest activa" data-pest="ia">✨ VIVA IA</button>
+    <button class="pest" data-pest="obs">📈 Observatorio</button>
+    <button class="pest" data-pest="lab">🧪 Laboratorio</button>
+    <button class="plegar" data-plegar="panelDer" aria-label="Plegar">–</button>
+  </div>
+
+  <section class="vista activa" id="vista-ia">
+    <div id="chat" aria-live="polite"></div>
+    <div class="sugerencias" id="sugerencias"></div>
+    <form id="formChat" autocomplete="off">
+      <textarea id="txtChat" rows="2" placeholder="Pregúntale a VIVA IA sobre tu territorio…"></textarea>
+      <button type="submit" class="btn" id="btnEnviar" aria-label="Enviar">➤</button>
+    </form>
+  </section>
+
+  <section class="vista" id="vista-obs">
+    <div id="ficha" class="ficha oculto"></div>
+    <article class="tarjeta">
+      <header><h3>El Niño / La Niña</h3><span class="etq obs">Observado</span></header>
+      <p id="txtEnso" class="nota"></p>
+      <canvas id="grafEnso" height="150"></canvas>
+      <p class="fuente-pie">NOAA CPC · Índice Oceánico El Niño (ONI)</p>
+    </article>
+    <article class="tarjeta">
+      <header><h3>Clima en <select id="selMunClima"></select></h3><span class="etq pro">Pronóstico</span></header>
+      <canvas id="grafClima" height="170"></canvas>
+      <p class="fuente-pie">Open-Meteo · modelos meteorológicos. Los 7 días pasados son estimaciones de modelo, no estación.</p>
+    </article>
+    <article class="tarjeta">
+      <header><h3>Caudal de los ríos</h3><span class="etq mod">Modelo</span></header>
+      <canvas id="grafRio" height="170"></canvas>
+      <p class="fuente-pie" id="pieRio">Copernicus GloFAS vía Open-Meteo · celdas de ~5 km más cercanas.</p>
+    </article>
+    <article class="tarjeta">
+      <header><h3>Sismos por año</h3><span class="etq obs">Observado</span></header>
+      <canvas id="grafSismos" height="150"></canvas>
+      <p class="fuente-pie">USGS Earthquake Catalog · M≥4 · radio 200 km</p>
+    </article>
+  </section>
+
+  <section class="vista" id="vista-lab">
+    <article class="tarjeta">
+      <header><h3>Energía de un sismo</h3><span class="etq sim">Simulación educativa</span></header>
+      <div class="fila"><span>Magnitud M<sub>w</sub></span><output id="outLabM">6.0</output></div>
+      <input type="range" id="rngLabM" min="3" max="9" step="0.1" value="6">
+      <div class="formula">log<sub>10</sub>(E / J) ≈ 1,5·M<sub>w</sub> + 4,8</div>
+      <div class="resultados">
+        <div><small>Energía radiada</small><b id="labE">—</b></div>
+        <div><small>Equivale a</small><b id="labTNT">—</b></div>
+        <div><small>Frente a M 6,1 (Armenia 1999)</small><b id="labRel">—</b></div>
+      </div>
+      <canvas id="grafLab" height="130"></canvas>
+      <p class="nota">Cada punto de magnitud multiplica la energía por 10<sup>1,5</sup> ≈ 31,6. Modelo aproximado de Gutenberg–Richter; no predice daños.</p>
+    </article>
+    <article class="tarjeta">
+      <header><h3>Ondas P y S hasta Cartago</h3><span class="etq sim">Simulación educativa</span></header>
+      <p class="nota">Elige un sismo en el mapa y pulsa «Simular ondas». Velocidades promedio supuestas: V<sub>P</sub> = 6,0 km/s y V<sub>S</sub> = 3,5 km/s.</p>
+      <div class="resultados" id="labOndas">
+        <div><small>Distancia hipocentral</small><b id="ondD">—</b></div>
+        <div><small>Llega la onda P</small><b id="ondP">—</b></div>
+        <div><small>Llega la onda S</small><b id="ondS">—</b></div>
+        <div><small>Tiempo S − P</small><b id="ondSP">—</b></div>
+      </div>
+      <button class="btn" id="btnOndas">🌊 Simular ondas del sismo elegido</button>
+      <p class="nota">Reto: con t<sub>S</sub> − t<sub>P</sub> y las velocidades, despeja la distancia d = (t<sub>S</sub>−t<sub>P</sub>)·V<sub>P</sub>V<sub>S</sub>/(V<sub>P</sub>−V<sub>S</sub>). ¿Coincide con la del mapa?</p>
+    </article>
+  </section>
+</aside>
+
+<!-- Aviso -->
+<footer class="aviso vidrio">
+  <b>Material educativo.</b> No es una alerta oficial ni predice sismos. Ante una emergencia llama al <b>123</b> y sigue a la UNGRD y al Consejo Municipal de Gestión del Riesgo.
+</footer>
+
+<!-- Diálogo de configuración IA -->
+<dialog id="dlgClave" class="vidrio">
+  <form method="dialog" id="formClave">
+    <h2>Configurar VIVA IA</h2>
+    <p class="nota">La clave se guarda solo en este navegador y viaja directo al proveedor. No se sube al repositorio ni a ningún servidor propio.</p>
+    <label>Proveedor
+      <select id="selProv">
+        <option value="gemini">Google AI Studio (Gemini)</option>
+        <option value="groq">Groq</option>
+        <option value="mistral">Mistral</option>
+      </select>
+    </label>
+    <label>Clave de API<input type="password" id="inpClave" placeholder="Pega aquí tu clave" autocomplete="off"></label>
+    <label>Modelo <input type="text" id="inpModelo" placeholder="automático (el más reciente)"></label>
+    <p class="nota" id="estadoClave"></p>
+    <menu>
+      <button value="cancel" class="btn-fantasma">Cancelar</button>
+      <button id="btnProbar" type="button" class="btn-fantasma">Probar</button>
+      <button value="ok" class="btn" id="btnGuardarClave">Guardar</button>
+    </menu>
+  </form>
+</dialog>
+
+<div id="toast" role="status"></div>
+
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script src="js/geo.js"></script>
+<script src="js/datos.js"></script>
+<script src="js/mapa.js"></script>
+<script src="js/paneles.js"></script>
+<script src="js/ia.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

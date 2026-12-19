@@ -1,0 +1,382 @@
+/* Mapa 3D (MapLibre GL) con capas oficiales, sismos y simulaciones. */
+const Mapa = (() => {
+  let map;
+  const marcadores = { municipios: [], comunas: [], clima: [] };
+  const filtro = { magMin: 4, anioDesde: 1970, anioHasta: 2100, radioKm: 200 };
+  let seleccionado = null; // sismo elegido
+  let animOndas = null, animPulso = null, animPlay = null;
+  const visibles = new Set(['municipios', 'comunas', 'sismos']);
+
+  const COLORES_COMUNA = ['#2dd4bf', '#a78bfa', '#f472b6', '#fbbf24', '#60a5fa', '#34d399', '#fb923c', '#e879f9', '#22d3ee'];
+
+  const BASES = {
+    satelite: {
+      tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
+      attribution: 'Imágenes © Esri, Maxar, Earthstar Geographics',
+      etiquetas: 'https://a.basemaps.cartocdn.com/rastertiles/dark_only_labels/{z}/{x}/{y}.png',
+    },
+    oscuro: {
+      tiles: ['https://a.basemaps.cartocdn.com/rastertiles/dark_nolabels/{z}/{x}/{y}.png', 'https://b.basemaps.cartocdn.com/rastertiles/dark_nolabels/{z}/{x}/{y}.png'],
+      attribution: '© CARTO © OpenStreetMap',
+      etiquetas: 'https://a.basemaps.cartocdn.com/rastertiles/dark_only_labels/{z}/{x}/{y}.png',
+    },
+    calles: {
+      tiles: ['https://a.basemaps.cartocdn.com/rastertiles/voyager_nolabels/{z}/{x}/{y}.png', 'https://b.basemaps.cartocdn.com/rastertiles/voyager_nolabels/{z}/{x}/{y}.png'],
+      attribution: '© CARTO © OpenStreetMap',
+      etiquetas: 'https://a.basemaps.cartocdn.com/rastertiles/voyager_only_labels/{z}/{x}/{y}.png',
+    },
+  };
+
+  const colorProfundidad = ['step', ['get', 'prof_km'], '#ef4444', 35, '#f59e0b', 70, '#a3e635', 150, '#38bdf8'];
+
+  function crear(onListo) {
+    map = new maplibregl.Map({
+      container: 'mapa',
+      center: [-75.2, 4.6], zoom: 5.2, pitch: 0, bearing: 0, maxPitch: 80,
+      attributionControl: false,
+      style: {
+        version: 8,
+        sources: {
+          base: { type: 'raster', tiles: BASES.satelite.tiles, tileSize: 256, maxzoom: 19, attribution: BASES.satelite.attribution },
+          etiquetas: { type: 'raster', tiles: [BASES.satelite.etiquetas], tileSize: 256, attribution: '© CARTO © OpenStreetMap' },
+          dem: { type: 'raster-dem', tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'], tileSize: 256, encoding: 'terrarium', maxzoom: 14, attribution: 'Relieve: Mapzen Terrain Tiles (AWS)' },
+          dem2: { type: 'raster-dem', tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'], tileSize: 256, encoding: 'terrarium', maxzoom: 14 },
+        },
+        layers: [
+          { id: 'fondo', type: 'background', paint: { 'background-color': '#0b1620' } },
+          { id: 'base', type: 'raster', source: 'base', paint: { 'raster-saturation': -0.15, 'raster-contrast': 0.08 } },
+          { id: 'sombreado', type: 'hillshade', source: 'dem2', paint: { 'hillshade-exaggeration': 0.35, 'hillshade-shadow-color': '#0b1620', 'hillshade-highlight-color': '#ffffff' } },
+        ],
+      },
+    });
+    map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right');
+    map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right');
+    map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: 'Datos: Gobernación del Valle · USGS · NOAA · Open-Meteo/Copernicus · © OpenStreetMap' }), 'bottom-right');
+    map.on('load', () => {
+      relieve(true);
+      onListo(map);
+    });
+    return map;
+  }
+
+  function relieve(on) {
+    map.setTerrain(on ? { source: 'dem', exaggeration: 1.6 } : null);
+  }
+
+  function cambiarBase(nombre) {
+    const b = BASES[nombre];
+    const capas = map.getStyle().layers.map((l) => l.id);
+    const despues = capas[capas.indexOf('base') + 1];
+    map.removeLayer('base'); map.removeSource('base');
+    map.addSource('base', { type: 'raster', tiles: b.tiles, tileSize: 256, maxzoom: 19, attribution: b.attribution });
+    map.addLayer({ id: 'base', type: 'raster', source: 'base', paint: { 'raster-saturation': nombre === 'satelite' ? -0.15 : 0 } }, despues);
+    const etq = map.getLayer('etiquetas');
+    if (etq) { map.removeLayer('etiquetas'); map.removeSource('etiquetas'); }
+    map.addSource('etiquetas', { type: 'raster', tiles: [b.etiquetas], tileSize: 256 });
+    map.addLayer({ id: 'etiquetas', type: 'raster', source: 'etiquetas', paint: { 'raster-opacity': 0.9 } }, 'municipios-relleno');
+  }
+
+  /* ---------- Capas de datos ---------- */
+  function agregarCapas(E) {
+    const add = (id, data) => map.addSource(id, { type: 'geojson', data, generateId: false });
+    add('municipios', { type: 'FeatureCollection', features: E.municipios.features.filter((f) => f.geometry.type !== 'Point') });
+    add('perimetro', E.perimetro); add('reservas', E.reservas); add('equipamientos', E.equipamientos);
+    add('comunas', E.comunas); add('barrios', E.barrios); add('sismos', E.sismos);
+    add('energia', columnasEnergia(E.sismos));
+    add('ondas', { type: 'FeatureCollection', features: [] });
+
+    map.addLayer({ id: 'municipios-relleno', type: 'fill', source: 'municipios', paint: { 'fill-color': '#fbbf24', 'fill-opacity': ['case', ['boolean', ['feature-state', 'hover'], false], 0.12, 0.02] } });
+    map.addLayer({ id: 'etiquetas', type: 'raster', source: 'etiquetas', paint: { 'raster-opacity': 0.9 } }, 'municipios-relleno');
+    map.addLayer({ id: 'municipios-linea', type: 'line', source: 'municipios', paint: { 'line-color': '#fbbf24', 'line-width': ['interpolate', ['linear'], ['zoom'], 7, 1, 12, 2.5], 'line-dasharray': [3, 2], 'line-opacity': 0.85 } });
+    map.addLayer({ id: 'reservas', type: 'fill', source: 'reservas', layout: { visibility: 'none' }, paint: { 'fill-color': '#4ade80', 'fill-opacity': 0.35, 'fill-outline-color': '#bbf7d0' } });
+    map.addLayer({ id: 'perimetro', type: 'line', source: 'perimetro', layout: { visibility: 'none' }, paint: { 'line-color': '#38bdf8', 'line-width': 2.5, 'line-blur': 0.5 } });
+
+    const nombres = [...new Set(E.comunas.features.map((f) => f.properties.nombre))].sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));
+    const colorComuna = ['match', ['get', 'nombre']];
+    nombres.forEach((n, i) => colorComuna.push(n, COLORES_COMUNA[i % COLORES_COMUNA.length]));
+    colorComuna.push('#2dd4bf');
+    map.addLayer({ id: 'comunas-relleno', type: 'fill', source: 'comunas', paint: { 'fill-color': colorComuna, 'fill-opacity': ['case', ['boolean', ['feature-state', 'hover'], false], 0.55, 0.3] } });
+    map.addLayer({ id: 'comunas-linea', type: 'line', source: 'comunas', paint: { 'line-color': '#ffffff', 'line-width': 1.6, 'line-opacity': 0.9 } });
+
+    map.addLayer({ id: 'barrios-relleno', type: 'fill', source: 'barrios', layout: { visibility: 'none' }, paint: { 'fill-color': '#ffffff', 'fill-opacity': ['case', ['boolean', ['feature-state', 'hover'], false], 0.35, 0.03] } });
+    map.addLayer({ id: 'barrios-linea', type: 'line', source: 'barrios', layout: { visibility: 'none' }, paint: { 'line-color': '#e2e8f0', 'line-width': 0.7, 'line-opacity': 0.75 } });
+    map.addLayer({ id: 'equipamientos', type: 'fill', source: 'equipamientos', layout: { visibility: 'none' }, paint: { 'fill-color': ['match', ['get', 'tipo'], 'Equipamiento de educación', '#facc15', 'Salud', '#f43f5e', 'Recreación y deporte', '#22c55e', '#c084fc'], 'fill-opacity': 0.75, 'fill-outline-color': '#fff' } });
+
+    map.addLayer({ id: 'energia', type: 'fill-extrusion', source: 'energia', layout: { visibility: 'none' }, paint: { 'fill-extrusion-color': colorProfundidad, 'fill-extrusion-height': ['get', 'altura'], 'fill-extrusion-base': 0, 'fill-extrusion-opacity': 0.85 } });
+
+    map.addLayer({ id: 'ondas-relleno', type: 'fill', source: 'ondas', paint: { 'fill-color': ['get', 'color'], 'fill-opacity': 0.08 } });
+    map.addLayer({ id: 'ondas-linea', type: 'line', source: 'ondas', paint: { 'line-color': ['get', 'color'], 'line-width': 3, 'line-blur': 1 } });
+
+    const radio = ['interpolate', ['exponential', 1.8], ['get', 'mag'], 4, 3, 5, 6, 6, 13, 7, 24, 7.6, 34];
+    map.addLayer({ id: 'sismos-pulso', type: 'circle', source: 'sismos', filter: ['==', ['get', 'reciente'], 1], paint: { 'circle-radius': radio, 'circle-color': 'rgba(0,0,0,0)', 'circle-stroke-color': '#fde047', 'circle-stroke-width': 2, 'circle-stroke-opacity': 0.8, 'circle-pitch-alignment': 'map' } });
+    map.addLayer({ id: 'sismos', type: 'circle', source: 'sismos', paint: { 'circle-radius': radio, 'circle-color': colorProfundidad, 'circle-opacity': 0.72, 'circle-stroke-color': ['case', ['boolean', ['feature-state', 'sel'], false], '#ffffff', 'rgba(255,255,255,0.55)'], 'circle-stroke-width': ['case', ['boolean', ['feature-state', 'sel'], false], 3.5, 0.8], 'circle-pitch-alignment': 'map' } });
+
+    rotulos(E);
+    marcadorCartago();
+    interacciones(E);
+    aplicarFiltro();
+    pulso();
+  }
+
+  /** Columnas: altura ∝ log10(E) por encima de 10, radio ∝ magnitud. */
+  function columnasEnergia(sismos) {
+    return {
+      type: 'FeatureCollection',
+      features: sismos.features.map((f) => ({
+        type: 'Feature', id: f.id,
+        geometry: Geo.circulo(f.geometry.coordinates, 0.4 + (f.properties.mag - 3.5) * 0.9, 20),
+        properties: { mag: f.properties.mag, prof_km: f.properties.prof_km, anio: f.properties.anio, dist_km: f.properties.dist_km, altura: Math.max(200, (1.5 * f.properties.mag + 4.8 - 10) * 1800) },
+      })),
+    };
+  }
+
+  function rotulo(texto, clase, lnglat) {
+    const el = document.createElement('div');
+    el.className = `rotulo ${clase}`;
+    el.textContent = texto;
+    return new maplibregl.Marker({ element: el }).setLngLat(lnglat).addTo(map);
+  }
+
+  function rotulos(E) {
+    E.municipios.features.forEach((f) => {
+      if (f.properties.nombre === 'Cartago' || !f.properties.centro) return;
+      marcadores.municipios.push(rotulo(f.properties.nombre, 'mun', f.properties.centro));
+    });
+    const vistos = new Map();
+    E.comunas.features.forEach((f) => {
+      const n = f.properties.nombre;
+      if (!vistos.has(n) || f.properties.area_km2 > vistos.get(n).properties.area_km2) vistos.set(n, f);
+    });
+    vistos.forEach((f, n) => marcadores.comunas.push(rotulo(n.replace('Comuna ', 'C'), 'com', Geo.centroide(f.geometry))));
+    actualizarRotulos();
+    map.on('zoom', actualizarRotulos);
+  }
+
+  function actualizarRotulos() {
+    const z = map.getZoom();
+    marcadores.municipios.forEach((m) => { m.getElement().style.display = visibles.has('municipios') && z > 8 && z < 13.5 ? '' : 'none'; });
+    marcadores.comunas.forEach((m) => { m.getElement().style.display = visibles.has('comunas') && z > 11.6 ? '' : 'none'; });
+    marcadores.clima.forEach((m) => { m.getElement().style.display = visibles.has('clima') && z > 7.5 ? '' : 'none'; });
+  }
+
+  function marcadorCartago() {
+    const el = document.createElement('div');
+    el.className = 'pin-cartago';
+    el.innerHTML = '<span></span><b>Cartago</b>';
+    new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat(Datos.CARTAGO).addTo(map);
+  }
+
+  /** Marcadores de clima (temperatura actual y probabilidad de lluvia). */
+  function marcadoresClima(clima) {
+    marcadores.clima.forEach((m) => m.remove());
+    marcadores.clima = [];
+    for (const f of Datos.estado.municipios.features) {
+      const c = clima[f.properties.nombre];
+      if (!c || !f.properties.centro) continue;
+      const t = c.current.temperature_2m;
+      const i = c.daily.time.indexOf(Datos.hoyISO());
+      const pp = i >= 0 ? c.daily.precipitation_probability_max[i] : null;
+      const el = document.createElement('div');
+      el.className = 'chip-clima';
+      el.style.setProperty('--t', Math.max(0, Math.min(1, (t - 14) / 22)));
+      el.innerHTML = `<b>${Geo.fmtNum(t, 0)}°</b><span>💧${pp ?? '—'}%</span>`;
+      el.title = `${f.properties.nombre}: ${t} °C ahora · probabilidad de lluvia hoy ${pp}% (pronóstico Open-Meteo)`;
+      el.addEventListener('click', () => App.fichaMunicipio(f));
+      marcadores.clima.push(new maplibregl.Marker({ element: el, offset: [0, -18] }).setLngLat(f.properties.centro).addTo(map));
+    }
+    actualizarRotulos();
+  }
+
+  /* ---------- Interacción ---------- */
+  function interacciones(E) {
+    const hover = {};
+    const conHover = (capa, fuente) => {
+      map.on('mousemove', capa, (e) => {
+        map.getCanvas().style.cursor = 'pointer';
+        const id = e.features[0].id;
+        if (hover[fuente] !== undefined && hover[fuente] !== id) map.setFeatureState({ source: fuente, id: hover[fuente] }, { hover: false });
+        hover[fuente] = id;
+        map.setFeatureState({ source: fuente, id }, { hover: true });
+      });
+      map.on('mouseleave', capa, () => {
+        map.getCanvas().style.cursor = '';
+        if (hover[fuente] !== undefined) map.setFeatureState({ source: fuente, id: hover[fuente] }, { hover: false });
+        hover[fuente] = undefined;
+      });
+    };
+    conHover('comunas-relleno', 'comunas');
+    conHover('barrios-relleno', 'barrios');
+    conHover('municipios-relleno', 'municipios');
+    map.on('mouseenter', 'sismos', () => { map.getCanvas().style.cursor = 'pointer'; });
+    map.on('mouseleave', 'sismos', () => { map.getCanvas().style.cursor = ''; });
+
+    map.on('click', (e) => {
+      const capas = ['sismos', 'equipamientos', 'barrios-relleno', 'comunas-relleno', 'municipios-relleno'].filter((c) => map.getLayer(c) && map.getLayoutProperty(c, 'visibility') !== 'none');
+      const f = map.queryRenderedFeatures(e.point, { layers: capas })[0];
+      if (!f) return;
+      if (f.layer.id === 'sismos') return seleccionarSismo(E.sismos.features.find((s) => s.id === f.id), true);
+      if (f.layer.id === 'equipamientos') return popup(e.lngLat, `<b>${f.properties.tipo}</b><br><small>Equipamiento colectivo · POT Cartago</small>`);
+      if (f.layer.id === 'barrios-relleno') {
+        const b = E.barrios.features.find((x) => x.id === f.id);
+        return popup(e.lngLat, `<b>${b.properties.nombre}</b><br>${b.properties.comuna}<br><small>Gobernación del Valle</small>`);
+      }
+      if (f.layer.id === 'comunas-relleno') return App.fichaComuna(f.properties.nombre);
+      if (f.layer.id === 'municipios-relleno') return App.fichaMunicipio(E.municipios.features.find((m) => m.id === f.id));
+    });
+  }
+
+  function popup(lnglat, html) {
+    return new maplibregl.Popup({ closeButton: true, maxWidth: '280px' }).setLngLat(lnglat).setHTML(html).addTo(map);
+  }
+
+  function seleccionarSismo(f, volar = false) {
+    if (!f) return null;
+    if (seleccionado) map.setFeatureState({ source: 'sismos', id: seleccionado.id }, { sel: false });
+    seleccionado = f;
+    map.setFeatureState({ source: 'sismos', id: f.id }, { sel: true });
+    if (volar) map.flyTo({ center: f.geometry.coordinates, zoom: Math.max(map.getZoom(), 7.4), pitch: 50, speed: 0.9 });
+    App.fichaSismo(f);
+    return f;
+  }
+
+  /* ---------- Filtros y animaciones ---------- */
+  function exprFiltro() {
+    return ['all',
+      ['>=', ['get', 'mag'], filtro.magMin],
+      ['>=', ['get', 'anio'], filtro.anioDesde],
+      ['<=', ['get', 'anio'], filtro.anioHasta],
+      ['<=', ['get', 'dist_km'], filtro.radioKm]];
+  }
+
+  function aplicarFiltro() {
+    const ex = exprFiltro();
+    map.setFilter('sismos', ex);
+    map.setFilter('energia', ex);
+    map.setFilter('sismos-pulso', ['all', ex, ['==', ['get', 'reciente'], 1]]);
+    return sismosFiltrados();
+  }
+
+  function sismosFiltrados() {
+    return Datos.estado.sismos.features.filter((f) => {
+      const p = f.properties;
+      return p.mag >= filtro.magMin && p.anio >= filtro.anioDesde && p.anio <= filtro.anioHasta && p.dist_km <= filtro.radioKm;
+    });
+  }
+
+  function pulso() {
+    const t0 = performance.now();
+    const paso = (t) => {
+      const k = ((t - t0) / 1600) % 1;
+      if (map.getLayer('sismos-pulso')) {
+        map.setPaintProperty('sismos-pulso', 'circle-stroke-opacity', 0.9 * (1 - k));
+        map.setPaintProperty('sismos-pulso', 'circle-radius', ['+', ['interpolate', ['exponential', 1.8], ['get', 'mag'], 4, 3, 5, 6, 6, 13, 7, 24, 7.6, 34], 4 + k * 22]);
+      }
+      animPulso = requestAnimationFrame(paso);
+    };
+    animPulso = requestAnimationFrame(paso);
+  }
+
+  /** Reproduce la historia sísmica año por año. */
+  function reproducir(onAnio, onFin) {
+    if (animPlay) { clearInterval(animPlay); animPlay = null; onFin && onFin(); return false; }
+    let a = 1970;
+    filtro.anioDesde = 1970;
+    animPlay = setInterval(() => {
+      filtro.anioHasta = a;
+      aplicarFiltro();
+      onAnio && onAnio(a);
+      if (++a > new Date().getFullYear()) { clearInterval(animPlay); animPlay = null; onFin && onFin(); }
+    }, 140);
+    return true;
+  }
+
+  /** Simula los frentes de onda P y S desde el epicentro hasta Cartago (modelo de velocidad constante). */
+  function simularOndas(f, onTick) {
+    f = f || seleccionado;
+    if (!f) return null;
+    cancelAnimationFrame(animOndas);
+    const c = f.geometry.coordinates;
+    const epi = f.properties.dist_km, prof = Math.max(0, f.properties.prof_km);
+    const d = Math.hypot(epi, prof);
+    const tP = d / Geo.VP, tS = d / Geo.VS;
+    const res = { distancia_epicentral_km: +epi.toFixed(1), profundidad_km: prof, distancia_hipocentral_km: +d.toFixed(1), llegada_P_s: +tP.toFixed(1), llegada_S_s: +tS.toFixed(1), diferencia_S_P_s: +(tS - tP).toFixed(1) };
+    const b = [[Math.min(c[0], Datos.CARTAGO[0]), Math.min(c[1], Datos.CARTAGO[1])], [Math.max(c[0], Datos.CARTAGO[0]), Math.max(c[1], Datos.CARTAGO[1])]];
+    map.fitBounds(b, { padding: 140, pitch: 45, duration: 1400, maxZoom: 10 });
+    const escala = Math.max(1, tS / 9); // la animación dura ~9 s aunque el sismo esté lejos
+    const inicio = performance.now() + 1500;
+    const paso = (ahora) => {
+      const t = Math.max(0, (ahora - inicio) / 1000) * escala; // segundos simulados
+      const rad = (v) => Math.sqrt(Math.max(0, (v * t) ** 2 - prof ** 2)); // radio en superficie
+      const feats = [];
+      if (rad(Geo.VS) > 0) feats.push({ type: 'Feature', geometry: Geo.circulo(c, rad(Geo.VS)), properties: { color: '#ef4444' } });
+      if (rad(Geo.VP) > 0) feats.push({ type: 'Feature', geometry: Geo.circulo(c, rad(Geo.VP)), properties: { color: '#38bdf8' } });
+      map.getSource('ondas').setData({ type: 'FeatureCollection', features: feats });
+      onTick && onTick(t, res);
+      if (t < tS * 1.15) animOndas = requestAnimationFrame(paso);
+      else setTimeout(() => map.getSource('ondas').setData({ type: 'FeatureCollection', features: [] }), 2500);
+    };
+    animOndas = requestAnimationFrame(paso);
+    return res;
+  }
+
+  /* ---------- API pública para la interfaz y la IA ---------- */
+  const CAPAS = {
+    municipios: ['municipios-relleno', 'municipios-linea'],
+    comunas: ['comunas-relleno', 'comunas-linea'],
+    barrios: ['barrios-relleno', 'barrios-linea'],
+    perimetro: ['perimetro'], reservas: ['reservas'], equipamientos: ['equipamientos'],
+    sismos: ['sismos', 'sismos-pulso'], energia: ['energia'], clima: [],
+  };
+
+  function setCapa(nombre, on) {
+    if (!CAPAS[nombre]) return false;
+    CAPAS[nombre].forEach((id) => map.getLayer(id) && map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none'));
+    on ? visibles.add(nombre) : visibles.delete(nombre);
+    if (nombre === 'energia' && on && map.getPitch() < 40) map.easeTo({ pitch: 60, duration: 1200 });
+    actualizarRotulos();
+    document.querySelectorAll(`input[data-capa="${nombre}"]`).forEach((i) => { i.checked = on; });
+    return true;
+  }
+
+  function volarA(lugar) {
+    const E = Datos.estado;
+    const n = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+    const q = n(lugar);
+    if (q === 'colombia') { map.flyTo({ center: [-74.3, 4.6], zoom: 5.2, pitch: 0, bearing: 0, speed: 0.8 }); return 'Colombia'; }
+    if (q.includes('norte del valle') || q.includes('region') || q.includes('eje cafetero')) { map.flyTo({ center: [-75.95, 4.62], zoom: 8.6, pitch: 55, bearing: -15, speed: 0.8 }); return 'Norte del Valle'; }
+    const num = q.match(/\d+/);
+    const com = E.comunas.features.filter((f) => n(f.properties.nombre) === q
+      || (num && /^(comuna|c)\s*\d+$/.test(q) && n(f.properties.nombre) === `comuna ${num[0]}`));
+    if (com.length) {
+      const bb = com.map((f) => Geo.bbox(f.geometry)).reduce((a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]);
+      setCapa('comunas', true);
+      map.fitBounds([[bb[0], bb[1]], [bb[2], bb[3]]], { padding: 120, pitch: 50, maxZoom: 15.5, duration: 2200 });
+      return com[0].properties.nombre;
+    }
+    const bar = E.barrios.features.find((f) => n(f.properties.nombre).includes(q));
+    if (bar && q.length > 3 && !E.municipios.features.some((m) => n(m.properties.nombre) === q)) {
+      setCapa('barrios', true);
+      map.flyTo({ center: bar.properties.centro, zoom: 16, pitch: 55, speed: 0.9 });
+      return bar.properties.nombre;
+    }
+    const mun = E.municipios.features.find((f) => n(f.properties.nombre) === q);
+    if (mun) {
+      if (mun.properties.nombre === 'Cartago') {
+        map.flyTo({ center: [-75.915, 4.748], zoom: 12.6, pitch: 55, bearing: -20, speed: 0.8 });
+      } else if (mun.geometry.type === 'Point') {
+        map.flyTo({ center: mun.geometry.coordinates, zoom: 12, pitch: 50 });
+      } else {
+        const bb = Geo.bbox(mun.geometry);
+        map.fitBounds([[bb[0], bb[1]], [bb[2], bb[3]]], { padding: 100, pitch: 55, duration: 2200 });
+      }
+      return mun.properties.nombre;
+    }
+    return null;
+  }
+
+  return {
+    crear, agregarCapas, relieve, cambiarBase, setCapa, volarA, filtro, aplicarFiltro, sismosFiltrados,
+    seleccionarSismo, simularOndas, reproducir, marcadoresClima, popup,
+    get seleccionado() { return seleccionado; }, get map() { return map; },
+  };
+})();
