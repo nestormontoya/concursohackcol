@@ -137,3 +137,20 @@
   box-shadow: 0 6px 18px rgba(0,0,0,.35); pointer-events: none; }
 [data-tema="claro"] .ev-sensores { background: #fff; color: #10202c; border-color: #0b7a6c; }
 [data-tema="contraste"] .ev-sensores { background: #000; color: #fff; border: 2px solid #ffff00; }
+
+/* ---------- Ajustes por equipo (data-equipo / data-so en <html>, puestos por js/celular.js) ---------- */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+[data-tactil="si"] button, [data-tactil="si"] a, [data-tactil="si"] summary { -webkit-tap-highlight-color: rgba(118, 237, 219, .18); }
+/* iPhone/iPad: Safari agranda la página al tocar un campo con letra menor de 16 px; con 16 px no lo hace. */
+[data-so="ios"] input:not([type=checkbox]):not([type=radio]):not([type=range]), [data-so="ios"] textarea, [data-so="ios"] select { font-size: max(16px, 1em); }
+/* Celular: zonas de toque de al menos 40 px y textos que no se salen. */
+[data-equipo="celular"] .em-cuerpo button, [data-equipo="celular"] .em-cuerpo select,
+[data-equipo="celular"] [role="dialog"] button { min-height: 40px; }
+[data-equipo="celular"] .em-cuerpo { overflow-wrap: anywhere; }
+/* Ventanas a alto real visible (la barra del navegador del celular resta espacio). */
+[data-equipo="celular"] .cel-ventana, [data-equipo="tableta"] .cel-ventana { max-height: calc(var(--cel-alto, 100dvh) - 20px); }
+/* Tableta: algo más de aire y letra un poco mayor en los módulos. */
+[data-equipo="tableta"] .em-cuerpo { font-size: 1.03em; }
+[data-equipo="tableta"] .em-cuerpo button { min-height: 40px; }
+/* Celular en horizontal: la barra flotante no tapa el mapa bajo; se oculta el texto largo. */
+[data-equipo="celular"][data-orientacion="horizontal"] .cel-instalar-b { font-size: 12.5px; }

@@ -18,10 +18,46 @@
  * ============================================================================
  */
 const Celular = (() => {
+  /* ---------- 0. ¿Celular, tableta o PC? ¿Android, iPhone/iPad o Windows? ----------
+     Se marca en <html>: data-equipo="celular|tableta|pc", data-so="android|ios|windows|mac|linux|otro",
+     data-orientacion="vertical|horizontal" y data-tactil="si|no". Se recalcula al girar o
+     cambiar el tamaño. Criterio: el lado corto de la pantalla (no el ancho de la ventana)
+     y si el puntero principal es el dedo, así un celular horizontal sigue siendo celular. */
+  function detectarEquipo() {
+    const ua = navigator.userAgent || '';
+    const iPadOS = navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+    const so = /android/i.test(ua) ? 'android' : (/iphone|ipad|ipod/i.test(ua) || iPadOS) ? 'ios'
+      : /windows/i.test(ua) ? 'windows' : /mac os/i.test(ua) ? 'mac' : /linux|cros/i.test(ua) ? 'linux' : 'otro';
+    const dedo = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 1;
+    const corto = Math.min(screen.width || innerWidth, screen.height || innerHeight);
+    const uaMovil = /mobi|iphone|ipod|android.+mobile/i.test(ua) || navigator.userAgentData?.mobile === true;
+    let equipo;
+    if (dedo && (uaMovil || corto < 600)) equipo = 'celular';
+    else if (dedo && corto < 1100) equipo = 'tableta';
+    else equipo = innerWidth < 600 ? 'celular' : innerWidth < 1024 && dedo ? 'tableta' : 'pc';
+    const h = document.documentElement;
+    h.dataset.equipo = equipo;
+    h.dataset.so = so;
+    h.dataset.tactil = dedo ? 'si' : 'no';
+    h.dataset.orientacion = innerHeight >= innerWidth ? 'vertical' : 'horizontal';
+    /* Alto real visible (la barra del navegador del celular cambia el alto): --cel-alto. */
+    h.style.setProperty('--cel-alto', `${(window.visualViewport?.height || innerHeight)}px`);
+    return { equipo, so, tactil: dedo, orientacion: h.dataset.orientacion };
+  }
+  let equipoActual = detectarEquipo();
+  const reDetectar = () => {
+    const antes = equipoActual.equipo + equipoActual.orientacion;
+    equipoActual = detectarEquipo();
+    if (antes !== equipoActual.equipo + equipoActual.orientacion) window.dispatchEvent(new CustomEvent('cv360:equipo', { detail: equipoActual }));
+  };
+  window.addEventListener('resize', reDetectar);
+  window.addEventListener('orientationchange', () => setTimeout(reDetectar, 250));
+  window.visualViewport?.addEventListener('resize', reDetectar);
+
   const CLAVE = 'cv360.instalar.oculto';
   const SEMANA = 7 * 24 * 3600 * 1000;
-  const esIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  const esAndroid = /android/i.test(navigator.userAgent);
+  const esIOS = equipoActual.so === 'ios';
+  const esAndroid = equipoActual.so === 'android';
   const tactil = matchMedia('(pointer: coarse)').matches;
   const instalada = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   let hayAviso = false;
@@ -235,5 +271,5 @@ const Celular = (() => {
     try { if (typeof UI !== 'undefined' && UI.agregarAlMenu) UI.agregarAlMenu({ id: 'celInstalar', ico: '📲', txt: 'Instalar en el celular o PC', titulo: 'Cómo instalar la app en Android, iPhone o Windows', fn: abrir }); } catch { /* menú no disponible */ }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else iniciar();
-  return { abrir, cerrar, marcarFranjas, teclado, tecladoOn };
+  return { abrir, cerrar, marcarFranjas, teclado, tecladoOn, equipo: () => ({ ...equipoActual }) };
 })();
