@@ -143,8 +143,10 @@ const Celular = (() => {
   /* Centrado bajo la franja de indicadores (o la cabecera), libre de los controles del mapa. */
   function ubicarBoton() {
     if (!boton) return;
-    const ref = document.querySelector('.indicadores') || document.querySelector('header');
-    const b = ref && ref.getClientRects().length ? ref.getBoundingClientRect().bottom : 70;
+    // Bajo los indicadores; si están plegados u ocultos, bajo la cabecera (con su tirador ▴).
+    const ind = document.querySelector('.indicadores'), cab = document.querySelector('.barra');
+    const ref = ind && ind.getClientRects().length ? ind : cab;
+    const b = ref ? ref.getBoundingClientRect().bottom + (ref === cab ? 8 : 0) : 70;
     boton.style.top = `${Math.round(b + 8)}px`;
     /* En el celular: a la derecha del panel «Capas», en columna, sin tapar los controles del mapa. */
     const capas = document.getElementById('panelCapas');

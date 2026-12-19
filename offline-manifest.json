@@ -1,18 +1,18 @@
 {
  "nombre": "Cartago Viva 360 IA — paquete sin conexión",
- "version": "405f544e904d",
- "generado": "2026-12-19T15:26:52",
- "total_archivos": 1024,
- "total_bytes": 39363453,
+ "version": "d168e396e94e",
+ "generado": "2026-12-19T15:32:04",
+ "total_archivos": 1026,
+ "total_bytes": 39369075,
  "total_mb": 39.4,
  "por_carpeta_mb": {
   "(raíz)": 0.03,
   "assets": 4.19,
-  "css": 0.84,
+  "css": 0.85,
   "data": 4.32,
   "figuras": 1.16,
   "img": 0.12,
-  "js": 2.75,
+  "js": 2.76,
   "tiles": 21.98,
   "vendor": 3.98
  },
@@ -20,7 +20,7 @@
  "archivos": [
   {
    "url": "index.html",
-   "bytes": 27752
+   "bytes": 27849
   },
   {
    "url": "manifest.webmanifest",
@@ -95,6 +95,10 @@
    "bytes": 4800
   },
   {
+   "url": "css/paneles-movil.css",
+   "bytes": 1346
+  },
+  {
    "url": "css/pangea3d.css",
    "bytes": 8448
   },
@@ -160,7 +164,7 @@
   },
   {
    "url": "js/celular.js",
-   "bytes": 19423
+   "bytes": 19287
   },
   {
    "url": "js/centro-avisos.js",
@@ -241,6 +245,10 @@
   {
    "url": "js/movilidad.js",
    "bytes": 17532
+  },
+  {
+   "url": "js/paneles-movil.js",
+   "bytes": 3992
   },
   {
    "url": "js/paneles.js",
@@ -360,7 +368,7 @@
   },
   {
    "url": "data/conocimiento.json",
-   "bytes": 310297
+   "bytes": 310620
   },
   {
    "url": "data/corregimientos.geojson",
