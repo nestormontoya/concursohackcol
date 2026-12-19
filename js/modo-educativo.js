@@ -3,10 +3,15 @@
  *  MÓDULO: ModoEducativo — Cuaderno interactivo «Clima y sismos»
  * ============================================================================
  *  RESPONSABILIDAD  Pintar el modo 🎓 Educativo dentro del espacio de trabajo de
- *                   js/modos.js: un cuaderno corto (secundaria y primeros
- *                   semestres) con 7 secciones; cada una trae idea clave,
- *                   fórmula con unidades, UNA simulación (canvas + deslizadores),
- *                   «¿Sabías que…?» y una pregunta rápida.
+ *                   js/modos.js: un cuaderno para estudiantes que saben muy poco,
+ *                   con 10 secciones (presión, vientos, nubes, lluvias, climas,
+ *                   El Niño, placas, sismos…). Cada sección: «Piénsalo así»
+ *                   (comparaciones cotidianas), idea clave con «palabras nuevas»
+ *                   que se despliegan, simulación en canvas (▶/⏸, lecturas en
+ *                   vivo), teoría en tarjetas, «Ahora tú» (ordenar arrastrando,
+ *                   verdadero/falso, tarjetas que se voltean, «¿qué pasaría
+ *                   si…?»), ¿Sabías que…?, pregunta rápida, «Para ir más allá»
+ *                   (fórmulas y planos, plegable) y «Lo que aprendí».
  *  DEPENDENCIAS     Modos (contrato), Geo (VP, VS, energiaJ, TNT_J, fmtNum,
  *                   fmtCientifico), Datos (opcional: clasificarOni), Chart.js,
  *                   KaTeX (vía Modos.tex) y Plano (opcional, js/plano.js: si
@@ -252,35 +257,268 @@ const ModoEducativo = (() => {
   /** Generador pseudoaleatorio con semilla (las escenas se ven igual en cada carga). */
   function azar(semilla = 7) { let s = semilla; return () => ((s = (s * 16807) % 2147483647) / 2147483647); }
 
+  /* ---- Acabado «premium» (paleta noche: #17334a → #081929 → #020912, aguamarina #76eddb, dorado #ffca80, azul #79cfff) ---- */
+  const TIPO = 'Inter, system-ui, sans-serif';
+  /** Texto con halo oscuro: se lee sobre cualquier fondo sin tapar lo de debajo. Devuelve el ancho. */
+  function halo(g, s, x, y, o = {}) {
+    g.save();
+    g.font = `${o.peso || 700} ${o.tam || 11}px ${TIPO}`;
+    const tw = g.measureText(s).width, al = o.alinear || 'left';
+    // Rótulo medido: nunca se sale del lienzo
+    if (o.w) { const x0 = al === 'center' ? x - tw / 2 : al === 'right' ? x - tw : x; const xc = clamp(x0, 4, o.w - tw - 4); x += xc - x0; }
+    g.textAlign = al; g.textBaseline = o.base || 'middle';
+    g.lineJoin = 'round'; g.lineWidth = o.grosor || 3.4; g.strokeStyle = o.halo || 'rgba(2,9,18,0.88)';
+    g.strokeText(s, x, y);
+    g.fillStyle = o.color || '#e8f1f8'; g.fillText(s, x, y);
+    g.restore();
+    return tw;
+  }
+  /** Etiqueta de cristal con borde del color. Devuelve el ancho. */
+  function chip(g, s, x, y, o = {}) {
+    g.save();
+    g.font = `800 ${o.tam || 10.5}px ${TIPO}`;
+    const an = g.measureText(s).width + 16, al = (o.tam || 10.5) + 9;
+    let x0 = o.alinear === 'left' ? x : o.alinear === 'right' ? x - an : x - an / 2;
+    if (o.w) x0 = clamp(x0, 4, o.w - an - 4);
+    g.beginPath(); g.roundRect ? g.roundRect(x0, y - al / 2, an, al, al / 2) : g.rect(x0, y - al / 2, an, al);
+    g.fillStyle = o.fondo || 'rgba(4,14,26,0.86)'; g.shadowColor = 'rgba(0,0,0,0.45)'; g.shadowBlur = 8; g.fill();
+    g.shadowBlur = 0; g.strokeStyle = o.color || '#76eddb'; g.lineWidth = 1.2; g.stroke();
+    g.fillStyle = o.color || '#76eddb'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(s, x0 + an / 2, y + 0.5);
+    g.restore();
+    return an;
+  }
+  /** Fondo azul noche con foco suave, polvo de estrellas y viñeta. */
+  function fondoNoche(g, w, h, t, polvo, foco = [0.3, 0.25]) {
+    const R = g.createRadialGradient(w * foco[0], h * foco[1], 0, w * foco[0], h * foco[1], Math.max(w, h) * 0.95);
+    R.addColorStop(0, '#17334a'); R.addColorStop(0.5, '#081929'); R.addColorStop(1, '#020912');
+    g.fillStyle = R; g.fillRect(0, 0, w, h);
+    if (polvo) polvo.forEach(([x, y, f]) => { g.fillStyle = `rgba(200,230,255,${0.12 + 0.3 * Math.abs(Math.sin(t * 0.7 + f * 11))})`; g.fillRect(x * w, y * h, 1.4, 1.4); });
+  }
+  function vineta(g, w, h, fuerza = 0.55) {
+    const V = g.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.3, w / 2, h / 2, Math.max(w, h) * 0.8);
+    V.addColorStop(0, 'rgba(0,0,0,0)'); V.addColorStop(1, `rgba(0,0,0,${fuerza})`);
+    g.fillStyle = V; g.fillRect(0, 0, w, h);
+  }
+  /** Sombra de contacto elíptica (sin ella los objetos flotan). */
+  function sombraSuelo(g, x, y, rx, ry, a = 0.45) {
+    const S = g.createRadialGradient(x, y, 0, x, y, rx);
+    S.addColorStop(0, `rgba(0,0,0,${a})`); S.addColorStop(1, 'rgba(0,0,0,0)');
+    g.save(); g.translate(x, y); g.scale(1, ry / rx); g.translate(-x, -y);
+    g.fillStyle = S; g.beginPath(); g.arc(x, y, rx, 0, Math.PI * 2); g.fill(); g.restore();
+  }
+  /** Seguimiento exponencial (muelle amortiguado sencillo): nada se mueve de golpe. */
+  const seguir = (a, b, dt, k = 6) => a + (b - a) * (1 - Math.exp(-dt * k));
+
+  /**
+   * «Figura en detalle»: si existe figuras/<archivo> (otra parte del proyecto),
+   * inserta un iframe perezoso antes del pie de la sección; si no existe, nada.
+   */
+  function figuraDetalle(s, archivo, titulo) {
+    const caja = document.createElement('div');
+    caja.className = 'ed-figura-caja';
+    s.insertBefore(caja, s.querySelector('.ed-pie'));
+    if (typeof fetch !== 'function') return;
+    const poner = () => { caja.innerHTML = `<h3 class="ed-bloque-tit">🔍 Figura en detalle</h3><iframe class="ed-figura" loading="lazy" src="figuras/${archivo}" title="${titulo}"></iframe>`; };
+    // 1.º el índice de la carpeta (evita errores 404 en la consola); si el servidor no lo ofrece, HEAD al archivo.
+    indiceFiguras().then((html) => {
+      if (html != null) { if (html.includes(`"${archivo}"`)) poner(); return; }
+      return fetch(`figuras/${archivo}`, { method: 'HEAD', cache: 'no-store' }).then((r) => { if (r.ok) poner(); });
+    }).catch(() => { /* sin figura: no se muestra nada */ });
+  }
+  let promIndice = null;
+  /** Texto del índice de figuras/ (servidor estático con listado) o null si no hay listado. */
+  const indiceFiguras = () => (promIndice ||= fetch('figuras/', { cache: 'no-store' })
+    .then((r) => (r.ok ? r.text() : null)).then((t) => (t && /Directory listing|Index of/i.test(t) ? t : null)).catch(() => null));
+
+  /** Barra de una simulación: ▶/⏸, reinicio y estado en vivo. */
+  const barraSim = (txtPlay = '▶ Reproducir') => `<div class="ed-barra-sim"><button type="button" class="ed-mini ed-mini-fuerte" data-ed="play">${txtPlay}</button><button type="button" class="ed-mini" data-ed="reiniciar">↺ Reiniciar</button><span class="ed-estado" data-ed="estado" aria-live="off"></span></div>`;
+
   /* ==========================================================================
    * 4. COMPONENTES: sección estándar y pregunta rápida
    * ========================================================================== */
+  /** Número de la sección según su lugar en SECCIONES (la portada es la 1). */
+  const numDe = (id) => Math.max(1, SECCIONES.findIndex((x) => x.id === id) + 1);
+
+  /**
+   * Sección estándar del cuaderno. Orden pensado para quien sabe muy poco:
+   *   1. «Piénsalo así» (comparaciones cotidianas)  2. Idea clave + simulación
+   *   3. Teoría en tarjetas a todo el ancho         4. «Ahora tú» (actividades)
+   *   5. ¿Sabías que…? + pregunta rápida            6. «Para ir más allá» (fórmulas, plegable)
+   *   7. «Lo que aprendí»
+   * o = { id, icono, kicker, titulo, cotidiano[], idea, extra, sim, teoria[], despues,
+   *       actividades, sabias, pregunta, formula, mas, aprendi[] }
+   */
   function seccion(cuerpo, o) {
     const s = document.createElement('section');
     s.id = `educativo-${o.id}`;
     s.className = `ed-sec ed-t-${o.id}`;
     s.setAttribute('aria-labelledby', `educativo-${o.id}-h`);
+    const cot = (o.cotidiano || []).map((c) => `<div class="ed-cot-item"><span class="ed-cot-ico" aria-hidden="true">${c.ico}</span><div><b>${c.t}</b><p>${c.d}</p></div></div>`).join('');
+    const teo = (o.teoria || []).map((c) => `<article class="ed-teo ${c.clase || ''}"><h3><span aria-hidden="true">${c.ico}</span> ${c.t}</h3>${c.html}</article>`).join('');
+    const hayMas = o.formula || o.mas;
     s.innerHTML = `
       <header class="ed-sec-cab">
-        <span class="ed-num" aria-hidden="true">${o.num}</span>
+        <span class="ed-num" aria-hidden="true">${o.num || numDe(o.id)}</span>
         <div><p class="ed-kicker">${o.icono} ${o.kicker}</p><h2 id="educativo-${o.id}-h">${o.titulo}</h2></div>
       </header>
+      ${cot ? `<div class="ed-cotidiano" role="group" aria-label="Piénsalo así"><h3 class="ed-cot-tit">🏠 Piénsalo así</h3><div class="ed-cot-rej">${cot}</div></div>` : ''}
       <div class="ed-rejilla">
         <div class="ed-teoria">
           <div class="ed-idea"><h3>💡 Idea clave</h3>${o.idea}</div>
-          ${o.formula ? `<div class="ed-formula" role="group" aria-label="Fórmula">${o.formula}</div>` : ''}
           ${o.extra || ''}
         </div>
         <figure class="ed-sim">${o.sim}</figure>
       </div>
+      ${teo ? `<div class="ed-teo-bloque"><h3 class="ed-bloque-tit">📖 Para entender mejor</h3><div class="ed-teo-rej">${teo}</div></div>` : ''}
       ${o.despues || ''}
+      ${o.actividades ? `<div class="ed-actividades"><h3 class="ed-bloque-tit">✋ Ahora tú</h3><div class="ed-act-rej">${o.actividades}</div></div>` : ''}
       <div class="ed-pie">
         <aside class="ed-sabias"><h3>🔎 ¿Sabías que…?</h3><div class="ed-sabias-txt">${o.sabias || ''}</div></aside>
         <div class="ed-quiz" role="group" aria-label="Pregunta rápida"></div>
-      </div>`;
+      </div>
+      ${hayMas ? `<details class="ed-mas"><summary><span>🧮 Para ir más allá</span><small>fórmulas, supuestos y gráficas para quien quiera más</small></summary>
+        <div class="ed-mas-cuerpo">${o.formula ? `<div class="ed-formula" role="group" aria-label="Fórmula">${o.formula}</div>` : ''}${o.mas || ''}</div></details>` : ''}
+      ${o.aprendi ? `<div class="ed-aprendi"><h3>✅ Lo que aprendí</h3><ul>${o.aprendi.map((x) => `<li>${x}</li>`).join('')}</ul></div>` : ''}`;
     cuerpo.appendChild(s);
     if (o.pregunta) pregunta(s.querySelector('.ed-quiz'), o.pregunta, { reintentar: true, titulo: '⚡ Pregunta rápida' });
     return s;
+  }
+
+  /* ---------- Componentes de actividad (todos funcionan con ratón, dedo y teclado) ---------- */
+
+  /** Palabra nueva: botón en el texto que despliega su significado en línea (sin ventanas flotantes). */
+  const pal = (t, def) => `<button type="button" class="ed-pal" aria-expanded="false" data-def="${def.replace(/"/g, '&quot;')}">${t}</button>`;
+
+  /** Tarjetas que se voltean (CSS 3D). items = [{ ico, t, frente, dorso }] */
+  const voltear = (titulo, items, ayuda = 'Toca cada tarjeta para darle la vuelta.') => `<div class="ed-act ed-act-ancha">
+      <h4>🔄 ${titulo}</h4><p class="ed-act-ayuda">${ayuda}</p>
+      <div class="ed-flip-rej">${items.map((x) => `<button type="button" class="ed-flip" aria-pressed="false">
+        <span class="ed-flip-in"><span class="ed-flip-cara ed-flip-frente"><span class="ed-flip-ico" aria-hidden="true">${x.ico}</span><b>${x.t}</b>${x.frente ? `<small>${x.frente}</small>` : ''}<i class="ed-flip-pista">toca para voltear ↻</i></span>
+        <span class="ed-flip-cara ed-flip-dorso"><b>${x.t}</b><span>${x.dorso}</span></span></span></button>`).join('')}</div></div>`;
+
+  /** Contenedor vacío para una actividad que se monta después con JS. */
+  const hueco = (clave, ancha = false) => `<div class="ed-act${ancha ? ' ed-act-ancha' : ''}" data-act="${clave}"></div>`;
+
+  /**
+   * Verdadero o falso (o dos etiquetas cualesquiera) con explicación inmediata.
+   * items = [{ a: afirmación, v: true|false, e: explicación }]; et = ['Verdadero', 'Falso']
+   */
+  function vf(cont, titulo, items, et = ['✔ Verdadero', '✘ Falso']) {
+    if (!cont) return;
+    let bien = 0, hechas = 0;
+    cont.innerHTML = `<h4>☑️ ${titulo}</h4><p class="ed-act-ayuda">Elige una opción en cada frase. <span class="ed-vf-marca" aria-live="polite">0 de ${items.length}</span></p>
+      <ol class="ed-vf-lista">${items.map((x, i) => `<li class="ed-vf-item" data-i="${i}"><p>${x.a}</p>
+        <div class="ed-vf-bots"><button type="button" class="ed-mini" data-r="1">${et[0]}</button><button type="button" class="ed-mini" data-r="0">${et[1]}</button></div>
+        <p class="ed-vf-fb" aria-live="polite"></p></li>`).join('')}</ol>
+      <button type="button" class="ed-mini" data-a="otra">↺ Empezar de nuevo</button>`;
+    const marca = cont.querySelector('.ed-vf-marca');
+    cont.querySelectorAll('.ed-vf-item').forEach((li) => {
+      const x = items[+li.dataset.i];
+      li.querySelectorAll('[data-r]').forEach((b) => {
+        b.onclick = () => {
+          const ok = (b.dataset.r === '1') === x.v;
+          li.querySelectorAll('[data-r]').forEach((y) => { y.disabled = true; });
+          b.classList.add(ok ? 'ed-sel-ok' : 'ed-sel-mal');
+          li.classList.add(ok ? 'ed-vf-ok' : 'ed-vf-mal');
+          li.querySelector('.ed-vf-fb').innerHTML = `<b>${ok ? '¡Bien!' : 'Ojo:'}</b> ${x.e}`;
+          hechas++; if (ok) bien++;
+          marca.textContent = `${hechas} de ${items.length} · ${bien} correctas`;
+          tex(li);
+        };
+      });
+    });
+    cont.querySelector('[data-a="otra"]').onclick = () => vf(cont, titulo, items, et);
+  }
+
+  /**
+   * Ordenar arrastrando (eventos de puntero: ratón y dedo) o con los botones ↑ ↓.
+   * items en el ORDEN CORRECTO; se muestran mezclados.
+   */
+  function ordenar(cont, titulo, ayuda, items, semilla = 5) {
+    if (!cont) return;
+    const rnd = azar(semilla);
+    const mezclar = () => {
+      let o;
+      do { o = items.map((_, i) => i); for (let i = o.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; } } while (o.every((v, i) => v === i));
+      return o;
+    };
+    cont.innerHTML = `<h4>🧩 ${titulo}</h4><p class="ed-act-ayuda">${ayuda} <span class="ed-ord-como">Arrastra desde ⠿ o usa ↑ ↓.</span></p>
+      <ol class="ed-ord-lista"></ol>
+      <div class="ed-act-pie"><button type="button" class="ed-mini ed-mini-fuerte" data-a="ver">✔ Comprobar</button><button type="button" class="ed-mini" data-a="mezclar">↺ Mezclar</button></div>
+      <p class="ed-act-fb" aria-live="polite"></p>`;
+    const lista = cont.querySelector('.ed-ord-lista'), fb = cont.querySelector('.ed-act-fb');
+    const pintar = (orden) => {
+      lista.innerHTML = orden.map((k) => `<li class="ed-ord-item" data-k="${k}"><span class="ed-ord-asa" aria-hidden="true">⠿</span><span class="ed-ord-txt">${items[k]}</span>
+        <span class="ed-ord-bots"><button type="button" class="ed-ord-b" data-m="-1" aria-label="Subir">↑</button><button type="button" class="ed-ord-b" data-m="1" aria-label="Bajar">↓</button></span></li>`).join('');
+      fb.textContent = ''; fb.className = 'ed-act-fb';
+    };
+    const limpiar = () => { lista.querySelectorAll('.ed-ord-item').forEach((li) => li.classList.remove('ed-bien', 'ed-malo')); fb.textContent = ''; fb.className = 'ed-act-fb'; };
+    lista.addEventListener('click', (e) => {
+      const b = e.target.closest('.ed-ord-b'); if (!b) return;
+      const li = b.closest('li'), m = +b.dataset.m;
+      if (m < 0 && li.previousElementSibling) lista.insertBefore(li, li.previousElementSibling);
+      else if (m > 0 && li.nextElementSibling) lista.insertBefore(li.nextElementSibling, li);
+      limpiar(); b.focus();
+    });
+    // Arrastre: el elemento cambia de lugar en la lista mientras se mueve el puntero.
+    // Los oyentes de movimiento y suelta van en window: así se suelta bien aunque el
+    // dedo o el ratón salgan de la lista (insertBefore puede perder la captura).
+    let arr = null;
+    const mover = (e) => {
+      if (!arr) return;
+      e.preventDefault();
+      const otros = [...lista.children].filter((x) => x !== arr);
+      const antes = otros.find((x) => { const r = x.getBoundingClientRect(); return e.clientY < r.top + r.height / 2; });
+      if (antes) { if (arr.nextElementSibling !== antes) lista.insertBefore(arr, antes); } else if (lista.lastElementChild !== arr) lista.appendChild(arr);
+    };
+    const soltar = () => {
+      if (arr) { arr.classList.remove('ed-arrastrando'); arr = null; }
+      window.removeEventListener('pointermove', mover); window.removeEventListener('pointerup', soltar); window.removeEventListener('pointercancel', soltar);
+    };
+    lista.addEventListener('pointerdown', (e) => {
+      const li = e.target.closest('.ed-ord-item');
+      if (!li || e.target.closest('button') || e.button > 0) return;
+      if (e.pointerType !== 'mouse' && !e.target.closest('.ed-ord-asa')) return;   // en táctil solo desde el asa: la página sigue desplazándose
+      e.preventDefault();
+      soltar();
+      arr = li; li.classList.add('ed-arrastrando'); limpiar();
+      window.addEventListener('pointermove', mover, { passive: false }); window.addEventListener('pointerup', soltar); window.addEventListener('pointercancel', soltar);
+    });
+    cont.querySelector('[data-a="ver"]').onclick = () => {
+      const lis = [...lista.children]; let n = 0;
+      lis.forEach((li, i) => { const ok = +li.dataset.k === i; if (ok) n++; li.classList.toggle('ed-bien', ok); li.classList.toggle('ed-malo', !ok); });
+      fb.className = `ed-act-fb ${n === lis.length ? 'ed-fb-ok' : 'ed-fb-mal'}`;
+      fb.innerHTML = n === lis.length ? '<b>🎉 ¡Perfecto!</b> Todo está en su lugar.' : `<b>${n} de ${lis.length}</b> en su lugar. Los marcados en rojo deben moverse: inténtalo otra vez.`;
+    };
+    cont.querySelector('[data-a="mezclar"]').onclick = () => pintar(mezclar());
+    pintar(mezclar());
+  }
+
+  /** Botón ▶/⏸ que alterna st.play y su texto. */
+  function botonPlay(b, st, txtPlay, txtPausa = '⏸ Pausar') {
+    if (!b) return;
+    const pintar = () => { b.textContent = st.play ? txtPausa : txtPlay; b.setAttribute('aria-pressed', String(!!st.play)); };
+    b.onclick = () => { st.play = !st.play; pintar(); };
+    pintar();
+    return pintar;
+  }
+
+  /** Clics delegados de todo el cuaderno: palabras nuevas y tarjetas que se voltean. */
+  function delegar(cuerpo) {
+    cuerpo.addEventListener('click', (e) => {
+      const p = e.target.closest('.ed-pal');
+      if (p) {
+        const abierto = p.getAttribute('aria-expanded') === 'true';
+        const sig2 = p.nextElementSibling;
+        if (abierto && sig2?.classList.contains('ed-pal-def')) sig2.remove();
+        else { const d = document.createElement('span'); d.className = 'ed-pal-def'; d.innerHTML = `<b>Palabra nueva:</b> ${p.dataset.def}`; p.after(d); }
+        p.setAttribute('aria-expanded', String(!abierto));
+        return;
+      }
+      const f = e.target.closest('.ed-flip');
+      if (f) { const v = f.classList.toggle('ed-volteada'); f.setAttribute('aria-pressed', String(v)); }
+    });
   }
 
   /**
@@ -318,14 +556,9 @@ const ModoEducativo = (() => {
   /* ==========================================================================
    * 5. SECCIÓN 1 — PORTADA
    * ========================================================================== */
-  const INDICE = [
-    { id: 'aire', ico: '🎈', t: 'El aire pesa', d: 'Presión y altura' },
-    { id: 'humedad', ico: '💧', t: 'Rocío y nubes', d: 'Humedad en un día de Cartago' },
-    { id: 'lluvia', ico: '🌧️', t: 'Dos temporadas de lluvia', d: 'La ZCIT y el ciclo del agua' },
-    { id: 'enso', ico: '🌊', t: 'El Niño y La Niña', d: 'El Pacífico decide' },
-    { id: 'sismos', ico: '🌎', t: '¿Qué es un sismo?', d: 'Ondas P, S y magnitud' },
-    { id: 'fuentes', ico: '📚', t: 'Glosario y fuentes', d: 'Para saber más' },
-  ];
+  /** Índice de la portada: se deriva de SECCIONES (número y orden siempre coinciden). */
+  const indice = () => SECCIONES.slice(1).map((x) => ({ id: x.id, ico: x.icono, t: x.largo || x.titulo, d: x.d || '' }));
+
 
   function seccionPortada(cuerpo, cx) {
     const s = document.createElement('section');
@@ -358,7 +591,7 @@ const ModoEducativo = (() => {
           </table>
         </div>
         <nav class="ed-indice" aria-label="Índice del cuaderno">
-          ${INDICE.map((x, i) => `<button type="button" class="ed-ind" data-ir="${x.id}"><span class="ed-ind-ico" aria-hidden="true">${x.ico}</span><span class="ed-ind-n">${i + 2}</span><b>${x.t}</b><small>${x.d}</small></button>`).join('')}
+          ${indice().map((x, i) => `<button type="button" class="ed-ind" data-ir="${x.id}"><span class="ed-ind-ico" aria-hidden="true">${x.ico}</span><span class="ed-ind-n">${i + 2}</span><b>${x.t}</b><small>${x.d}</small></button>`).join('')}
         </nav>
       </div>`;
     cuerpo.appendChild(s);
@@ -439,8 +672,18 @@ const ModoEducativo = (() => {
    * ========================================================================== */
   function seccionAire(cuerpo, cx) {
     const s = seccion(cuerpo, {
-      id: 'aire', num: 2, icono: '🎈', kicker: 'Presión atmosférica', titulo: 'El aire pesa: presión y altura',
-      idea: `<p>Sobre tu cabeza hay una columna de aire de decenas de kilómetros. Su <b>peso por unidad de área</b> es la presión atmosférica. Al subir, queda menos aire encima: la presión baja <b>exponencialmente</b> y el aire se enfría unos <b>6,5 °C por kilómetro</b>.</p>`,
+      id: 'aire', icono: '🎈', kicker: 'Presión atmosférica', titulo: 'El aire pesa: presión y altura',
+      cotidiano: [
+        { ico: '🎒', t: 'Una pila de cobijas', d: 'Si te acuestas bajo diez cobijas, la de abajo soporta el peso de todas. El aire de abajo también soporta el peso de todo el aire de encima.' },
+        { ico: '🥤', t: 'La bolsa de papas en el páramo', d: 'Si subes una bolsa de papas a una montaña, se infla: afuera hay menos aire empujando que adentro.' },
+        { ico: '👂', t: 'Los oídos en la carretera', d: 'Al bajar de Manizales a Cartago se te «tapan» los oídos: la presión del aire cambia con la altura.' },
+      ],
+      idea: `<p>Sobre tu cabeza hay una columna de aire de decenas de kilómetros: la ${pal('atmósfera', 'la capa de aire que envuelve la Tierra.')}. Ese aire pesa, y su empuje sobre cada pedacito de superficie es la ${pal('presión atmosférica', 'el empuje del peso del aire. Se mide con un barómetro en hectopascales (hPa).')}.</p><p>Al subir una montaña queda menos aire encima: la presión baja, primero rápido y luego más despacio. Y el aire se enfría unos <b>6,5 °C por cada kilómetro</b> que subes.</p>`,
+      actividades: `${hueco('vf-aire')}${voltear('Instrumentos y palabras del aire', [
+        { ico: '🧭', t: 'Barómetro', frente: '¿Qué mide?', dorso: 'La presión del aire. Si la presión baja de golpe, suele venir mal tiempo.' },
+        { ico: '🏔️', t: 'Altura y presión', frente: '¿Qué pasa al subir?', dorso: 'Queda menos aire encima: la presión baja y cuesta más respirar.' },
+        { ico: '🌡️', t: '6,5 °C por km', frente: '¿Qué significa?', dorso: 'Al subir un kilómetro, el aire suele estar unos 6,5 °C más frío.' },
+      ])}`,
       formula: `<div class="ed-ecuacion">$$ P(z) = P_0\\,e^{-z/H} $$</div>
         <ul class="ed-vars"><li>\\(P\\): presión a la altitud \\(z\\), en \\(\\mathrm{hPa}\\)</li><li>\\(P_0 = 1013{,}25\\ \\mathrm{hPa}\\) (nivel del mar)</li><li>\\(H \\approx 8\\ \\mathrm{km}\\): altura de escala</li><li>Media presión: \\(z_{1/2} = H\\ln 2 \\approx 5{,}5\\ \\mathrm{km}\\)</li></ul>
         <p class="ed-supuesto">Supuesto: atmósfera <b>isoterma</b> (temperatura constante). Es un <b>modelo simplificado</b>: para Cartago (917 m) da ≈ 903 hPa, mientras que el valor típico es ≈ 910 hPa; la diferencia viene del supuesto.</p>`,
@@ -455,17 +698,28 @@ const ModoEducativo = (() => {
           <div><small>Temperatura estimada</small><b data-ed="t">—</b></div>
         </div>
         <p class="ed-comparar" data-ed="real"></p>`,
-      despues: tarjetaPlano('Presión contra altitud', 'Arrastra el punto amarillo (o usa el deslizador): la curva es el modelo \\(P = P_0\\,e^{-z/H}\\); el rombo rosado es el valor típico de Cartago (≈ 910 hPa). Rueda = zoom · arrastrar el fondo = mover · doble clic = restablecer.'),
-      sabias: `<p>Con este modelo, la <b>mitad</b> del aire queda por debajo de \\(z = H\\ln 2 \\approx 5{,}5\\ \\mathrm{km}\\). En la cumbre del Nevado del Ruiz (≈ 5 321 m) tendrías casi la mitad de la atmósfera bajo tus pies: por eso cuesta respirar allá arriba.</p>
-        <p>El gradiente de 6,5 °C/km funciona muy bien en nuestra región: desde los 24,3 °C de Cartago predice 13,9 °C para Bogotá (2 547 m), y la normal medida en El Dorado es 13,9 °C.</p>`,
+      mas: tarjetaPlano('Presión contra altitud', 'Arrastra el punto amarillo (o usa el deslizador): la curva es el modelo \\(P = P_0\\,e^{-z/H}\\); el rombo rosado es el valor típico de Cartago (≈ 910 hPa). Rueda = zoom · arrastrar el fondo = mover · doble clic = restablecer.'),
+      aprendi: [
+        'El aire tiene peso: su empuje sobre cada pedacito de superficie es la presión.',
+        'Al subir, queda menos aire encima: la presión baja.',
+        'En Cartago (unos 917 m) la presión típica es de unos 910 hPa.',
+        'Al subir también hace más frío: unos 6,5 °C menos por kilómetro.',
+      ],
+      sabias: `<p>Más o menos la <b>mitad</b> de todo el aire está por debajo de unos 5,5 km de altura. En la cumbre del Nevado del Ruiz (≈ 5 321 m) tendrías casi la mitad de la atmósfera bajo tus pies: por eso cuesta respirar allá arriba.</p>
+        <p>La regla de «6,5 °C menos por kilómetro» funciona muy bien en nuestra región: desde los 24,3 °C de Cartago predice 13,9 °C para Bogotá (2 547 m), y la normal medida en El Dorado es 13,9 °C.</p>`,
       pregunta: {
-        enunciado: 'Según el modelo isotermo (H = 8 km), ¿a qué altitud la presión es la mitad de la del nivel del mar?',
-        opciones: ['≈ 4 km', '≈ 5,5 km', '≈ 8 km', '≈ 16 km'],
+        enunciado: 'Subes en bus de Cartago al Nevado del Ruiz. ¿Qué le pasa a la presión del aire?',
+        opciones: ['Sube, porque estás más cerca del cielo', 'Baja, porque queda menos aire encima', 'No cambia', 'Primero sube y luego baja'],
         correcta: 1,
-        explicacion: '\\( \\dfrac{P}{P_0} = \\tfrac12 \\Rightarrow e^{-z/H} = \\tfrac12 \\Rightarrow z = H\\ln 2 = 8\\ \\mathrm{km}\\times 0{,}693 \\approx 5{,}5\\ \\mathrm{km} \\)',
+        explicacion: 'Entre más alto estás, menos aire tienes encima empujando: la presión baja. Por eso se inflan las bolsas de papas en la montaña.',
       },
     });
 
+    vf(s.querySelector('[data-act="vf-aire"]'), '¿Verdadero o falso?', [
+      { a: 'El aire no pesa nada.', v: false, e: 'Sí pesa: toda la columna de aire sobre ti empuja con unos 910 hPa en Cartago.' },
+      { a: 'En la cumbre del Nevado del Ruiz la presión es menor que en Cartago.', v: true, e: 'Allá arriba queda mucho menos aire encima.' },
+      { a: 'Entre más alto subes, más calor hace.', v: false, e: 'Al contrario: el aire suele enfriarse unos 6,5 °C por kilómetro.' },
+    ]);
     const st = { z: 917, zVis: 917, aguja: F.presion(917) };
     const rnd = azar(5);
     const ZMAX = 6000;
@@ -603,9 +857,14 @@ const ModoEducativo = (() => {
    * ========================================================================== */
   function seccionHumedad(cuerpo, cx) {
     const s = seccion(cuerpo, {
-      id: 'humedad', num: 3, icono: '💧', kicker: 'Vapor de agua', titulo: 'Humedad, punto de rocío y nubes',
-      idea: `<p>El aire caliente admite más vapor que el frío. La <b>humedad relativa</b> (HR) compara el vapor que hay con el máximo posible. El <b>punto de rocío</b> \\(T_d\\) es la temperatura a la que habría que enfriar el aire para saturarlo: allí aparecen el rocío, la neblina y las nubes.</p>
-        <p>Una burbuja de aire que sube se enfría \\(\\approx 9{,}8\\ \\mathrm{°C/km}\\) y su \\(T_d\\) baja solo \\(\\approx 1{,}8\\ \\mathrm{°C/km}\\): se acercan \\(8\\ \\mathrm{°C}\\) por km. Donde se igualan, nace la <b>base de la nube</b>.</p>`,
+      id: 'humedad', icono: '💧', kicker: 'Vapor de agua', titulo: 'Humedad, punto de rocío y nubes',
+      cotidiano: [
+        { ico: '🌿', t: 'El pasto mojado al amanecer', d: 'No llovió, pero el pasto está mojado: en la madrugada el aire se enfría tanto que su vapor se vuelve gotitas. Eso es el rocío.' },
+        { ico: '👕', t: 'La ropa que no se seca', d: 'En un día muy húmedo la ropa tarda en secarse: el aire ya está casi lleno de vapor y le cabe poco más.' },
+        { ico: '🪞', t: 'El espejo empañado', d: 'El vapor caliente de la ducha toca el vidrio frío y se vuelve agua: el vidrio está por debajo del «punto de rocío».' },
+      ],
+      idea: `<p>El aire caliente admite más vapor que el frío. La ${pal('humedad relativa', 'qué tan lleno de vapor está el aire comparado con lo máximo que le cabe a esa temperatura, en porcentaje (%).')} (HR) dice qué tan lleno de vapor está el aire. El ${pal('punto de rocío', 'la temperatura a la que hay que enfriar el aire para que su vapor empiece a volverse gotitas.')} es la temperatura a la que habría que enfriarlo para que el vapor se vuelva gotitas: allí aparecen el rocío, la neblina y las nubes.</p>
+        <p>Cuando una burbuja de aire caliente sube, se enfría. Llega una altura donde ya no le cabe tanto vapor: el vapor se vuelve gotitas y allí empieza la nube. Esa es la <b>base de la nube</b>; mira la burbuja naranja subir en la simulación.</p>`,
       formula: `<div class="ed-ecuacion">$$ \\begin{aligned} T_d &= \\frac{b\\,\\gamma}{a-\\gamma} \\\\ \\gamma &= \\ln\\!\\left(\\frac{\\mathrm{HR}}{100}\\right) + \\frac{a\\,T}{b+T} \\end{aligned} $$</div>
         <ul class="ed-vars"><li>Magnus: \\(a = 17{,}62\\), \\(b = 243{,}12\\ \\mathrm{°C}\\); \\(T\\) y \\(T_d\\) en \\(\\mathrm{°C}\\); HR en %</li><li>Saturación: \\(e_s(T) = 6{,}112\\ \\mathrm{hPa}\\cdot e^{aT/(b+T)}\\)</li></ul>
         <div class="ed-ecuacion ed-ec2">$$ z_{\\text{base}} \\approx 125\\ \\mathrm{m}\\cdot\\left(T - T_d\\right) $$</div>
@@ -628,19 +887,137 @@ const ModoEducativo = (() => {
           <div><small>Humedad relativa</small><b data-ed="HR">—</b></div>
           <div><small>Base de nube</small><b data-ed="zb">—</b></div>
         </div>
-        <p class="ed-nota-sim">Modelo ilustrativo de un día medio: solo la mínima (19,9 °C, 6 a. m.) y la máxima (32,8 °C, 2 p. m.) son datos (${FUENTE.dia}); \\(T_d\\) se supone casi constante (19,4 → 21,0 °C) y la HR se calcula con Magnus.</p>`,
-      despues: tarjetaPlano('Temperatura y punto de rocío durante el día', 'Arrastra el punto amarillo a lo largo del día. El segmento violeta es la diferencia \\(T - T_d\\): cuanto mayor, más baja la HR y más alta la base de la nube (\\(z_{\\text{base}} \\approx 125\\ \\mathrm{m}\\cdot(T-T_d)\\)). Los rombos son la mínima y la máxima medidas.'),
+        <p class="ed-nota-sim">Modelo ilustrativo de un día medio: solo la mínima (19,9 °C, 6 a. m.) y la máxima (32,8 °C, 2 p. m.) son datos (${FUENTE.dia}); el punto de rocío se supone casi constante (19,4 → 21,0 °C) y la HR se calcula con la fórmula de Magnus.</p>`,
+      actividades: `${hueco('orden-rocio')}${hueco('vf-humedad')}`,
+      despues: `<div class="ed-tarjeta ed-espejo">
+          <h3>🪞 Laboratorio en casa: ¿por qué se empaña el espejo del baño? <span class="ed-etq-dato ed-etq-int">simulación</span></h3>
+          <div class="ed-rejilla">
+            <div class="ed-lienzo-caja"><canvas class="ed-lienzo ed-alto" data-ed="espejo" role="img" aria-label="Baño con ducha que suelta vapor y un espejo que se empaña cuando el vidrio está más frío que el punto de rocío"></canvas></div>
+            <div class="ed-sim">
+              <div class="ed-controles">
+                <div class="ed-barra-sim"><button type="button" class="ed-mini ed-mini-fuerte" data-ed="ducha">🚿 Abrir la ducha caliente</button><button type="button" class="ed-mini" data-ed="ventana">🪟 Abrir la ventana</button></div>
+                ${deslizador('ed-es-t', '🌡️ Aire del baño', 18, 34, 0.1, 24)}
+                ${deslizador('ed-es-h', '💧 Humedad relativa', 30, 100, 0.5, 60)}
+                ${deslizador('ed-es-v', '🪞 Temperatura del vidrio', 10, 34, 0.5, 22)}
+              </div>
+              <div class="ed-lecturas">
+                <div><small>Punto de rocío</small><b data-ed="es-td">—</b></div>
+                <div><small>Vidrio</small><b data-ed="es-v">—</b></div>
+                <div><small>El espejo…</small><b data-ed="es-est">—</b></div>
+              </div>
+              <p class="ed-nota-sim">El punto de rocío se calcula con la fórmula de Magnus (ver «Para ir más allá»). Regla: si el vidrio está <b>más frío</b> que el punto de rocío del aire, el vapor se condensa en él. La ducha y la ventana son un esquema: suben o bajan la humedad poco a poco.</p>
+            </div>
+          </div>
+        </div>`,
+      mas: tarjetaPlano('Temperatura y punto de rocío durante el día', 'Arrastra el punto amarillo a lo largo del día. El segmento violeta es la diferencia \\(T - T_d\\): cuanto mayor, más baja la HR y más alta la base de la nube (\\(z_{\\text{base}} \\approx 125\\ \\mathrm{m}\\cdot(T-T_d)\\)). Los rombos son la mínima y la máxima medidas.'),
       sabias: `<p>En la madrugada de Cartago la HR roza el <b>97 %</b>: el aire está casi saturado y el pasto amanece mojado de <b>rocío</b>. A las 2 p. m. el vapor es casi el mismo, pero el aire está 13 °C más caliente y la HR cae a ≈ 50 %.</p>
         <p>La humedad relativa media de Cartago es 74,8 % (IDEAM, Zaragoza-AUT, 2005-2023).</p>`,
+      aprendi: [
+        'El aire lleva vapor de agua invisible.',
+        'El aire caliente admite más vapor que el frío.',
+        'El punto de rocío es la temperatura a la que el vapor se vuelve gotitas.',
+        'En las madrugadas de Cartago el aire casi se satura: hay rocío y neblina.',
+      ],
       pregunta: {
         enunciado: 'A mediodía la humedad relativa baja aunque la cantidad de vapor casi no cambia. ¿Por qué?',
-        opciones: ['Porque el sol evapora el vapor', 'Porque al calentarse el aire aumenta el vapor máximo que admite, \\(e_s\\)', 'Porque el viento se lleva la humedad', 'Porque baja la presión atmosférica'],
+        opciones: ['Porque el sol evapora el vapor', 'Porque al calentarse, al aire le cabe más vapor', 'Porque el viento se lleva la humedad', 'Porque baja la presión atmosférica'],
         correcta: 1,
-        explicacion: '\\( \\mathrm{HR} = 100\\,\\dfrac{e}{e_s(T)} \\). Si \\(e\\) casi no cambia y \\(e_s\\) crece con \\(T\\) (≈ 7 % por °C), la HR baja.',
+        explicacion: 'El aire caliente admite más vapor. Si el vapor casi no cambia pero el «cupo» crece al calentarse, el aire queda menos lleno: la humedad relativa baja.',
       },
     });
 
     const sal = (k) => s.querySelector(`[data-ed="${k}"]`);
+    ordenar(s.querySelector('[data-act="orden-rocio"]'), '¿Cómo se moja el pasto sin llover?', 'Ordena lo que pasa durante la noche en Cartago.', [
+      '🌇 Al atardecer el suelo y el aire empiezan a enfriarse',
+      '🌙 En la madrugada el aire llega a su punto de rocío',
+      '💧 El vapor se condensa en gotitas sobre el pasto frío',
+      '🌫️ Si el aire de abajo se satura, se forma neblina',
+      '☀️ Sale el Sol, el aire se calienta y las gotas se evaporan',
+    ], 37);
+    vf(s.querySelector('[data-act="vf-humedad"]'), '¿Verdadero o falso?', [
+      { a: 'El aire caliente puede llevar más vapor que el aire frío.', v: true, e: 'Por eso al enfriarse el aire, el vapor «sobra» y se vuelve gotitas.' },
+      { a: 'El rocío es lluvia que cae de noche.', v: false, e: 'No cae: se forma ahí mismo cuando el vapor del aire se condensa sobre superficies frías.' },
+      { a: 'Una humedad relativa de 100 % significa que el aire está saturado.', v: true, e: 'Ya no le cabe más vapor a esa temperatura: aparecen gotitas, neblina o nubes.' },
+    ]);
+    // ---- Laboratorio del espejo del baño (física real: Magnus) ----
+    {
+      const es = { T: 24, HR: 60, V: 22, ducha: false, ventana: false, vaho: 0 };
+      const cT = conectar(s, 'ed-es-t', (v) => `${num(v, 1)} °C`, (v) => { es.T = v; leer(); });
+      const cH = conectar(s, 'ed-es-h', (v) => `${num(v, 0)} %`, (v) => { es.HR = v; leer(); });
+      conectar(s, 'ed-es-v', (v) => `${num(v, 1)} °C`, (v) => { es.V = v; leer(); });
+      function leer() {
+        const Td = F.puntoRocio(es.T, es.HR);
+        sal('es-td').textContent = `${num(Td, 1)} °C`;
+        sal('es-v').textContent = `${num(es.V, 1)} °C`;
+        sal('es-est').textContent = es.V < Td ? '😶‍🌫️ se empaña' : '✨ queda limpio';
+      }
+      leer();
+      const bD = sal('ducha'), bV = sal('ventana');
+      const pintarB = () => { bD.textContent = es.ducha ? '🚿 Cerrar la ducha' : '🚿 Abrir la ducha caliente'; bV.textContent = es.ventana ? '🪟 Cerrar la ventana' : '🪟 Abrir la ventana'; bD.setAttribute('aria-pressed', String(es.ducha)); bV.setAttribute('aria-pressed', String(es.ventana)); };
+      bD.onclick = () => { es.ducha = !es.ducha; pintarB(); };
+      bV.onclick = () => { es.ventana = !es.ventana; pintarB(); };
+      pintarB();
+      const rnd2 = azar(61);
+      let vapor = [], gotas = [];
+      const lien = sal('espejo');
+      animarLienzo(cx, lien, (g, w, h, t, dt) => {
+        // La ducha sube humedad y temperatura; la ventana las baja (esquema)
+        if (es.ducha) { cH.fijar(Math.min(98, es.HR + dt * 6)); cT.fijar(Math.min(31, es.T + dt * 0.5)); }
+        if (es.ventana) { cH.fijar(Math.max(45, es.HR - dt * 5)); cT.fijar(Math.max(22, es.T - dt * 0.4)); }
+        const Td = F.puntoRocio(es.T, es.HR), empana = es.V < Td;
+        es.vaho = seguir(es.vaho, empana ? clamp((Td - es.V) / 4, 0.25, 1) : 0, dt, empana ? 0.8 : 0.5);
+        // Pared de baldosas con luz cálida desde arriba a la izquierda
+        const pared = g.createLinearGradient(0, 0, w, h); pared.addColorStop(0, '#1e3a4f'); pared.addColorStop(1, '#0b1d2c');
+        g.fillStyle = pared; g.fillRect(0, 0, w, h);
+        g.strokeStyle = 'rgba(255,255,255,0.06)'; g.lineWidth = 1;
+        for (let x = 0; x < w; x += 34) { g.beginPath(); g.moveTo(x + 0.5, 0); g.lineTo(x + 0.5, h); g.stroke(); }
+        for (let y = 0; y < h; y += 34) { g.beginPath(); g.moveTo(0, y + 0.5); g.lineTo(w, y + 0.5); g.stroke(); }
+        const foco = g.createRadialGradient(w * 0.6, 0, 0, w * 0.6, 0, h * 1.1); foco.addColorStop(0, 'rgba(255,202,128,0.22)'); foco.addColorStop(1, 'rgba(255,202,128,0)');
+        g.fillStyle = foco; g.fillRect(0, 0, w, h);
+        // Ducha (izquierda): regadera y chorro
+        const dx = w * 0.16, dy = h * 0.14;
+        g.fillStyle = '#94a3b8'; g.fillRect(dx - 2, 0, 4, dy); g.beginPath(); g.ellipse(dx, dy + 4, 16, 6, 0, 0, Math.PI * 2); g.fill();
+        if (es.ducha) {
+          for (let k = 0; k < 18; k++) { const x = dx - 12 + (k * 23) % 24, y = dy + 10 + ((t * 300 + k * 37) % (h * 0.8)); g.strokeStyle = 'rgba(121,207,255,0.55)'; g.beginPath(); g.moveTo(x, y); g.lineTo(x - 1, y + 8); g.stroke(); }
+          if (rnd2() < dt * 40) vapor.push({ x: dx + (rnd2() - 0.5) * 40, y: h * 0.8, r: 6, a: 0.35, vx: 10 + rnd2() * 25 });
+        }
+        vapor = vapor.filter((p) => { p.y -= dt * 30; p.x += dt * p.vx; p.r += dt * 9; p.a -= dt * 0.07; if (p.a <= 0) return false; g.fillStyle = `rgba(226,232,240,${p.a})`; g.beginPath(); g.arc(p.x, p.y, p.r, 0, Math.PI * 2); g.fill(); return true; });
+        // Espejo con marco, sombra y reflejo
+        const mx = w * 0.42, my = h * 0.12, mw = w * 0.5, mh = h * 0.62;
+        g.save(); g.shadowColor = 'rgba(0,0,0,0.5)'; g.shadowBlur = 18; g.shadowOffsetY = 8;
+        g.fillStyle = '#cbd5e1'; g.beginPath(); g.roundRect ? g.roundRect(mx - 6, my - 6, mw + 12, mh + 12, 14) : g.rect(mx - 6, my - 6, mw + 12, mh + 12); g.fill(); g.restore();
+        const vid = g.createLinearGradient(mx, my, mx + mw, my + mh); vid.addColorStop(0, '#9fd3f0'); vid.addColorStop(0.5, '#4f86ad'); vid.addColorStop(1, '#2c5a7c');
+        g.fillStyle = vid; g.beginPath(); g.roundRect ? g.roundRect(mx, my, mw, mh, 10) : g.rect(mx, my, mw, mh); g.fill();
+        g.save(); g.beginPath(); g.roundRect ? g.roundRect(mx, my, mw, mh, 10) : g.rect(mx, my, mw, mh); g.clip();
+        g.fillStyle = 'rgba(255,255,255,0.18)'; g.beginPath(); g.moveTo(mx + mw * 0.15, my); g.lineTo(mx + mw * 0.35, my); g.lineTo(mx + mw * 0.05, my + mh); g.lineTo(mx - mw * 0.15, my + mh); g.closePath(); g.fill();
+        // Silueta reflejada (una persona que se mira)
+        g.fillStyle = 'rgba(15,23,42,0.55)'; g.beginPath(); g.arc(mx + mw * 0.55, my + mh * 0.42, mh * 0.13, 0, Math.PI * 2); g.fill();
+        g.beginPath(); g.ellipse(mx + mw * 0.55, my + mh * 0.92, mh * 0.26, mh * 0.3, 0, Math.PI, 0); g.fill();
+        // Vaho: capa blanca con textura; gotas que crecen y escurren
+        if (es.vaho > 0.01) {
+          g.fillStyle = `rgba(230,238,245,${0.78 * es.vaho})`; g.fillRect(mx, my, mw, mh);
+          if (empana && gotas.length < 70 && rnd2() < dt * 25 * es.vaho) gotas.push({ x: mx + rnd2() * mw, y: my + rnd2() * mh * 0.8, r: 1 + rnd2() * 1.5, v: 0 });
+        }
+        gotas = gotas.filter((d) => {
+          if (empana) d.r = Math.min(4.5, d.r + dt * 0.4); else d.r -= dt * 1.5;
+          if (d.r > 3.6) { d.v += dt * 30; d.y += d.v * dt; }
+          if (d.r <= 0 || d.y > my + mh) return false;
+          g.fillStyle = 'rgba(255,255,255,0.85)'; g.beginPath(); g.arc(d.x, d.y, d.r, 0, Math.PI * 2); g.fill();
+          g.fillStyle = 'rgba(15,23,42,0.25)'; g.beginPath(); g.arc(d.x + d.r * 0.3, d.y + d.r * 0.3, d.r * 0.5, 0, Math.PI * 2); g.fill();
+          if (d.v > 0) { g.strokeStyle = 'rgba(159,211,240,0.6)'; g.lineWidth = d.r * 0.6; g.beginPath(); g.moveTo(d.x, d.y - 14); g.lineTo(d.x, d.y); g.stroke(); }
+          return true;
+        });
+        g.restore();
+        // Lavamanos
+        g.fillStyle = '#e2e8f0'; g.beginPath(); g.roundRect ? g.roundRect(mx + mw * 0.15, my + mh + 22, mw * 0.7, 18, 9) : g.rect(mx + mw * 0.15, my + mh + 22, mw * 0.7, 18); g.fill();
+        sombraSuelo(g, mx + mw / 2, my + mh + 48, mw * 0.4, 6, 0.4);
+        // Rótulos
+        chip(g, empana ? `vidrio ${num(es.V, 1)} °C < rocío ${num(Td, 1)} °C → se empaña` : `vidrio ${num(es.V, 1)} °C ≥ rocío ${num(Td, 1)} °C → limpio`, w / 2, h - 18, { color: empana ? '#ffca80' : '#76eddb', w, tam: 11 });
+        halo(g, `aire ${num(es.T, 1)} °C · HR ${num(es.HR, 0)} %`, w - 10, 16, { tam: 11, peso: 800, color: '#e8f1f8', alinear: 'right', w });
+        vineta(g, w, h, 0.35);
+      });
+    }
+
     // Calculadora de Magnus + Espy
     const st = { h: 6, play: false, ct: 30, ch: 50 };
     const calc = () => {
@@ -783,10 +1160,34 @@ const ModoEducativo = (() => {
    * ========================================================================== */
   function seccionLluvia(cuerpo, cx) {
     const s = seccion(cuerpo, {
-      id: 'lluvia', num: 4, icono: '🌧️', kicker: 'Ciclo del agua y ZCIT', titulo: '¿Por qué llueve dos veces al año en Cartago?',
-      idea: `<p>Cerca del ecuador, los vientos <b>alisios</b> del noreste y del sureste convergen en una franja de nubes de tormenta: la <b>Zona de Convergencia Intertropical (ZCIT)</b>. Allí el aire húmedo sube, se enfría, se condensa y llueve.</p>
-        <p>La ZCIT sigue al Sol con algo de retraso: va hacia el norte a mitad de año y regresa al sur a fin de año. Por eso <b>pasa dos veces</b> sobre Cartago (≈ 4,7° N) y tenemos un régimen <b>bimodal</b>: lluvias en <b>marzo–mayo</b> y en <b>septiembre–noviembre</b>.</p>`,
-      formula: `<div class="ed-ciclo"><span>☀️ Evaporación</span><i>→</i><span>⬆️ Ascenso y enfriamiento</span><i>→</i><span>☁️ Condensación</span><i>→</i><span>🌧️ Precipitación</span><i>→</i><span>🏞️ Escorrentía (río Cauca → Magdalena → Caribe)</span></div>`,
+      id: 'lluvia', icono: '🌧️', kicker: 'Ciclo del agua y temporadas', titulo: 'Lluvias: ¿por qué llueve dos veces al año en Cartago?',
+      cotidiano: [
+        { ico: '🪞', t: 'El espejo del baño', d: 'Después de una ducha caliente el espejo se empaña: el vapor invisible toca el vidrio frío y se vuelve gotitas. Así nacen las nubes.' },
+        { ico: '🍲', t: 'La olla con tapa', d: 'El agua hierve, el vapor sube, se pega a la tapa, forma gotas y vuelven a caer a la olla. ¡Es el ciclo del agua en tu cocina!' },
+        { ico: '🥤', t: 'El vaso que «suda»', d: 'Un vaso de jugo frío se moja por fuera. No se sale el jugo: es el vapor del aire que se condensa al enfriarse.' },
+      ],
+      idea: `<p>El agua da vueltas sin parar: el Sol la ${pal('evapora', 'el agua líquida se vuelve vapor, un gas invisible, al calentarse.')} de mares, ríos y plantas; el vapor sube, se enfría y se ${pal('condensa', 'el vapor se vuelve gotitas de agua líquida al enfriarse, como en el espejo del baño.')} en nubes; las gotas crecen y caen como lluvia.</p>
+        <p>Cerca del ecuador, los vientos del norte y del sur se encuentran en una franja de nubes de tormenta: la ${pal('ZCIT', 'Zona de Convergencia Intertropical: franja donde se encuentran los vientos alisios, el aire sube y llueve mucho.')}. Esa franja sigue al Sol: sube hacia el norte a mitad de año y baja a fin de año. Por eso <b>pasa dos veces</b> sobre Cartago y tenemos dos temporadas de lluvia: <b>marzo–mayo</b> y <b>septiembre–noviembre</b>.</p>`,
+      extra: `<div class="ed-ciclo" role="list" aria-label="Ciclo del agua"><span role="listitem">☀️ Evaporación</span><i aria-hidden="true">→</i><span role="listitem">⬆️ El aire sube y se enfría</span><i aria-hidden="true">→</i><span role="listitem">☁️ Condensación</span><i aria-hidden="true">→</i><span role="listitem">🌧️ Lluvia</span><i aria-hidden="true">→</i><span role="listitem">🏞️ Escorrentía (río Cauca → Magdalena → Caribe)</span></div>`,
+      teoria: [
+        { ico: '♻️', t: 'El ciclo del agua', html: '<ol><li><b>Evaporación</b>: el Sol calienta el agua y la vuelve vapor. Las plantas también «sudan» vapor (transpiración).</li><li><b>Condensación</b>: el vapor sube, se enfría y forma gotitas: nubes.</li><li><b>Precipitación</b>: las gotas se juntan, pesan y caen (lluvia o granizo).</li><li><b>Escorrentía e infiltración</b>: el agua corre a los ríos o se mete en el suelo, y vuelve a empezar.</li></ol>' },
+        { ico: '☁️', t: 'Tipos de nubes', html: '<ul><li><b>Cúmulos</b>: motas blancas de algodón; buen tiempo.</li><li><b>Estratos</b>: capa gris y plana, como una sábana; llovizna o neblina.</li><li><b>Cirros</b>: hilos finos y altos, hechos de hielo.</li><li><b>Cumulonimbos</b>: torres enormes y oscuras: aguaceros, rayos y a veces granizo.</li></ul>' },
+        { ico: '🌦️', t: 'Tres maneras de llover', html: '<ul><li><b>Convectiva</b>: el Sol calienta el suelo, el aire sube rápido y forma tormentas por la tarde. Es la más común aquí.</li><li><b>Orográfica</b>: el viento choca con una montaña, sube, se enfría y llueve en la ladera.</li><li><b>Frontal</b>: una masa de aire frío empuja a una caliente y la levanta. Es típica de otras latitudes y rara en Colombia.</li></ul>' },
+        { ico: '📅', t: 'Las temporadas de Cartago', clase: 'ed-dato', html: `<p>Según la normal 1991-2020 del IDEAM (estación Palmasola), <b>abril</b> es el mes más lluvioso (196,6 mm) y <b>enero</b> el más seco (79,6 mm). Hay dos «picos»: abril y octubre-noviembre.</p><p>A esto se le llama régimen <b>bimodal</b>: dos temporadas de lluvia y dos más secas en el año. Mira el climograma de abajo.</p>` },
+      ],
+      actividades: `${hueco('orden-ciclo')}${hueco('vf-lluvia')}${voltear('¿Qué nube es?', [
+        { ico: '⛅', t: 'Cúmulo', frente: 'Motas de algodón', dorso: 'Nubes blancas, abultadas, de base plana. Suelen indicar buen tiempo, pero pueden crecer por la tarde.' },
+        { ico: '🌫️', t: 'Estrato', frente: 'Una sábana gris', dorso: 'Capa baja, plana y uniforme. Trae llovizna o neblina, como en las madrugadas del valle.' },
+        { ico: '🪶', t: 'Cirro', frente: 'Hilos finos y altos', dorso: 'Nubes muy altas hechas de cristales de hielo. No dan lluvia.' },
+        { ico: '⛈️', t: 'Cumulonimbo', frente: 'Una torre gigante', dorso: 'La nube de tormenta: aguaceros, rayos, ráfagas y a veces granizo. Puede medir más de 10 km de alto.' },
+      ])}`,
+      aprendi: [
+        'El agua da vueltas: evaporación, condensación, lluvia y escorrentía.',
+        'Las nubes son gotitas de agua o cristales de hielo, no vapor.',
+        'Puede llover por convección (calor), por montañas (orográfica) o por frentes.',
+        'La ZCIT pasa dos veces al año sobre Cartago: dos temporadas de lluvia.',
+        'Abril es el mes más lluvioso de Cartago (IDEAM, normal 1991-2020).',
+      ],
       sim: `<div class="ed-lienzo-caja"><canvas class="ed-lienzo ed-alto" role="img" aria-label="Corte sur-norte por Colombia: la ZCIT se desplaza con los meses y pasa dos veces sobre Cartago"></canvas></div>
         <div class="ed-controles">
           ${deslizador('ed-mes', '📅 Mes', 1, 12.95, 0.05, 4.5)}
@@ -813,6 +1214,21 @@ const ModoEducativo = (() => {
       },
     });
     const sal = (k) => s.querySelector(`[data-ed="${k}"]`);
+    ordenar(s.querySelector('[data-act="orden-ciclo"]'), 'Ordena el viaje de una gota', 'Empieza en el río Cauca (1) y termina de nuevo en el río.', [
+      '🏞️ La gota está en el río Cauca',
+      '☀️ El Sol la calienta y se evapora: se vuelve vapor',
+      '⬆️ El vapor sube con el aire caliente y se enfría',
+      '☁️ Se condensa en una gotita dentro de una nube',
+      '🌧️ Se junta con otras, pesa y cae como lluvia',
+      '⛰️ Corre por la ladera y vuelve al río (escorrentía)',
+    ], 23);
+    vf(s.querySelector('[data-act="vf-lluvia"]'), '¿Verdadero o falso?', [
+      { a: 'Las nubes están hechas de vapor de agua.', v: false, e: 'El vapor es invisible. Las nubes son gotitas de agua líquida o cristales de hielo.' },
+      { a: 'El vaso frío «suda» porque el jugo se sale por el vidrio.', v: false, e: 'Es vapor del aire que se condensa al tocar el vidrio frío.' },
+      { a: 'En Cartago hay dos temporadas de lluvia al año.', v: true, e: 'Régimen bimodal: marzo-mayo y septiembre-noviembre, por los dos pasos de la ZCIT.' },
+      { a: 'En el trópico, las estaciones las marca más la lluvia que el frío.', v: true, e: 'En Cartago la temperatura media casi no cambia en el año (de 23,7 a 24,9 °C).' },
+    ]);
+    figuraDetalle(s, 'ciclo-agua.html', 'Figura en detalle: el ciclo del agua');
     const st = { v: 4.5, play: false };
 
     // Climograma (Chart.js)
@@ -945,8 +1361,12 @@ const ModoEducativo = (() => {
     const min = serie.reduce((m, x) => (x.oni < (m?.oni ?? Infinity) ? x : m), null);
     const ultimo = serie[serie.length - 1];
     const s = seccion(cuerpo, {
-      id: 'enso', num: 5, icono: '🌊', kicker: 'Océano y atmósfera', titulo: 'El Niño y La Niña',
-      idea: `<p>Normalmente los <b>alisios</b> empujan el agua caliente del Pacífico ecuatorial hacia Asia y frente a Suramérica aflora agua fría. Si los alisios se debilitan, el agua cálida se corre al este: es <b>El Niño</b>. Si se refuerzan, el Pacífico oriental se enfría más: es <b>La Niña</b>.</p>
+      id: 'enso', icono: '🌊', kicker: 'Océano y atmósfera', titulo: 'El Niño y La Niña',
+      cotidiano: [
+        { ico: '🛁', t: 'El agua de la tina empujada', d: 'Si soplas sobre una tina, el agua tibia de encima se amontona al otro lado. Los alisios soplan sobre el Pacífico y amontonan el agua caliente cerca de Asia.' },
+        { ico: '🔁', t: 'Un columpio', d: 'El Pacífico «se columpia» cada pocos años entre caliente (El Niño) y frío (La Niña), pasando por neutral.' },
+      ],
+      idea: `<p>Normalmente los ${pal('alisios', 'vientos constantes que soplan hacia el ecuador desde el noreste y el sureste.')} empujan el agua caliente del Pacífico ecuatorial hacia Asia y frente a Suramérica aflora agua fría. Si los alisios se debilitan, el agua cálida se corre al este: es <b>El Niño</b>. Si se refuerzan, el Pacífico oriental se enfría más: es <b>La Niña</b>.</p>
         <p>En Colombia (IDEAM): <b>El Niño</b> → menos lluvia y más calor (sequías, incendios); <b>La Niña</b> → más lluvia, crecientes y deslizamientos.</p>`,
       formula: `<div class="ed-ecuacion">$$ \\mathrm{ONI}_k = \\frac{1}{3}\\sum_{j=k-1}^{k+1} \\Delta T_{\\text{mar},\\,j} $$</div>
         <ul class="ed-vars"><li>\\(\\Delta T_{\\text{mar},\\,j}\\): anomalía mensual de la temperatura superficial del mar en la región Niño 3.4, en \\(\\mathrm{°C}\\) (media móvil de 3 meses)</li><li>\\(\\mathrm{ONI} \\ge +0{,}5\\ \\mathrm{°C}\\) → El Niño · \\(\\mathrm{ONI} \\le -0{,}5\\ \\mathrm{°C}\\) → La Niña (umbral NOAA)</li><li>Se declara un episodio cuando se sostiene ≥ 5 temporadas seguidas.</li></ul>`,
@@ -965,9 +1385,21 @@ const ModoEducativo = (() => {
           <p class="ed-oni-resumen" data-ed="resumen"></p>
           <p class="ed-nota-sim">${FUENTE.oni}. Rojo ≥ +0,5 °C (El Niño), azul ≤ −0,5 °C (La Niña), gris neutral. Las intensidades (débil…muy fuerte) son una convención de uso común, no oficial de la NOAA.</p>
         </div>`,
+      actividades: `${hueco('vf-enso')}${voltear('Las caras del Pacífico', [
+        { ico: '🔴', t: 'El Niño', frente: 'Pacífico más caliente', dorso: 'Los alisios se debilitan y el agua cálida se corre hacia Suramérica. En Colombia: menos lluvia, más calor, riesgo de sequía e incendios.' },
+        { ico: '🔵', t: 'La Niña', frente: 'Pacífico más frío', dorso: 'Los alisios se refuerzan. En Colombia: más lluvia, crecientes de ríos y deslizamientos.' },
+        { ico: '⚪', t: 'Neutral', frente: 'Ni lo uno ni lo otro', dorso: 'La temperatura del mar está cerca de lo normal: lluvias parecidas a las de siempre.' },
+        { ico: '📏', t: 'Índice ONI', frente: '¿Cómo se sabe?', dorso: 'La NOAA mide cuánto se aleja la temperatura del mar de lo normal. Desde +0,5 °C es El Niño; desde −0,5 °C, La Niña.' },
+      ])}`,
       sabias: max && min
         ? `<p>En la serie del ONI desde ${serie[0].anio}, el valor más alto es <b>${sig(max.oni, 2)} °C</b> (${max.temporada} ${max.anio}) y el más bajo <b>${sig(min.oni, 2)} °C</b> (${min.temporada} ${min.anio}).</p><p>El valor más reciente es <b>${sig(ultimo.oni, 2)} °C</b> (${ultimo.temporada} ${ultimo.anio}): ${clasificar(ultimo.oni).fase}${clasificar(ultimo.oni).intensidad ? ` ${clasificar(ultimo.oni).intensidad}` : ''}. ${fuente(FUENTE.oni)}</p>`
         : '<p>El Niño y La Niña son dos caras del mismo fenómeno acoplado océano–atmósfera: ENOS (El Niño–Oscilación del Sur).</p>',
+      aprendi: [
+        'Los alisios empujan el agua caliente del Pacífico hacia Asia.',
+        'El Niño: el Pacífico se calienta; en Colombia suele llover menos y hacer más calor.',
+        'La Niña: el Pacífico se enfría; en Colombia suele llover más.',
+        'El índice ONI de la NOAA dice en qué fase estamos (umbral ±0,5 °C).',
+      ],
       pregunta: {
         enunciado: 'Si el ONI vale −1,2 °C durante seis temporadas seguidas, ¿qué esperarías en Cartago?',
         opciones: ['Más lluvia, crecientes y riesgo de deslizamientos', 'Sequía y más calor', 'Ningún cambio', 'Más sismos'],
@@ -976,6 +1408,11 @@ const ModoEducativo = (() => {
       },
     });
     const sal = (k) => s.querySelector(`[data-ed="${k}"]`);
+    vf(s.querySelector('[data-act="vf-enso"]'), '¿Verdadero o falso?', [
+      { a: 'El Niño suele traer más lluvia a Colombia.', v: false, e: 'Suele traer menos lluvia y más calor; La Niña trae más lluvia.' },
+      { a: 'El Niño y La Niña empiezan en el océano Pacífico.', v: true, e: 'Son cambios en la temperatura del Pacífico ecuatorial y en los vientos alisios.' },
+      { a: 'El Niño puede causar sismos.', v: false, e: 'No: es un fenómeno del océano y la atmósfera; los sismos vienen de las placas.' },
+    ]);
     const st = { oni: 0, vis: 0 };
 
     // Gráfica de los últimos 120 valores (≈10 años)
@@ -1090,14 +1527,42 @@ const ModoEducativo = (() => {
    * ========================================================================== */
   function seccionSismos(cuerpo, cx) {
     const s = seccion(cuerpo, {
-      id: 'sismos', num: 6, icono: '🌎', kicker: 'Tierra que se mueve', titulo: '¿Qué es un sismo?',
-      idea: `<p>Un sismo es la vibración del terreno cuando las rocas se rompen o deslizan de golpe en una falla. Desde el <b>hipocentro</b> salen ondas: las <b>P</b> (compresión, las más rápidas) y las <b>S</b> (corte, más lentas, no cruzan líquidos). La diferencia de llegada <b>S − P</b> revela la distancia.</p>
-        <p>La <b>magnitud</b> mide la energía en la fuente; la escala es logarítmica: cada grado más libera ≈ <b>31,6 veces</b> más energía. Los sismos <b>no se pueden predecir</b>, pero sí podemos prepararnos.</p>`,
+      id: 'sismos', icono: '🌎', kicker: 'Tierra que se mueve', titulo: '¿Qué es un sismo y qué hago si tiembla?',
+      cotidiano: [
+        { ico: '🪵', t: 'Un palito que se dobla', d: 'Lo doblas… se dobla… se dobla… ¡crac! Al romperse, tu mano vibra. Las rocas hacen lo mismo: aguantan tensión durante años y se rompen de golpe.' },
+        { ico: '💧', t: 'Una piedra en un charco', d: 'Del punto donde cae salen ondas en círculos. Del lugar donde se rompe la roca salen ondas en todas las direcciones.' },
+        { ico: '💡', t: 'Un bombillo', d: 'Tiene una sola potencia, pero alumbra más cerca que lejos. La magnitud es la «potencia» del sismo; la intensidad es cuánto lo sientes donde estás.' },
+      ],
+      idea: `<p>Un <b>sismo</b> (temblor o terremoto) es la sacudida del suelo cuando las rocas, que estaban apretadas, se rompen o se deslizan de golpe en una ${pal('falla', 'grieta grande en las rocas por donde los bloques se pueden mover.')}.</p>
+        <p>El punto bajo tierra donde empieza la ruptura es el ${pal('foco o hipocentro', 'lugar bajo tierra donde se rompe la roca y empieza el sismo.')}; el punto de la superficie justo encima es el ${pal('epicentro', 'punto de la superficie que queda justo encima del foco.')}.</p>
+        <p>Desde el foco viajan ${pal('ondas sísmicas', 'vibraciones que viajan por dentro de la Tierra y por su superficie, como las ondas en el agua.')}. Primero llega la onda <b>P</b> (un golpe suave) y después la <b>S</b> (la sacudida fuerte). Mueve los deslizadores: entre más lejos estás, más tiempo pasa entre las dos.</p>`,
+      teoria: [
+        { ico: '🎯', t: 'Foco y epicentro', html: '<p>El <b>foco</b> está bajo tierra: a pocos km (sismos <b>someros</b>) o a más de 70 km (sismos <b>intermedios</b>, muy comunes bajo el Eje Cafetero). El <b>epicentro</b> es su «sombra» en la superficie: es el punto que muestran los mapas.</p>' },
+        { ico: '〰️', t: 'Tres clases de ondas', html: '<ul><li><b>P</b>: empuja y jala, como un acordeón. Es la más rápida: el primer golpe.</li><li><b>S</b>: sacude de lado, como una cuerda que agitas. Más lenta; no cruza líquidos.</li><li><b>Superficiales</b>: viajan por la superficie y hacen rodar el suelo como olas. Son las más lentas y las que más daño causan.</li></ul>' },
+        { ico: '📏', t: 'Magnitud no es intensidad', html: '<p><b>Magnitud</b>: una sola cifra por sismo; mide la energía que se liberó en el foco. Cada grado más es unas <b>32 veces</b> más energía.</p><p><b>Intensidad</b>: cuánto se sintió y qué daños hubo en <i>cada lugar</i>. Se escribe en números romanos, de I a XII (escala de Mercalli Modificada). Un mismo sismo tiene muchas intensidades.</p>' },
+        { ico: '🔮', t: '¿Se pueden predecir?', html: '<p><b>No.</b> Nadie puede decir el día, la hora, el lugar y la magnitud de un sismo futuro. Desconfía de mensajes en cadena que «anuncian» terremotos.</p><p>Sí se sabe <b>dónde</b> son más probables, y algunos países tienen <b>alertas tempranas</b>: detectan un sismo que ya empezó y avisan segundos antes de que llegue la onda S. No es predecir: es ganarle la carrera a la onda.</p>' },
+        { ico: '🛡️', t: 'Qué hacer: agáchate, cúbrete, sujétate', clase: 'ed-alerta', html: '<ul><li><b>Antes</b>: plan familiar, morral de emergencia, muebles altos asegurados a la pared.</li><li><b>Durante</b>: <b>agáchate</b>, <b>cúbrete</b> la cabeza y el cuello bajo una mesa firme y <b>sujétate</b> hasta que pare. Lejos de ventanas. No corras por escaleras ni uses ascensores.</li><li><b>Después</b>: sal con calma por la ruta de evacuación, ayuda a los heridos, no prendas fósforos si huele a gas e infórmate por canales oficiales. Emergencias: <b>123</b>.</li></ul>' },
+      ],
+      actividades: `${hueco('orden-sismo')}${hueco('vf-sismo')}${voltear('Ondas y medidas: ¿qué es cada una?', [
+        { ico: '🪗', t: 'Onda P', frente: 'La primera en llegar', dorso: 'Comprime y estira la roca en la dirección en que viaja, como un acordeón. Es la más rápida: unos 6 km cada segundo en la corteza.' },
+        { ico: '🪢', t: 'Onda S', frente: 'La sacudida fuerte', dorso: 'Mueve la roca de lado, como una cuerda que agitas. Va a unos 3,5 km/s y no atraviesa líquidos.' },
+        { ico: '🌊', t: 'Ondas superficiales', frente: 'Las que más dañan', dorso: 'Viajan por la superficie y hacen rodar el suelo como olas del mar. Son las más lentas y las más destructivas.' },
+        { ico: '💪', t: 'Magnitud', frente: 'La «potencia» del sismo', dorso: 'Una sola cifra por sismo: la energía liberada en el foco. Cada grado más ≈ 32 veces más energía.' },
+        { ico: '🏠', t: 'Intensidad', frente: '¿Cuánto se sintió aquí?', dorso: 'Lo que se sintió y los daños en cada lugar (I a XII, Mercalli Modificada). Cambia de un pueblo a otro.' },
+      ])}`,
+      aprendi: [
+        'Un sismo es la sacudida que se produce cuando las rocas se rompen de golpe en una falla.',
+        'El foco está bajo tierra; el epicentro es el punto de la superficie justo encima.',
+        'Primero llega la onda P, después la S y al final las superficiales, que más dañan.',
+        'Magnitud: energía del sismo (una cifra). Intensidad: lo que se siente en cada lugar.',
+        'Los sismos no se pueden predecir; sí podemos prepararnos: agáchate, cúbrete y sujétate.',
+      ],
       formula: `<div class="ed-ecuacion">$$ t_S - t_P = d\\left(\\frac{1}{V_S} - \\frac{1}{V_P}\\right) $$</div>
         <ul class="ed-vars"><li>\\(V_P = ${tn(VP, 1)}\\ \\mathrm{km/s}\\), \\(V_S = ${tn(VS, 1)}\\ \\mathrm{km/s}\\) (promedios corticales supuestos); \\(d\\) en km, tiempos en s</li><li>Despejando: \\(d \\approx 8{,}4\\ \\mathrm{km/s}\\cdot\\left(t_S - t_P\\right)\\)</li></ul>
         <div class="ed-ecuacion ed-ec2">$$ \\begin{aligned} \\log_{10} E &= 1{,}5\\,M + 4{,}8 \\\\ \\frac{E(M+1)}{E(M)} &= 10^{1{,}5} \\approx 31{,}6 \\end{aligned} $$</div>
         <ul class="ed-vars"><li>\\(E\\) en julios (\\(\\mathrm{J}\\)); dos grados: \\(10^{3} = 1000\\) veces más energía</li></ul>`,
       sim: `<div class="ed-lienzo-caja"><canvas class="ed-lienzo ed-alto2" role="img" aria-label="Ondas P y S que viajan desde el foco hasta Cartago y el sismograma que registran"></canvas></div>
+        <div class="ed-controles">${barraSim('⏸ Pausar')}</div>
         <div class="ed-controles ed-dos">
           ${deslizador('ed-dist', '📏 Distancia epicentral', 5, 300, 1, 100)}
           ${deslizador('ed-prof', '⬇️ Profundidad del foco', 0, 150, 1, 30)}
@@ -1108,8 +1573,8 @@ const ModoEducativo = (() => {
           <div><small>Llega la onda S</small><b data-ed="ts">—</b></div>
           <div><small>S − P</small><b data-ed="sp">—</b></div>
         </div>`,
-      despues: `${tarjetaPlano('Tiempos de llegada de las ondas P y S', 'Arrastra el punto amarillo para mover a Cartago más cerca o más lejos del foco. La separación vertical entre las dos rectas es \\(t_S - t_P\\), que crece en proporción a la distancia: así se ubican los sismos con tres o más estaciones.')}
-        <div class="ed-rejilla ed-rejilla-b">
+      mas: tarjetaPlano('Tiempos de llegada de las ondas P y S', 'Arrastra el punto amarillo para mover a Cartago más cerca o más lejos del foco. La separación vertical entre las dos rectas es \\(t_S - t_P\\), que crece en proporción a la distancia: así se ubican los sismos con tres o más estaciones.'),
+      despues: `<div class="ed-rejilla ed-rejilla-b">
           <div class="ed-tarjeta">
             <h3>💥 ¿Cuánta energía libera un sismo?</h3>
             <div class="ed-lienzo-caja"><canvas class="ed-lienzo ed-bajo" role="img" aria-label="Esferas cuyo volumen es proporcional a la energía de sismos de magnitud M−2, M−1 y M"></canvas></div>
@@ -1119,7 +1584,7 @@ const ModoEducativo = (() => {
               <div><small>Equivale a</small><b data-ed="tnt">—</b></div>
               <div><small>Frente a M − 1</small><b>× ${num(10 ** 1.5, 1)}</b></div>
             </div>
-            <p class="ed-nota-sim">El <b>volumen</b> de cada esfera es proporcional a la energía (\\(r \\propto E^{1/3}\\)): de una a la siguiente el volumen crece \\(\\times 31{,}6\\) y el radio \\(\\times 10^{0{,}5} \\approx 3{,}16\\). 1 t de TNT = 4,184 × 10⁹ J.</p>
+            <p class="ed-nota-sim">El <b>tamaño</b> (volumen) de cada esfera representa la energía: de una a la siguiente el volumen crece unas 31,6 veces. 1 t de TNT = 4,184 × 10⁹ J (julios).</p>
           </div>
           <div class="ed-tarjeta">
             <h3>📍 Sismos alrededor de Cartago <span class="ed-etq-dato">dato real</span></h3>
@@ -1137,7 +1602,25 @@ const ModoEducativo = (() => {
       },
     });
     const sal = (k) => s.querySelector(`[data-ed="${k}"]`);
-    const st = { x: 100, z: 30, tau: 0, M: 6, Mvis: 6 };
+    ordenar(s.querySelector('[data-act="orden-sismo"]'), 'Si tiembla, ¿en qué orden actúo?', 'Pon los pasos en orden, de lo primero (1) a lo último (6).', [
+      '🎒 Antes: preparo con mi familia un plan y un morral de emergencia',
+      '⬇️ Siento que tiembla: me AGACHO',
+      '🪑 Me CUBRO la cabeza y el cuello bajo una mesa firme',
+      '✊ Me SUJETO de la mesa hasta que pare la sacudida',
+      '🚶 Cuando para, salgo con calma por la ruta de evacuación',
+      '📍 Voy al punto de encuentro y sigo las indicaciones oficiales',
+    ], 17);
+    vf(s.querySelector('[data-act="vf-sismo"]'), '¿Mito o realidad?', [
+      { a: 'Hay un «clima de terremoto»: cuando hace mucho calor, va a temblar.', v: false, e: 'Los sismos nacen a kilómetros bajo tierra; el clima no los causa ni los anuncia.' },
+      { a: 'La onda P siempre llega antes que la onda S.', v: true, e: 'Es más rápida (unos 6 km/s contra 3,5 km/s de la S).' },
+      { a: 'Un sismo de magnitud 6 libera el doble de energía que uno de magnitud 3.', v: false, e: 'Cada grado multiplica la energía por unas 32 veces: de 3 a 6 son unas 31 600 veces más.' },
+      { a: 'Un mismo sismo puede sentirse fuerte en Cartago y suave en Bogotá.', v: true, e: 'La magnitud es una sola, pero la intensidad cambia según la distancia y el suelo de cada lugar.' },
+      { a: 'Durante la sacudida lo mejor es bajar corriendo por las escaleras.', v: false, e: 'Correr durante el sismo causa caídas y golpes. Agáchate, cúbrete y sujétate; sal cuando pare.' },
+    ], ['✔ Realidad', '✘ Mito']);
+    figuraDetalle(s, 'sismografo.html', 'Figura en detalle: el sismógrafo');
+    const st = { x: 100, z: 30, tau: 0, M: 6, Mvis: 6, play: true };
+    botonPlay(sal('play'), st, '▶ Reproducir');
+    sal('reiniciar').onclick = () => { st.tau = 0; };
 
     const geom = () => { const d = Math.hypot(st.x, st.z); return { d, tp: d / VP, ts: d / VS, sp: F.sMenosP(d) }; };
     const actOndas = () => {
@@ -1179,54 +1662,94 @@ const ModoEducativo = (() => {
     // ---- Animación de ondas P y S + sismograma ----
     animarLienzo(cx, s.querySelector('.ed-sim canvas'), (g, w, h, t, dt) => {
       const k = geom(), Tmax = k.ts * 1.35 + 2;
-      st.tau += dt * (Tmax / 6.5);                      // el recorrido completo dura ≈ 6,5 s reales
+      if (st.play !== false) st.tau += dt * (Tmax / 6.5);   // el recorrido completo dura ≈ 6,5 s reales
       if (st.tau > Tmax + Tmax * 0.25) st.tau = 0;      // pausa breve y repite
       const tau = Math.min(st.tau, Tmax);
       const arriba = h * 0.6, sup = 40, m = 36;
       const kmPx = Math.min((w - 2 * m) / Math.max(st.x, 20), (arriba - sup - 16) / Math.max(st.z, 10));
       const fx = m, fy = sup + st.z * kmPx, ex = fx, sx = fx + st.x * kmPx;
-      // Corte del terreno
-      const tierra = g.createLinearGradient(0, sup, 0, arriba);
-      tierra.addColorStop(0, '#6b4f2c'); tierra.addColorStop(0.4, '#4a3a26'); tierra.addColorStop(1, '#2b2118');
-      g.fillStyle = '#16314a'; g.fillRect(0, 0, w, sup);
-      g.fillStyle = tierra; g.fillRect(0, sup, w, arriba - sup);
-      g.fillStyle = '#3f7a4b'; g.fillRect(0, sup - 4, w, 4);
-      // Frentes de onda (solo bajo la superficie)
+      // Corte del terreno: cielo nocturno, estratos con luz desde arriba y textura de roca
+      const cieloS = g.createLinearGradient(0, 0, 0, sup); cieloS.addColorStop(0, '#081929'); cieloS.addColorStop(1, '#17334a');
+      g.fillStyle = cieloS; g.fillRect(0, 0, w, sup);
+      const est = st.play ? `▶ t = ${num(tau, 1)} s` : `⏸ en pausa · t = ${num(tau, 1)} s`;
+      if (est !== st.ultEst) { sal('estado').textContent = est; st.ultEst = est; }
+      const capas = [['#7a5a33', '#5f4427'], ['#5a4127', '#47331f'], ['#46301d', '#382617'], ['#33231a', '#241812']];
+      capas.forEach(([c0, c1], i) => {
+        const y0 = lerp(sup, arriba, i / capas.length), y1 = lerp(sup, arriba, (i + 1) / capas.length);
+        const gr = g.createLinearGradient(0, y0, 0, y1); gr.addColorStop(0, c0); gr.addColorStop(1, c1);
+        g.fillStyle = gr; g.beginPath(); g.moveTo(0, y0 + (i ? 4 * Math.sin(i * 2) : 0));
+        for (let x = 0; x <= w; x += 12) g.lineTo(x, y0 + (i ? 4 * Math.sin(x / 47 + i * 2) : 0));
+        g.lineTo(w, y1 + 4); g.lineTo(0, y1 + 4); g.closePath(); g.fill();
+      });
+      g.fillStyle = 'rgba(255,255,255,0.04)';
+      for (let i = 0; i < 70; i++) { const x = (i * 97.3) % w, y = sup + ((i * 53.7) % (arriba - sup)); g.fillRect(x, y, 2, 1.4); }
+      const pasto = g.createLinearGradient(0, sup - 5, 0, sup + 2); pasto.addColorStop(0, '#5fae6b'); pasto.addColorStop(1, '#2f6b3d');
+      g.fillStyle = pasto; g.fillRect(0, sup - 5, w, 6);
+      // Frentes de onda con brillo (solo bajo la superficie)
       g.save(); g.beginPath(); g.rect(0, sup, w, arriba - sup); g.clip();
-      const frente = (r, color, ancho) => { if (r <= 0) return; g.strokeStyle = color; g.lineWidth = ancho; g.beginPath(); g.arc(fx, fy, r * kmPx, 0, Math.PI * 2); g.stroke(); };
-      frente(VP * tau, 'rgba(56,189,248,0.95)', 2.5); frente(VP * tau - 4, 'rgba(56,189,248,0.3)', 6);
-      frente(VS * tau, 'rgba(249,115,22,0.95)', 3); frente(VS * tau - 3, 'rgba(249,115,22,0.3)', 7);
+      const frente = (r, color, ancho, brillo) => {
+        if (r <= 0) return;
+        g.save(); g.shadowColor = brillo; g.shadowBlur = 12; g.strokeStyle = color; g.lineWidth = ancho;
+        g.beginPath(); g.arc(fx, fy, r * kmPx, 0, Math.PI * 2); g.stroke(); g.restore();
+      };
+      frente(VP * tau, 'rgba(121,207,255,0.95)', 2.5, 'rgba(121,207,255,0.9)'); frente(VP * tau - 4, 'rgba(121,207,255,0.25)', 7, 'transparent');
+      frente(VS * tau, 'rgba(251,146,60,0.95)', 3, 'rgba(251,146,60,0.9)'); frente(VS * tau - 3, 'rgba(251,146,60,0.25)', 8, 'transparent');
       g.restore();
-      // Foco, epicentro y estación
-      g.fillStyle = '#fde047'; g.beginPath(); g.arc(fx, fy, 6, 0, Math.PI * 2); g.fill();
-      texto(g, `foco (${num(st.z, 0)} km)`, fx + 9, fy + 2, { tam: 10.5, peso: 700, sombra: true, color: '#fef08a' });
-      g.fillStyle = '#fde047'; g.beginPath(); g.moveTo(ex, sup - 4); g.lineTo(ex - 6, sup - 14); g.lineTo(ex + 6, sup - 14); g.fill();
-      texto(g, 'epicentro', ex, sup - 22, { tam: 10, alinear: 'center', color: '#fef08a' });
+      // Foco que brilla al romperse la roca
+      const pulso = 0.6 + 0.4 * Math.exp(-tau * 0.8);
+      const brilloF = g.createRadialGradient(fx, fy, 0, fx, fy, 22);
+      brilloF.addColorStop(0, `rgba(255,244,214,${pulso})`); brilloF.addColorStop(0.35, `rgba(255,202,128,${0.7 * pulso})`); brilloF.addColorStop(1, 'rgba(255,202,128,0)');
+      g.fillStyle = brilloF; g.beginPath(); g.arc(fx, fy, 22, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#ffca80'; g.beginPath(); g.arc(fx, fy, 5, 0, Math.PI * 2); g.fill();
+      halo(g, `foco (${num(st.z, 0)} km)`, fx + 12, fy + 2, { tam: 10.5, peso: 800, color: '#ffe0b0', w });
+      g.fillStyle = '#ffca80'; g.beginPath(); g.moveTo(ex, sup - 5); g.lineTo(ex - 6, sup - 15); g.lineTo(ex + 6, sup - 15); g.fill();
+      halo(g, 'epicentro', ex, sup - 23, { tam: 10, color: '#ffe0b0', alinear: 'center', w });
       g.strokeStyle = 'rgba(255,255,255,0.35)'; g.setLineDash([3, 4]); g.beginPath(); g.moveTo(fx, fy); g.lineTo(sx, sup); g.stroke(); g.setLineDash([]);
+      // Casa de Cartago con sombra; tiembla al llegar las ondas
       const temblor = tau >= k.ts ? 3 * Math.exp(-(tau - k.ts) * 0.6) * Math.sin(t * 60) : tau >= k.tp ? 1 * Math.sin(t * 70) : 0;
-      g.fillStyle = '#e2e8f0'; g.fillRect(sx - 9 + temblor, sup - 16, 18, 12);
-      g.fillStyle = '#b45309'; g.beginPath(); g.moveTo(sx - 11 + temblor, sup - 16); g.lineTo(sx + temblor, sup - 25); g.lineTo(sx + 11 + temblor, sup - 16); g.fill();
-      texto(g, 'Cartago', sx, sup - 33, { tam: 11, peso: 800, alinear: 'center', color: '#fde68a', sombra: true });
-      texto(g, `${num(k.d, 0)} km`, (fx + sx) / 2 + 6, (fy + sup) / 2 - 6, { tam: 10, color: '#e2e8f0', sombra: true });
-      texto(g, '● P', w - 90, 14, { tam: 11, peso: 800, color: '#38bdf8' });
-      texto(g, '● S', w - 50, 14, { tam: 11, peso: 800, color: '#fb923c' });
-      texto(g, `t = ${num(tau, 1)} s`, 10, 14, { tam: 11, peso: 700, color: '#e2e8f0' });
+      sombraSuelo(g, sx + 3, sup - 4, 16, 3, 0.55);
+      const muro = g.createLinearGradient(sx - 9, 0, sx + 9, 0); muro.addColorStop(0, '#f8fafc'); muro.addColorStop(1, '#cbd5e1');
+      g.fillStyle = muro; g.fillRect(sx - 9 + temblor, sup - 17, 18, 12);
+      g.fillStyle = '#c2410c'; g.beginPath(); g.moveTo(sx - 11 + temblor, sup - 17); g.lineTo(sx + temblor, sup - 26); g.lineTo(sx + 11 + temblor, sup - 17); g.fill();
+      g.fillStyle = '#ffca80'; g.fillRect(sx - 3 + temblor, sup - 13, 4, 4);
+      halo(g, 'Cartago', sx, sup - 34, { tam: 11, peso: 800, alinear: 'center', color: '#ffca80', w });
+      halo(g, `${num(k.d, 0)} km`, (fx + sx) / 2 + 6, (fy + sup) / 2 - 8, { tam: 10, color: '#e8f1f8', w });
+      const corto = w < 480;
+      const anS = halo(g, corto ? '● S' : '● onda S (lenta)', w - 10, arriba - 12, { tam: 10.5, peso: 800, color: '#fb923c', alinear: 'right' });
+      halo(g, corto ? '● P' : '● onda P (rápida)', w - 24 - anS, arriba - 12, { tam: 10.5, peso: 800, color: '#38bdf8', alinear: 'right' });
       // ---- Sismograma ----
       const g0 = arriba + 10, g1 = h - 18, gm = (g0 + g1) / 2, X = (tt) => lerp(40, w - 14, tt / Tmax);
-      g.fillStyle = '#0b1220'; g.fillRect(0, arriba, w, h - arriba);
-      g.fillStyle = '#f8fafc'; g.fillRect(36, g0, w - 46, g1 - g0);
-      g.strokeStyle = 'rgba(15,23,42,0.08)';
+      // Sismógrafo de tambor: cilindro de papel con luz desde arriba, tapas metálicas y plumilla
+      const fondoB = g.createLinearGradient(0, arriba, 0, h); fondoB.addColorStop(0, '#081929'); fondoB.addColorStop(1, '#020912');
+      g.fillStyle = fondoB; g.fillRect(0, arriba, w, h - arriba);
+      sombraSuelo(g, (36 + w - 10) / 2, g1 + 9, (w - 46) / 2, 7, 0.55);
+      const tambor = g.createLinearGradient(0, g0 - 5, 0, g1 + 5);
+      tambor.addColorStop(0, '#8f9aa6'); tambor.addColorStop(0.14, '#e6ebf0'); tambor.addColorStop(0.42, '#ffffff'); tambor.addColorStop(0.86, '#d9e0e7'); tambor.addColorStop(1, '#7d8894');
+      g.fillStyle = tambor; g.beginPath(); g.roundRect ? g.roundRect(36, g0 - 5, w - 46, g1 - g0 + 10, 9) : g.rect(36, g0 - 5, w - 46, g1 - g0 + 10); g.fill();
+      [36, w - 10].forEach((xt) => {
+        const tapa = g.createLinearGradient(xt - 6, 0, xt + 6, 0); tapa.addColorStop(0, '#475569'); tapa.addColorStop(0.5, '#cbd5e1'); tapa.addColorStop(1, '#334155');
+        g.fillStyle = tapa; g.beginPath(); g.ellipse(xt, (g0 + g1) / 2, 6, (g1 - g0) / 2 + 6, 0, 0, Math.PI * 2); g.fill();
+      });
+      g.strokeStyle = 'rgba(15,23,42,0.07)'; g.lineWidth = 1;
       for (let tt = 0; tt <= Tmax; tt += 5) { g.beginPath(); g.moveTo(X(tt), g0); g.lineTo(X(tt), g1); g.stroke(); }
-      texto(g, 'sismograma', 4, g0 + 6, { tam: 9, color: '#94a3b8' });
-      g.strokeStyle = '#0f172a'; g.lineWidth = 1.2; g.beginPath();
+      for (let r = 1; r < 6; r++) { const y = lerp(g0, g1, r / 6); g.beginPath(); g.moveTo(40, y); g.lineTo(w - 14, y); g.stroke(); }
+      halo(g, 'sismógrafo de tambor', w / 2, h - 9, { tam: 9.5, color: '#94a3b8', alinear: 'center', w });
+      g.strokeStyle = '#0f172a'; g.lineWidth = 1.3; g.beginPath();
       const A = (g1 - g0) * 0.42;
+      let yPluma = gm;
       for (let tt = 0; tt <= tau; tt += Tmax / 900) {
         let y = 0.03 * Math.sin(tt * 37) * Math.sin(tt * 5.3);
         if (tt >= k.tp) y += 0.28 * Math.exp(-(tt - k.tp) * 0.5) * Math.sin((tt - k.tp) * 25);
         if (tt >= k.ts) y += 0.95 * Math.exp(-(tt - k.ts) * 0.3) * Math.sin((tt - k.ts) * 13) * Math.min(1, (tt - k.ts) * 3);
-        tt ? g.lineTo(X(tt), gm - y * A) : g.moveTo(X(tt), gm - y * A);
+        yPluma = gm - y * A;
+        tt ? g.lineTo(X(tt), yPluma) : g.moveTo(X(tt), yPluma);
       }
       g.stroke();
+      // Plumilla: brazo desde el soporte superior hasta la punta que escribe
+      const xp = X(tau);
+      g.strokeStyle = '#94a3b8'; g.lineWidth = 3; g.beginPath(); g.moveTo(40, arriba + 3); g.lineTo(w - 14, arriba + 3); g.stroke();
+      g.strokeStyle = '#cbd5e1'; g.lineWidth = 2; g.beginPath(); g.moveTo(Math.min(w - 16, xp + 26), arriba + 3); g.lineTo(xp, yPluma); g.stroke();
+      g.fillStyle = '#dc2626'; g.beginPath(); g.arc(xp, yPluma, 3, 0, Math.PI * 2); g.fill();
       const marca = (tt, et, c) => { g.strokeStyle = c; g.lineWidth = 1.5; g.beginPath(); g.moveTo(X(tt), g0); g.lineTo(X(tt), g1); g.stroke(); texto(g, et, X(tt) + 3, g0 + 8, { tam: 10, peso: 800, color: c }); };
       if (tau >= k.tp) marca(k.tp, 'P', '#0284c7');
       if (tau >= k.ts) {
@@ -1410,13 +1933,21 @@ const ModoEducativo = (() => {
     ['Hipocentro y epicentro', 'Punto bajo tierra donde empieza la ruptura, y el punto de la superficie justo encima.'],
     ['Ondas P y S', 'Ondas sísmicas de compresión (rápidas) y de corte (más lentas, no cruzan líquidos).'],
     ['Magnitud e intensidad', 'Magnitud: energía en la fuente (una cifra por sismo). Intensidad: efectos en cada lugar.'],
+    ['Ondas superficiales', 'Ondas sísmicas que viajan por la superficie; son las más lentas y las que más daño causan.'],
+    ['Placa tectónica', 'Pedazo enorme de la capa rígida de la Tierra que se mueve unos centímetros al año.'],
+    ['Subducción', 'Hundimiento de una placa bajo otra; frente a Colombia, la de Nazca bajo la Suramericana.'],
+    ['Magma y lahar', 'Magma: roca derretida bajo tierra. Lahar: flujo de lodo y rocas que baja por los ríos desde un volcán.'],
+    ['Brisa de valle y de montaña', 'De día el aire sube por las laderas calientes; de noche baja porque se enfría y pesa más.'],
+    ['Vendaval', 'Ráfagas fuertes y cortas que salen de una nube de tormenta.'],
+    ['Tiempo y clima', 'Tiempo: lo que pasa hoy. Clima: el promedio de al menos 30 años (Organización Meteorológica Mundial).'],
+    ['Pisos térmicos', 'Franjas de la montaña con clima parecido según la altura: cálido, templado, frío, páramo y nieves.'],
   ];
   function seccionFuentes(cuerpo) {
     const s = document.createElement('section');
     s.id = 'educativo-fuentes';
     s.className = 'ed-sec ed-t-fuentes';
     s.innerHTML = `
-      <header class="ed-sec-cab"><span class="ed-num" aria-hidden="true">7</span><div><p class="ed-kicker">📚 Para saber más</p><h2>Glosario y fuentes</h2></div></header>
+      <header class="ed-sec-cab"><span class="ed-num" aria-hidden="true">${numDe('fuentes')}</span><div><p class="ed-kicker">📚 Para saber más</p><h2>Glosario y fuentes</h2></div></header>
       <div class="ed-rejilla ed-rejilla-b">
         <details class="ed-tarjeta ed-plegable" open><summary>📖 Glosario</summary>
           <dl class="ed-glosario">${GLOSARIO.map(([t, d]) => `<dt>${t}</dt><dd>${d}</dd>`).join('')}</dl>
@@ -1430,6 +1961,11 @@ const ModoEducativo = (() => {
             <li>${FUENTE.oni}: serie trimestral desde 1950; umbral ±0,5 °C.</li>
             <li>${FUENTE.sismos}.</li>
             <li>${FUENTE.clima}: valores «ahora» de Cartago.</li>
+            <li>IPCC (2021), Sexto Informe de Evaluación (AR6), Grupo de Trabajo I, Resumen para responsables de políticas: calentamiento de la superficie global de unos 1,1 °C en 2011-2020 frente a 1850-1900.</li>
+            <li>Dziewonski, A. M. y Anderson, D. L. (1981), «Preliminary Reference Earth Model» (PREM): capas internas de la Tierra.</li>
+            <li>Organización Meteorológica Mundial: el clima se describe con promedios de 30 años (normales climatológicas).</li>
+            <li>Placa de Nazca: unos 5–6 cm/año frente a Colombia (orden de magnitud medido con GPS) y 100–150 km de profundidad bajo el Eje Cafetero (como en el modo Científico).</li>
+            <li>Volcanes y alertas: Servicio Geológico Colombiano (SGC). Recomendaciones ante sismos («agáchate, cúbrete, sujétate»): gestión del riesgo de desastres.</li>
             <li>Altitudes de referencia: cabecera de Cartago ≈ 917 m y cumbre del Nevado del Ruiz ≈ 5 321 m (valores de referencia del material de física del curso).</li>
             <li>Fórmulas: atmósfera isoterma (H ≈ 8 km); gradiente de 6,5 °C/km de la atmósfera estándar; Magnus (a = 17,62; b = 243,12 °C); Espy (125 m/°C); \\(\\log_{10}E = 1{,}5\\,M + 4{,}8\\); \\(V_P = 6{,}0\\) y \\(V_S = 3{,}5\\ \\mathrm{km/s}\\).</li>
           </ul>
@@ -1440,20 +1976,702 @@ const ModoEducativo = (() => {
   }
 
   /* ==========================================================================
+   * SECCIÓN — VIENTOS: brisas del valle, alisios y vendavales
+   * ========================================================================== */
+  function seccionVientos(cuerpo, cx) {
+    const s = seccion(cuerpo, {
+      id: 'vientos', icono: '🌬️', kicker: 'Aire en movimiento', titulo: 'Vientos: el aire que va de donde sobra a donde falta',
+      cotidiano: [
+        { ico: '🎈', t: 'Un globo que se desinfla', d: 'Adentro el aire está apretado (alta presión); afuera, menos. Al soltarlo, el aire sale disparado: eso es viento.' },
+        { ico: '🚌', t: 'Una buseta llena que abre la puerta', d: 'La gente sale del bus apretado hacia el andén vacío. El aire hace igual: va de donde hay más a donde hay menos.' },
+        { ico: '🧊', t: 'La puerta de la nevera', d: 'Al abrirla sientes en los pies el aire frío que sale: el aire frío es más pesado y baja; el caliente sube.' },
+      ],
+      idea: `<p>El aire pesa y empuja: eso es la ${pal('presión', 'el empuje del aire sobre cada pedacito de superficie. Se mide con un barómetro, en hectopascales (hPa).')}. Donde el aire está más apretado hay <b>alta presión</b>; donde está más suelto, <b>baja presión</b>.</p>
+        <p>El <b>viento</b> es aire que se mueve de la alta a la baja presión. ¿Y qué crea esas diferencias? <b>El Sol</b>: calienta unas zonas más que otras; el aire caliente se expande y sube, y el de al lado corre a ocupar su lugar.</p>
+        <p>En Cartago lo vemos cada día: de día el aire <b>sube</b> por las laderas de las cordilleras (${pal('brisa de valle', 'viento suave que de día sube desde el valle por las laderas calentadas por el Sol.')}) y de noche <b>baja</b> (${pal('brisa de montaña', 'viento que de noche baja por las laderas porque el aire de arriba se enfría y pesa más.')}). Mueve la hora y mira la estación meteorológica.</p>`,
+      sim: `<div class="ed-lienzo-caja"><canvas class="ed-lienzo ed-alto2" role="img" aria-label="Corte del valle del Cauca entre las cordilleras: de día el aire sube por las laderas y de noche baja; una estación con veleta y anemómetro muestra el viento"></canvas></div>
+        <div class="ed-controles">
+          ${barraSim('▶ Animar el día')}
+          ${deslizador('ed-vi-hora', '🕒 Hora del día', 0, 24, 0.25, 14)}
+        </div>
+        <div class="ed-lecturas ed-l4">
+          <div><small>Hora</small><b data-ed="hora">—</b></div>
+          <div><small>Brisa</small><b data-ed="brisa">—</b></div>
+          <div><small>Veleta: viene del</small><b data-ed="dir">—</b></div>
+          <div><small>Anemómetro (esquema)</small><b data-ed="fuerza">—</b></div>
+        </div>
+        <p class="ed-nota-sim">Esquema cualitativo de la circulación de valle y montaña: muestra el sentido del viento y cuándo es más fuerte, no velocidades medidas. La veleta señala <b>de dónde viene</b> el viento (así se nombran los vientos).</p>`,
+      teoria: [
+        { ico: '⬆️', t: 'Alta y baja presión', html: '<p>En el pronóstico verás una <b>A</b> (alta presión: aire que baja, cielo despejado) y una <b>B</b> (baja presión: aire que sube, nubes y lluvia). El viento corre de la A hacia la B; entre más grande la diferencia, más fuerte sopla.</p>' },
+        { ico: '⛰️', t: 'Brisas del valle del Cauca', html: '<p><b>De día</b> el Sol calienta las laderas de las cordilleras Occidental y Central; el aire pegado a ellas se calienta, sube y arrastra aire del valle: la <b>brisa de valle</b>. Arriba se forman cúmulos por la tarde.</p><p><b>De noche</b> las laderas se enfrían rápido; el aire frío, más pesado, <b>baja</b> hacia el valle: la <b>brisa de montaña</b>. Al amanecer puede dejar neblina abajo.</p>' },
+        { ico: '🌐', t: 'Los vientos alisios', html: '<p>Son vientos constantes que soplan hacia el ecuador: del <b>noreste</b> en el hemisferio norte y del <b>sureste</b> en el sur. Por el giro de la Tierra no van rectos sino desviados hacia el oeste.</p><p>Donde se encuentran, el aire sube y hay tormentas: la <b>ZCIT</b>, que trae nuestras dos temporadas de lluvia.</p>' },
+        { ico: '🌪️', t: 'Vendavales', clase: 'ed-alerta', html: '<p>Son ráfagas fuertes y cortas que salen de una nube de tormenta: el aire frío cae de golpe y se riega por el suelo. Pueden tumbar árboles y levantar techos.</p><p><b>Qué hacer:</b> entrar a un lugar firme, alejarse de árboles, vallas y cables, y asegurar tejas y objetos sueltos antes de la temporada de lluvias.</p>' },
+        { ico: '🧭', t: 'Cómo se mide el viento', html: '<ul><li><b>Veleta</b>: gira y apunta hacia <i>de dónde viene</i> el viento. «Viento del norte» es el que viene del norte.</li><li><b>Anemómetro</b>: unas cazoletas que giran más rápido cuando el viento es más fuerte.</li><li>El IDEAM tiene estaciones automáticas con estos instrumentos en todo el país.</li></ul>', clase: 'ed-dato' },
+      ],
+      actividades: `${hueco('qp-viento')}${hueco('vf-viento')}${voltear('Tarjetas del viento', [
+        { ico: '🅰️', t: 'Alta presión', frente: '¿Qué tiempo trae?', dorso: 'Aire que baja y se calienta: casi siempre cielo despejado y poco viento.' },
+        { ico: '🅱️', t: 'Baja presión', frente: '¿Qué tiempo trae?', dorso: 'Aire que sube, se enfría y forma nubes: lluvias y vientos que llegan desde los lados.' },
+        { ico: '☀️', t: 'Brisa de valle', frente: '¿Cuándo y hacia dónde?', dorso: 'De día, del valle hacia arriba por las laderas calientes. Más fuerte en la tarde.' },
+        { ico: '🌙', t: 'Brisa de montaña', frente: '¿Cuándo y hacia dónde?', dorso: 'De noche, de las montañas hacia abajo: el aire frío pesa más y baja al valle.' },
+        { ico: '🌐', t: 'Alisios', frente: '¿De dónde vienen?', dorso: 'Del noreste y del sureste, hacia el ecuador. Se encuentran en la ZCIT.' },
+        { ico: '🌪️', t: 'Vendaval', frente: '¿Qué lo produce?', dorso: 'El aire frío que cae de golpe desde una nube de tormenta y se riega con fuerza por el suelo.' },
+      ])}`,
+      sabias: '<p>Los vientos se nombran por el lugar <b>de donde vienen</b>: un «viento del occidente» sopla desde el occidente hacia el oriente. Por eso la veleta apunta contra el viento.</p><p>El aire caliente sube porque se <b>expande</b> y queda más liviano que el aire de alrededor, como el aire caliente de un globo de feria.</p>',
+      pregunta: {
+        enunciado: 'Son las 3 de la tarde en Cartago y el Sol calienta fuerte las laderas. ¿Hacia dónde sopla la brisa?',
+        opciones: ['Baja de las montañas al valle', 'Sube del valle por las laderas', 'No hay viento', 'Gira en círculos sobre la ciudad'],
+        correcta: 1,
+        explicacion: 'De día las laderas se calientan, el aire pegado a ellas sube y arrastra aire del valle: es la brisa de valle.',
+      },
+      aprendi: [
+        'El aire pesa y empuja: eso es la presión atmosférica.',
+        'El viento va de la alta presión a la baja presión.',
+        'El Sol crea las diferencias de presión al calentar unas zonas más que otras.',
+        'En el valle del Cauca, de día la brisa sube por las laderas y de noche baja.',
+        'Los alisios se encuentran en la ZCIT; los vendavales salen de nubes de tormenta.',
+      ],
+    });
+    const sal = (k) => s.querySelector(`[data-ed="${k}"]`);
+
+    // ---- «¿Qué pasaría si…?»: diferencia de presión → viento (esquema cualitativo) ----
+    const qp = s.querySelector('[data-act="qp-viento"]');
+    qp.innerHTML = `<h4>🎚️ ¿Qué pasaría si… aumenta la diferencia de presión?</h4>
+      <p class="ed-act-ayuda">Mueve el deslizador: compara dos lugares cercanos (esquema cualitativo, sin cifras reales).</p>
+      ${deslizador('ed-vi-dp', '↔️ Diferencia de presión', 0, 10, 1, 3)}
+      <div class="ed-qp-escena" aria-hidden="true"><span class="ed-qp-a">A<small>alta</small></span><span class="ed-qp-flechas" data-ed="qpf"></span><span class="ed-qp-b">B<small>baja</small></span></div>
+      <p class="ed-calc-res" data-ed="qpt" aria-live="polite"></p>`;
+    conectar(qp, 'ed-vi-dp', (v) => ['ninguna', 'muy pequeña', 'muy pequeña', 'pequeña', 'pequeña', 'mediana', 'mediana', 'grande', 'grande', 'muy grande', 'enorme'][Math.round(v)], (v) => {
+      const n = Math.round(v);
+      qp.querySelector('[data-ed="qpf"]').textContent = n ? '➜'.repeat(Math.ceil(n / 2)) : '·';
+      qp.querySelector('[data-ed="qpf"]').style.setProperty('--ed-vel', `${Math.max(0.25, 2.2 - n * 0.2)}s`);
+      qp.querySelector('[data-ed="qpt"]').innerHTML = n === 0 ? 'Sin diferencia de presión <b>no hay viento</b>: el aire queda quieto.'
+        : n <= 4 ? '<b>Brisa suave</b>: se mueven las hojas y el humo se inclina.'
+          : n <= 7 ? '<b>Viento fuerte</b>: se mueven ramas grandes; cuesta caminar contra él.'
+            : '<b>Ventarrón</b>: como en un vendaval; puede tumbar árboles y levantar tejas.';
+    });
+    vf(s.querySelector('[data-act="vf-viento"]'), '¿Verdadero o falso?', [
+      { a: 'El viento va de la baja presión hacia la alta presión.', v: false, e: 'Al revés: va de donde el aire está más apretado (alta) a donde está más suelto (baja).' },
+      { a: 'El aire caliente sube porque queda más liviano que el aire que lo rodea.', v: true, e: 'Al calentarse se expande: el mismo aire ocupa más espacio y «flota».' },
+      { a: 'Un «viento del norte» sopla hacia el norte.', v: false, e: 'Los vientos se nombran por donde vienen: el viento del norte sopla desde el norte.' },
+      { a: 'De noche, en el valle del Cauca, el aire frío baja por las laderas.', v: true, e: 'Es la brisa de montaña: el aire frío pesa más y baja.' },
+    ]);
+
+    // ---- Simulación: valle del Cauca con estación meteorológica ----
+    const st = { h: 14, play: false, ang: 0, veleta: 0, b: 0 };
+    const rnd = azar(29);
+    const polvo = Array.from({ length: 50 }, () => [rnd(), rnd() * 0.45, rnd()]);
+    const parts = Array.from({ length: 90 }, () => ({ lado: rnd() < 0.5 ? -1 : 1, s: rnd(), capa: rnd() < 0.72 ? 0 : 1, v: 0.6 + rnd() * 0.6, tr: [] }));
+    const cumbres = [0.12, 0.9];
+    /** Brisa (esquema): + de día (sube la ladera), − de noche (baja); máxima hacia las 3 p. m. */
+    const brisa = (h) => Math.sin((2 * Math.PI * (h - 9)) / 24);
+    let ultEst = '';
+    const pintarPlay = botonPlay(sal('play'), st, '▶ Animar el día');
+    const hora = conectar(s, 'ed-vi-hora', horaTexto, (h) => {
+      st.h = h; const b = brisa(h);
+      sal('hora').textContent = horaTexto(h);
+      sal('brisa').textContent = Math.abs(b) < 0.15 ? '🔄 cambiando' : b > 0 ? '☀️ de valle (sube)' : '🌙 de montaña (baja)';
+      sal('dir').textContent = Math.abs(b) < 0.15 ? 'variable' : b > 0 ? 'occidente (valle)' : 'oriente (montaña)';
+      sal('fuerza').textContent = Math.abs(b) < 0.15 ? 'casi en calma' : Math.abs(b) < 0.6 ? 'suave' : 'moderada';
+    });
+    sal('reiniciar').onclick = () => { st.play = false; pintarPlay(); hora.fijar(6); };
+
+    animarLienzo(cx, s.querySelector('.ed-sim canvas'), (g, w, h, t, dt) => {
+      if (st.play) hora.fijar((st.h + dt * 1.2) % 24);
+      const hh = st.h;
+      st.b = seguir(st.b, brisa(hh), dt, 3);
+      const v = st.b;
+      const luz = clamp(Math.sin((Math.PI * (hh - 6)) / 12), 0, 1);
+      const mez = (a, c) => a.map((x, i) => Math.round(lerp(x, c[i], luz)));
+      // Cielo: noche azul (#020912 → #17334a) que se aclara de día
+      const cielo = g.createLinearGradient(0, 0, 0, h);
+      cielo.addColorStop(0, `rgb(${mez([2, 9, 18], [40, 110, 180])})`); cielo.addColorStop(0.7, `rgb(${mez([23, 51, 74], [150, 205, 240])})`); cielo.addColorStop(1, `rgb(${mez([8, 25, 41], [190, 225, 245])})`);
+      g.fillStyle = cielo; g.fillRect(0, 0, w, h);
+      if (luz < 0.4) polvo.forEach(([x, y, f]) => { g.fillStyle = `rgba(220,235,255,${(0.4 - luz) * (0.5 + 0.5 * Math.sin(t + f * 9))})`; g.fillRect(x * w, y * h, 1.4, 1.4); });
+      // Sol o luna
+      const dia = hh >= 6 && hh <= 18, u = dia ? (hh - 6) / 12 : ((hh + 6) % 24) / 12;
+      const ax = lerp(w * 0.06, w * 0.94, u), ay = h * 0.62 - Math.sin(u * Math.PI) * h * 0.5;
+      const astro = g.createRadialGradient(ax, ay, 2, ax, ay, dia ? 46 : 26);
+      if (dia) { astro.addColorStop(0, 'rgba(255,244,214,1)'); astro.addColorStop(0.3, 'rgba(255,202,128,0.6)'); astro.addColorStop(1, 'rgba(255,202,128,0)'); }
+      else { astro.addColorStop(0, 'rgba(226,232,240,0.95)'); astro.addColorStop(0.4, 'rgba(226,232,240,0.3)'); astro.addColorStop(1, 'rgba(226,232,240,0)'); }
+      g.fillStyle = astro; g.beginPath(); g.arc(ax, ay, dia ? 46 : 26, 0, Math.PI * 2); g.fill();
+      // Relieve: cordillera Occidental (izq.), valle del Cauca, cordillera Central (der.)
+      const base = h * 0.9;
+      const alt = (x) => { const q = x / w; return h * (0.5 * Math.exp(-(((q - 0.05) / 0.2) ** 2)) + 0.6 * Math.exp(-(((q - 0.97) / 0.22) ** 2)) + 0.02 * Math.sin(q * 40)); };
+      const Y = (x) => base - alt(x);
+      g.fillStyle = `rgba(${mez([30, 50, 70], [120, 160, 190])},0.55)`;   // montañas lejanas (perspectiva aérea)
+      g.beginPath(); g.moveTo(0, base); for (let x = 0; x <= w; x += 6) g.lineTo(x, base - alt(x) * 0.8 - 30 - 10 * Math.sin(x / 37)); g.lineTo(w, base); g.closePath(); g.fill();
+      const mont = g.createLinearGradient(0, base - h * 0.6, 0, base);
+      mont.addColorStop(0, `rgb(${mez([24, 48, 40], [74, 130, 84])})`); mont.addColorStop(1, `rgb(${mez([10, 28, 22], [40, 90, 52])})`);
+      g.fillStyle = mont; g.beginPath(); g.moveTo(0, h); for (let x = 0; x <= w; x += 4) g.lineTo(x, Y(x)); g.lineTo(w, h); g.closePath(); g.fill();
+      // Laderas soleadas: brillan de día (allí se calienta el aire)
+      if (luz > 0.05) {
+        g.save(); g.globalAlpha = 0.4 * luz; g.strokeStyle = '#ffca80'; g.lineWidth = 3;
+        g.beginPath(); for (let x = 0; x <= w * 0.36; x += 4) (x ? g.lineTo(x, Y(x)) : g.moveTo(x, Y(x))); g.stroke();
+        g.beginPath(); g.moveTo(w * 0.66, Y(w * 0.66)); for (let x = w * 0.66; x <= w; x += 4) g.lineTo(x, Y(x)); g.stroke();
+        g.restore();
+      }
+      // río Cauca y Cartago
+      g.strokeStyle = 'rgba(121,207,255,0.8)'; g.lineWidth = 3; g.beginPath(); g.moveTo(w * 0.47, h); g.quadraticCurveTo(w * 0.5, base + 4, w * 0.47, base - 2); g.stroke();
+      const xc = w * 0.42, yc = Y(xc);
+      for (let k = 0; k < 6; k++) { const xx = xc - 20 + k * 8, hk = 6 + (k % 3) * 4; g.fillStyle = luz > 0.3 ? '#e2e8f0' : '#ffca80'; g.fillRect(xx, yc - hk, 6, hk); }
+      // Neblina al amanecer en el fondo del valle
+      const nebl = clamp(1 - Math.abs(hh - 6) / 2.5, 0, 1);
+      if (nebl > 0) { const n = g.createLinearGradient(0, base - 50, 0, base); n.addColorStop(0, 'rgba(226,232,240,0)'); n.addColorStop(1, `rgba(226,232,240,${0.5 * nebl})`); g.fillStyle = n; g.fillRect(w * 0.25, base - 50, w * 0.5, 50); }
+
+      // Partículas de aire con estela: capa pegada a la ladera y flujo de retorno arriba
+      parts.forEach((p) => {
+        const dir = p.capa === 0 ? 1 : -0.6;
+        p.s += dt * 0.09 * p.v * v * dir;
+        if (p.s > 1) { p.s = 0; p.tr = []; } else if (p.s < 0) { p.s = 1; p.tr = []; }
+        const x = p.lado < 0 ? lerp(w * 0.4, w * 0.06, p.s) : lerp(w * 0.5, w * 0.94, p.s);
+        const y = p.capa === 0 ? Y(x) - 10 - 6 * Math.sin(p.v * 9) : Y(x) - 60 - p.s * 20 - 14 * p.v;
+        p.tr.unshift([x, y]); if (p.tr.length > 9) p.tr.pop();
+        const col = v > 0 ? '255,202,128' : '121,207,255';
+        p.tr.forEach(([tx, ty], k) => { g.fillStyle = `rgba(${col},${(p.capa ? 0.35 : 0.85) * Math.min(1, Math.abs(v) * 1.6) * (1 - k / 9)})`; g.beginPath(); g.arc(tx, ty, (p.capa ? 1.4 : 2) * (1 - k / 12), 0, Math.PI * 2); g.fill(); });
+      });
+      // Cúmulos sobre las cumbres en la tarde
+      const cum = clamp((v - 0.3) / 0.7, 0, 1);
+      if (cum > 0.02) cumbres.forEach((q) => { const x = q * w, y = Y(x) - 70; nube(g, x, y - 10 * cum, 10 + 14 * cum, 0.85 * cum, '241,245,249'); });
+
+      // Estación meteorológica (ladera baja de la cordillera Central)
+      const xs = w * 0.62, ys = Y(xs);
+      sombraSuelo(g, xs + 6, ys, 22, 5, 0.5);
+      const mastil = g.createLinearGradient(xs - 3, 0, xs + 3, 0); mastil.addColorStop(0, '#e2e8f0'); mastil.addColorStop(1, '#64748b');
+      g.fillStyle = mastil; g.fillRect(xs - 2, ys - 86, 4, 86);
+      g.fillStyle = '#e2e8f0'; g.fillRect(xs - 10, ys - 26, 20, 16);   // caseta de instrumentos
+      g.fillStyle = '#94a3b8'; g.fillRect(xs - 12, ys - 28, 24, 3);
+      // Anemómetro: tres cazoletas que giran (en perspectiva; las de atrás se dibujan primero)
+      st.ang += dt * (0.6 + 9 * Math.abs(v));
+      const ay2 = ys - 88;
+      g.strokeStyle = '#cbd5e1'; g.lineWidth = 1.6;
+      [0, 1, 2].map((k) => st.ang + (k * 2 * Math.PI) / 3).sort((a, c) => Math.sin(a) - Math.sin(c)).forEach((a) => {
+        const cxx = xs + Math.cos(a) * 16, cyy = ay2 + Math.sin(a) * 4;
+        g.beginPath(); g.moveTo(xs, ay2); g.lineTo(cxx, cyy); g.stroke();
+        const cz = g.createRadialGradient(cxx - 1, cyy - 1, 0, cxx, cyy, 5); cz.addColorStop(0, '#fff'); cz.addColorStop(1, '#64748b');
+        g.fillStyle = cz; g.beginPath(); g.arc(cxx, cyy, 4.2, 0, Math.PI * 2); g.fill();
+      });
+      // Veleta: la punta señala DE DÓNDE viene el viento (de día, del occidente = izquierda)
+      st.veleta = seguir(st.veleta, v >= 0 ? -1 : 1, dt, 2.5);
+      const vy = ys - 66, lv = 20 * st.veleta, sg = Math.sign(lv) || 1;
+      g.strokeStyle = '#ffca80'; g.lineWidth = 2.2; g.beginPath(); g.moveTo(xs - lv * 0.6, vy); g.lineTo(xs + lv, vy); g.stroke();
+      g.fillStyle = '#ffca80'; g.beginPath(); g.moveTo(xs + lv + 7 * sg, vy); g.lineTo(xs + lv, vy - 4); g.lineTo(xs + lv, vy + 4); g.closePath(); g.fill();
+      g.fillStyle = '#76eddb'; g.beginPath(); g.moveTo(xs - lv * 0.6, vy); g.lineTo(xs - lv * 0.9, vy - 7); g.lineTo(xs - lv * 0.9, vy + 7); g.closePath(); g.fill();
+
+      // Rótulos medidos (los secundarios solo en lienzos anchos)
+      halo(g, 'Cartago', xc, yc - 22, { tam: 11, peso: 800, color: '#ffca80', alinear: 'center', w });
+      halo(g, 'estación', xs, ys - 104, { tam: 10, color: '#e8f1f8', alinear: 'center', w });
+      if (w > 520) {
+        halo(g, 'Cordillera Occidental', w * 0.04, Y(w * 0.04) - 18, { tam: 10, color: '#d1fae5', w });
+        halo(g, 'Cordillera Central', w * 0.97, Y(w * 0.97) - 18, { tam: 10, color: '#d1fae5', alinear: 'right', w });
+        halo(g, 'río Cauca', w * 0.5, h - 12, { tam: 10, color: '#bae6fd', alinear: 'center', w });
+      }
+      const titulo = Math.abs(v) < 0.15 ? 'el viento cambia de sentido' : v > 0 ? '☀ brisa de valle: el aire SUBE por las laderas' : '☾ brisa de montaña: el aire BAJA al valle';
+      chip(g, titulo, w / 2, 44, { color: v > 0 ? '#ffca80' : '#79cfff', w, tam: 11 });
+      halo(g, horaTexto(hh), 12, h - 14, { tam: 11, peso: 800, color: '#fff' });
+      rotuloEsquema(g, w);
+      vineta(g, w, h, 0.35);
+      const est = st.play ? '▶ el día avanza' : '⏸ mueve la hora o pulsa ▶';
+      if (est !== ultEst) { sal('estado').textContent = est; ultEst = est; }
+    });
+  }
+  /* ==========================================================================
+   * SECCIÓN — CLIMAS: tiempo vs. clima, pisos térmicos, El Niño y cambio climático
+   * ========================================================================== */
+  const PISOS = [
+    { id: 'calido', n: 'Cálido', z0: 0, z1: 1000, c0: '#c9a227', c1: '#8fae3a', ej: 'caña, cacao, mango, ganadería', ico: '🌴' },
+    { id: 'templado', n: 'Templado', z0: 1000, z1: 2000, c0: '#5f9e45', c1: '#3f8a4a', ej: 'café, plátano, frutales', ico: '☕' },
+    { id: 'frio', n: 'Frío', z0: 2000, z1: 3000, c0: '#2f7356', c1: '#285f55', ej: 'papa, hortalizas, bosque de niebla', ico: '🥔' },
+    { id: 'paramo', n: 'Páramo', z0: 3000, z1: 4800, c0: '#7b7a4a', c1: '#6b6a5a', ej: 'frailejones y pajonales: fábrica de agua', ico: '🌾' },
+    { id: 'nieve', n: 'Nieves', z0: 4800, z1: 6000, c0: '#e8f1f8', c1: '#ffffff', ej: 'hielo y nieve de los nevados (en retroceso)', ico: '🏔️' },
+  ];
+  const pisoDe = (z) => PISOS.find((p) => z < p.z1) || PISOS[PISOS.length - 1];
+
+  function seccionClimas(cuerpo, cx) {
+    const s = seccion(cuerpo, {
+      id: 'climas', icono: '🏔️', kicker: 'Tiempo, clima y altura', titulo: 'Climas: del valle caliente al páramo frío',
+      cotidiano: [
+        { ico: '🙂', t: 'Tu ánimo y tu forma de ser', d: 'Hoy puedes estar de mal genio (eso es el tiempo), pero en general eres alegre (eso es el clima). El tiempo cambia en horas; el clima es lo de siempre.' },
+        { ico: '🚌', t: 'El viaje a Manizales', d: 'Sales de Cartago en camiseta y al llegar necesitas chaqueta. No cambió el mes: cambió la altura. Cada piso de la montaña tiene su clima.' },
+        { ico: '🧥', t: 'La cobija de la Tierra', d: 'Algunos gases del aire funcionan como una cobija que guarda calor. Si la cobija se hace más gruesa, la Tierra se calienta: eso pasa hoy.' },
+      ],
+      idea: `<p>El ${pal('tiempo', 'el estado del aire en un momento y lugar: si hoy llueve, hace sol o hace viento.')} es lo que pasa hoy: sol, lluvia, viento. El ${pal('clima', 'el promedio del tiempo de un lugar durante muchos años (al menos 30, según la Organización Meteorológica Mundial).')} es lo que suele pasar en un lugar, promediando muchos años.</p>
+        <p>En Colombia el clima depende sobre todo de la <b>altura</b>: al subir, el aire se enfría unos <b>6,5 °C por cada kilómetro</b>. Así se forman los ${pal('pisos térmicos', 'franjas de la montaña con temperatura y vegetación parecidas según la altura: cálido, templado, frío, páramo y nieves.')}. Cartago, a unos 917 m, está en el piso <b>cálido</b>, muy cerca del templado.</p>
+        <p>Sube la montaña con el deslizador y mira cómo cambian la temperatura y el paisaje.</p>`,
+      sim: `<div class="ed-lienzo-caja"><canvas class="ed-lienzo ed-alto2" role="img" aria-label="Montaña de los Andes con los pisos térmicos de colores, una persona que sube y un termómetro que baja con la altura"></canvas></div>
+        <div class="ed-controles">
+          ${barraSim('▶ Subir la montaña')}
+          ${deslizador('ed-cl-z', '⛰️ Altura', 0, 5400, 1, 917)}
+          <div class="ed-chips" role="group" aria-label="Lugares">${LUGARES.map((l) => `<button type="button" class="ed-chip" data-z="${l.z}">${l.ico} ${l.nombre}</button>`).join('')}</div>
+        </div>
+        <div class="ed-lecturas ed-l4">
+          <div><small>Altura</small><b data-ed="z">—</b></div>
+          <div><small>Piso térmico</small><b data-ed="piso">—</b></div>
+          <div><small>Temperatura (modelo)</small><b data-ed="t">—</b></div>
+          <div><small>Paisaje típico</small><b data-ed="ej">—</b></div>
+        </div>
+        <p class="ed-comparar" data-ed="real"></p>
+        <p class="ed-nota-sim">Temperatura estimada con el gradiente medio de 6,5 °C/km desde Cartago (24,3 °C a 943 m, IDEAM): es un modelo. Los límites de los pisos son los usuales en Colombia (cálido &lt; 1 000 m, templado 1 000–2 000 m, frío 2 000–3 000 m, páramo &gt; 3 000 m); la franja de nieves es un esquema.</p>`,
+      teoria: [
+        { ico: '⏱️', t: 'Tiempo no es clima', html: '<p><b>Tiempo</b>: «hoy llovió a las 3 p. m.». Cambia de una hora a otra.</p><p><b>Clima</b>: «en abril llueve mucho en Cartago». Es el promedio de al menos <b>30 años</b>. El IDEAM calcula las <i>normales climatológicas</i>, por ejemplo la de 1991-2020.</p>' },
+        { ico: '🌡️', t: '¿Por qué hace más frío arriba?', html: '<p>El Sol calienta primero el <b>suelo</b>, y el suelo calienta el aire de abajo. Arriba hay menos aire encima; el aire que sube se <b>expande</b> y al expandirse se enfría (como el gas de un desodorante en aerosol, que sale frío).</p>' },
+        { ico: '🗺️', t: 'Los pisos térmicos', html: '<ul><li><b>Cálido</b> (menos de 1 000 m): Cartago, La Virginia.</li><li><b>Templado</b> (1 000–2 000 m): la zona cafetera.</li><li><b>Frío</b> (2 000–3 000 m): Bogotá, Manizales en su parte alta.</li><li><b>Páramo</b> (más de 3 000 m): frailejones que guardan el agua que bebemos.</li><li><b>Nieves</b>: las cumbres de los nevados.</li></ul>' },
+        { ico: '🌊', t: 'El Niño y La Niña cambian el año', html: '<p>Cada pocos años el océano Pacífico se calienta (<b>El Niño</b>: menos lluvia y más calor en Colombia) o se enfría (<b>La Niña</b>: más lluvia). No es el clima de siempre: es una variación de él. Lo verás en la sección siguiente.</p>' },
+        { ico: '🔥', t: 'Cambio climático documentado', clase: 'ed-alerta', html: '<p>Según el IPCC (informe AR6, 2021), la temperatura media de la superficie del planeta en 2011-2020 fue unos <b>1,1 °C</b> más alta que en 1850-1900, y la causa principal son los gases que emitimos al quemar carbón, petróleo y gas.</p><p>En Colombia, el IDEAM documenta que los nevados han perdido gran parte de su hielo en las últimas décadas. Ahorrar energía, sembrar árboles y cuidar los páramos ayuda.</p>' },
+      ],
+      actividades: `${hueco('vf-tiempo')}${hueco('orden-pisos')}${voltear('Cada piso, su paisaje', PISOS.map((p) => ({ ico: p.ico, t: p.n, frente: p.id === 'nieve' ? 'las cumbres' : p.id === 'paramo' ? 'más de 3 000 m' : p.id === 'calido' ? 'menos de 1 000 m' : `${num(p.z0, 0)} – ${num(p.z1, 0)} m`, dorso: `Temperatura estimada (modelo): ${p.id === 'nieve' ? 'bajo 0 °C' : `de ${num(F.tempAltura(p.z1), 0)} a ${num(F.tempAltura(p.z0), 0)} °C`}. Típico: ${p.ej}.` })))}`,
+      sabias: '<p>Con el gradiente de 6,5 °C por km, desde los 24,3 °C de Cartago se estiman 13,9 °C para Bogotá (2 547 m), y la normal medida en El Dorado es 13,9 °C (IDEAM).</p><p>Los páramos son «fábricas de agua»: los frailejones atrapan la neblina y la sueltan poco a poco a los ríos.</p>',
+      pregunta: {
+        enunciado: '¿Cuál de estas frases habla del CLIMA y no del tiempo?',
+        opciones: ['Hoy amaneció nublado en Cartago', 'Ayer cayó un aguacero a las 4 p. m.', 'En Cartago abril suele ser el mes más lluvioso', 'Ahora mismo hace 30 °C'],
+        correcta: 2,
+        explicacion: 'Habla de lo que suele pasar, promediando muchos años (normal 1991-2020 del IDEAM). Las demás describen un momento: son tiempo.',
+      },
+      aprendi: [
+        'Tiempo es lo que pasa hoy; clima es el promedio de al menos 30 años.',
+        'Al subir la montaña la temperatura baja unos 6,5 °C por kilómetro.',
+        'Colombia tiene pisos térmicos: cálido, templado, frío, páramo y nieves.',
+        'El Niño y La Niña cambian las lluvias de algunos años.',
+        'El planeta se ha calentado unos 1,1 °C (IPCC AR6) y nuestros nevados pierden hielo.',
+      ],
+    });
+    const sal = (k) => s.querySelector(`[data-ed="${k}"]`);
+    vf(s.querySelector('[data-act="vf-tiempo"]'), '¿Tiempo o clima?', [
+      { a: '«Mañana lloverá por la tarde en Cartago.»', v: true, e: 'Habla de un momento concreto: es tiempo (un pronóstico).' },
+      { a: '«En Cartago hay dos temporadas de lluvia al año.»', v: false, e: 'Describe lo que pasa siempre, promediando muchos años: es clima.' },
+      { a: '«Bogotá es más fría que Cartago.»', v: false, e: 'Es una característica que se mantiene por la altura: es clima.' },
+      { a: '«Ahora hay mucho viento en el parque.»', v: true, e: 'Es el estado del aire en este momento: tiempo.' },
+    ], ['🌦️ Tiempo', '📊 Clima']);
+    ordenar(s.querySelector('[data-act="orden-pisos"]'), 'Ordena los pisos térmicos', 'Del más bajo y caliente (1) al más alto y frío (5).', PISOS.map((p) => `${p.ico} ${p.n}`), 31);
+
+    const st = { z: 917, zVis: 917, play: false, tVis: F.tempAltura(917) };
+    let ultEst = '';
+    const pintarPlay = botonPlay(sal('play'), st, '▶ Subir la montaña');
+    const ctrl = conectar(s, 'ed-cl-z', (v) => `${num(v, 0)} m`, (z) => {
+      st.z = z;
+      const p = pisoDe(z), T = F.tempAltura(z);
+      sal('z').textContent = `${num(z, 0)} m`;
+      sal('piso').textContent = `${p.ico} ${p.n}`;
+      sal('t').textContent = `${num(T, 1)} °C`;
+      sal('ej').textContent = p.ej;
+      const l = LUGARES.find((x) => Math.abs(x.z - z) < 6);
+      sal('real').innerHTML = l?.real ? `📏 <b>${l.nombre}</b>: el modelo estima ${num(T, 1)} °C; lo medido es ${l.real}.` : l ? `📍 <b>${l.nombre}</b> (${num(l.z, 0)} m).` : '';
+      s.querySelectorAll('.ed-chip[data-z]').forEach((b) => b.classList.toggle('ed-activo', Math.abs(+b.dataset.z - z) < 6));
+    });
+    s.querySelectorAll('.ed-chip[data-z]').forEach((b) => { b.onclick = () => { st.play = false; pintarPlay(); ctrl.fijar(+b.dataset.z); }; });
+    sal('reiniciar').onclick = () => { st.play = false; pintarPlay(); ctrl.fijar(917); };
+
+    const rnd = azar(53);
+    const polvo = Array.from({ length: 30 }, () => [rnd(), rnd() * 0.3, rnd()]);
+    const ZM = 5600;
+    // Perfil de la montaña: sube de 0 a la cumbre del Ruiz (5 321 m) y baja al otro lado
+    const perfil = (q) => 5321 * Math.exp(-(((q - 0.62) / 0.3) ** 2)) * (1 + 0.03 * Math.sin(q * 50)) - 40;
+    animarLienzo(cx, s.querySelector('.ed-sim canvas'), (g, w, h, t, dt) => {
+      if (st.play) { let z = st.z + dt * 650; if (z > 5321) z = 0; ctrl.fijar(z); }
+      st.zVis = seguir(st.zVis, st.z, dt, 5);
+      st.tVis = seguir(st.tVis, F.tempAltura(st.z), dt, 4);
+      const termW = Math.max(70, w * 0.13), mw = w - termW - 10;     // ancho de la montaña y del termómetro
+      const top = 26, bot = h - 18, Y = (z) => bot - (z / ZM) * (bot - top), X = (q) => 10 + q * (mw - 10);
+      // Cielo de día con foco suave
+      const cielo = g.createLinearGradient(0, 0, 0, h);
+      cielo.addColorStop(0, '#0b2741'); cielo.addColorStop(0.55, '#2c6a99'); cielo.addColorStop(1, '#9fd3f0');
+      g.fillStyle = cielo; g.fillRect(0, 0, w, h);
+      polvo.forEach(([x, y, f]) => { g.fillStyle = `rgba(230,240,255,${0.15 + 0.2 * Math.sin(t + f * 7)})`; g.fillRect(x * w, y * h, 1.3, 1.3); });
+      const sol = g.createRadialGradient(w * 0.15, h * 0.16, 2, w * 0.15, h * 0.16, 60);
+      sol.addColorStop(0, 'rgba(255,244,214,1)'); sol.addColorStop(0.3, 'rgba(255,202,128,0.5)'); sol.addColorStop(1, 'rgba(255,202,128,0)');
+      g.fillStyle = sol; g.beginPath(); g.arc(w * 0.15, h * 0.16, 60, 0, Math.PI * 2); g.fill();
+      // Montaña lejana (perspectiva aérea)
+      g.fillStyle = 'rgba(120,160,195,0.45)'; g.beginPath(); g.moveTo(0, bot);
+      for (let i = 0; i <= 80; i++) { const q = i / 80; g.lineTo(X(q), Y(perfil(q) * 0.62 + 300 * Math.sin(q * 9) ** 2)); }
+      g.lineTo(X(1), bot); g.closePath(); g.fill();
+      // Montaña principal recortada; dentro, las franjas de los pisos
+      g.save();
+      g.beginPath(); g.moveTo(X(0), bot);
+      for (let i = 0; i <= 160; i++) { const q = i / 160; g.lineTo(X(q), Y(Math.max(0, perfil(q)))); }
+      g.lineTo(X(1), bot); g.closePath(); g.clip();
+      PISOS.forEach((p) => {
+        const gr = g.createLinearGradient(0, Y(p.z1), 0, Y(p.z0));
+        gr.addColorStop(0, p.c1); gr.addColorStop(1, p.c0);
+        g.fillStyle = gr; g.fillRect(0, Y(p.z1), w, Y(p.z0) - Y(p.z1) + 1);
+      });
+      // sombreado: luz desde la izquierda, ladera derecha más oscura
+      const somb = g.createLinearGradient(X(0.62), 0, X(1), 0); somb.addColorStop(0, 'rgba(0,0,0,0)'); somb.addColorStop(1, 'rgba(0,0,0,0.38)');
+      g.fillStyle = somb; g.fillRect(X(0.62), 0, w, h);
+      // Vegetación esquemática por piso (detalles pequeños)
+      for (let i = 0; i < 46; i++) {
+        const q = 0.06 + (i / 46) * 0.52, z = perfil(q) - 60, x = X(q), y = Y(z);
+        const p = pisoDe(z);
+        if (p.id === 'calido') { g.fillStyle = '#2f5d1f'; g.fillRect(x - 0.8, y - 9, 1.6, 9); g.fillStyle = '#4d7c0f'; g.beginPath(); g.ellipse(x, y - 10, 5, 2.4, 0, 0, Math.PI * 2); g.fill(); }
+        else if (p.id === 'templado') { g.fillStyle = '#14532d'; g.beginPath(); g.arc(x, y - 4, 3.6, 0, Math.PI * 2); g.fill(); g.fillStyle = '#b91c1c'; g.fillRect(x + 1, y - 5, 1.4, 1.4); }
+        else if (p.id === 'frio') { g.fillStyle = '#0f3d2e'; g.beginPath(); g.moveTo(x, y - 11); g.lineTo(x - 4, y); g.lineTo(x + 4, y); g.closePath(); g.fill(); }
+        else if (p.id === 'paramo') { g.fillStyle = '#d9d39a'; g.beginPath(); g.arc(x, y - 6, 2.6, 0, Math.PI * 2); g.fill(); g.fillStyle = '#57534e'; g.fillRect(x - 0.7, y - 5, 1.4, 5); }
+      }
+      g.restore();
+      // Líneas de límite de piso con rótulo medido (a la izquierda del termómetro)
+      PISOS.slice(0, 4).forEach((p) => {
+        const y = Y(p.z1);
+        g.setLineDash([4, 5]); g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 1;
+        g.beginPath(); g.moveTo(X(0), y); g.lineTo(mw, y); g.stroke(); g.setLineDash([]);
+        halo(g, `${num(p.z1, 0)} m`, mw - 4, y - 8, { tam: 9.5, color: '#e8f1f8', alinear: 'right', w });
+      });
+      PISOS.forEach((p) => {
+        const zc = Math.min((p.z0 + p.z1) / 2, 5000);
+        halo(g, `${p.ico} ${p.n}`, 14, Y(zc), { tam: w < 480 ? 10 : 11.5, peso: 800, color: p.id === 'nieve' ? '#e8f1f8' : '#fff', w });
+      });
+      // Caminante sobre la ladera izquierda (ubicado por bisección sobre el perfil)
+      let a = 0, b = 0.62; for (let i = 0; i < 26; i++) { const m = (a + b) / 2; if (perfil(m) < st.zVis) a = m; else b = m; }
+      const px = X((a + b) / 2), py = Y(Math.max(0, st.zVis));
+      sombraSuelo(g, px, py, 10, 3, 0.5);
+      g.fillStyle = '#ffca80'; g.beginPath(); g.arc(px, py - 15, 4, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = '#ffca80'; g.lineWidth = 2.4; g.lineCap = 'round';
+      const paso = Math.sin(t * 8) * (st.play ? 3 : 0);
+      g.beginPath(); g.moveTo(px, py - 11); g.lineTo(px, py - 5); g.lineTo(px - 3 + paso, py); g.moveTo(px, py - 5); g.lineTo(px + 3 - paso, py); g.moveTo(px - 4, py - 9); g.lineTo(px + 4, py - 9); g.stroke();
+      if (st.zVis > 2000) { g.fillStyle = '#76eddb'; g.fillRect(px - 4, py - 12, 8, 5); }   // chaqueta cuando hace frío
+      g.setLineDash([3, 4]); g.strokeStyle = 'rgba(255,202,128,0.7)'; g.beginPath(); g.moveTo(px + 8, py - 8); g.lineTo(mw + 4, py - 8); g.stroke(); g.setLineDash([]);
+      // Termómetro de vidrio (luz desde la izquierda)
+      const tx = mw + termW / 2, t0 = top + 16, t1 = bot - 34, Tt = (T) => lerp(t1, t0, clamp((T + 10) / 45, 0, 1));
+      const vidrio = g.createLinearGradient(tx - 9, 0, tx + 9, 0); vidrio.addColorStop(0, 'rgba(255,255,255,0.35)'); vidrio.addColorStop(0.5, 'rgba(255,255,255,0.08)'); vidrio.addColorStop(1, 'rgba(255,255,255,0.25)');
+      g.fillStyle = vidrio; g.beginPath(); g.roundRect ? g.roundRect(tx - 9, t0 - 6, 18, t1 - t0 + 20, 9) : g.rect(tx - 9, t0 - 6, 18, t1 - t0 + 20); g.fill();
+      g.strokeStyle = 'rgba(255,255,255,0.5)'; g.stroke();
+      const liq = g.createLinearGradient(tx - 4, 0, tx + 4, 0); liq.addColorStop(0, '#fca5a5'); liq.addColorStop(0.5, '#ef4444'); liq.addColorStop(1, '#991b1b');
+      g.fillStyle = liq; g.fillRect(tx - 4, Tt(st.tVis), 8, t1 + 8 - Tt(st.tVis));
+      g.beginPath(); g.arc(tx, t1 + 16, 12, 0, Math.PI * 2); g.fill();
+      for (let T = -10; T <= 35; T += 5) { const y = Tt(T); g.strokeStyle = 'rgba(255,255,255,0.55)'; g.beginPath(); g.moveTo(tx + 9, y); g.lineTo(tx + 14, y); g.stroke(); if (T % 10 === 0) halo(g, `${T}°`, tx + 16, y, { tam: 9, color: '#e8f1f8', w }); }
+      chip(g, `${num(st.tVis, 1)} °C`, tx, top + 2, { color: '#fca5a5', w, tam: 11 });
+      chip(g, `${num(st.zVis, 0)} m · ${pisoDe(st.zVis).n}`, X(0.55), bot - 12, { color: '#ffca80', w: mw, tam: 11 });
+      rotuloEsquema(g, mw, 'modelo · 6,5 °C/km');
+      vineta(g, w, h, 0.3);
+      const est = st.play ? '▶ subiendo…' : '⏸ elige una altura';
+      if (est !== ultEst) { sal('estado').textContent = est; ultEst = est; }
+    });
+  }
+  /* ==========================================================================
+   * SECCIÓN — PLACAS TECTÓNICAS (maqueta en corte de la subducción de Nazca)
+   * ========================================================================== */
+  function seccionPlacas(cuerpo, cx) {
+    const s = seccion(cuerpo, {
+      id: 'placas', icono: '🌋', kicker: 'La piel de la Tierra se mueve', titulo: 'Placas tectónicas: por qué tiembla y hay volcanes',
+      cotidiano: [
+        { ico: '🥚', t: 'Un huevo duro con la cáscara rota', d: 'La capa de afuera de la Tierra está partida en pedazos, como la cáscara de un huevo golpeado. Cada pedazo es una placa.' },
+        { ico: '🍲', t: 'Una olla de sopa hirviendo', d: 'Lo caliente sube, se enfría y baja. Muy despacio, algo parecido pasa en el manto y arrastra las placas.' },
+        { ico: '🍪', t: 'Una galleta sobre arequipe tibio', d: 'Si empujas una galleta contra otra, una se monta y la otra se hunde, y se agrietan. Así chocan las placas.' },
+      ],
+      idea: `<p>La Tierra tiene capas, como una cebolla. La de afuera, dura y delgada, está partida en ${pal('placas tectónicas', 'pedazos enormes de la capa rígida de la Tierra (corteza y parte del manto) que se mueven unos centímetros al año.')}.</p>
+        <p>Frente a Colombia, la placa de <b>Nazca</b> (del fondo del océano Pacífico) choca con la placa <b>Suramericana</b> y se mete por debajo. Eso se llama ${pal('subducción', 'cuando una placa se hunde debajo de otra y baja hacia el manto.')}.</p>
+        <p>Ese roce produce <b>sismos</b> y, a gran profundidad, derrite roca que sube y forma <b>volcanes</b> como el Nevado del Ruiz.</p>`,
+      sim: `<div class="ed-lienzo-caja"><canvas class="ed-lienzo ed-alto2" role="img" aria-label="Maqueta en corte: la placa de Nazca se hunde bajo los Andes; se acumula tensión y ocurren sismos; el magma sube al Nevado del Ruiz"></canvas></div>
+        <div class="ed-controles">
+          ${barraSim('⏸ Pausar')}
+          ${deslizador('ed-pl-vel', '🐢 Velocidad de la maqueta', 0.2, 3, 0.1, 1)}
+          <div class="ed-chips" role="group" aria-label="Capas de la maqueta">
+            <button type="button" class="ed-chip ed-activo" data-capa="conv" aria-pressed="true">🔥 Corrientes del manto</button>
+            <button type="button" class="ed-chip ed-activo" data-capa="magma" aria-pressed="true">🌋 Magma</button>
+            <button type="button" class="ed-chip ed-activo" data-capa="sismos" aria-pressed="true">💥 Sismos</button>
+          </div>
+        </div>
+        <div class="ed-lecturas">
+          <div><small>Tensión acumulada</small><b data-ed="tension">—</b></div>
+          <div><small>Sismos en la maqueta</small><b data-ed="nsis">0</b></div>
+          <div><small>Último foco (esquema)</small><b data-ed="foco">—</b></div>
+        </div>
+        <p class="ed-nota-sim">Esquema cualitativo con relieve exagerado. La placa de Nazca se mueve unos <b>5–6 cm por año</b> (orden de magnitud medido con GPS); bajo el Eje Cafetero ya está a unos <b>100–150 km</b> de profundidad. En la maqueta todo va millones de veces más rápido.</p>`,
+      teoria: [
+        { ico: '🧅', t: 'Las capas de la Tierra', html: `<ul><li><b>Corteza</b>: la cáscara donde vivimos. Delgada: de unos 5 km bajo el océano a unos 70 km bajo las montañas más altas.</li><li><b>Manto</b>: roca muy caliente que, en millones de años, fluye como plastilina. Llega hasta unos 2 900 km.</li><li><b>Núcleo externo</b>: hierro y níquel <b>líquidos</b> (hasta unos 5 150 km).</li><li><b>Núcleo interno</b>: una bola <b>sólida</b> de hierro; el centro está a 6 371 km.</li></ul><p class="ed-nota-sim">Límites del manto y del núcleo y radio de la Tierra: modelo de referencia PREM (Dziewonski y Anderson, 1981). El grosor de la corteza son valores típicos.</p>` },
+        { ico: '↔️', t: 'Tres maneras de encontrarse', html: `<ul><li><b>Convergente</b> (chocan): una se hunde o se arrugan montañas. <i>Es nuestro caso.</i></li><li><b>Divergente</b> (se separan): sale roca nueva del manto, como en las dorsales del fondo del mar.</li><li><b>Transformante</b> (se rozan de lado): se traban y de pronto se sueltan.</li></ul>` },
+        { ico: '🇨🇴', t: 'Colombia: tres placas en una esquina', html: `<p>Aquí se encuentran las placas de <b>Nazca</b>, <b>Suramericana</b> y del <b>Caribe</b> (y el bloque Panamá-Chocó). Nazca se hunde hacia el oriente: frente al Pacífico está la ${pal('fosa', 'surco muy profundo del fondo del mar donde una placa empieza a hundirse.')} de Colombia.</p><p>Bajo el Eje Cafetero la placa hundida sigue rompiéndose por dentro: por eso aquí hay muchos <b>sismos intermedios</b> (de 70 a 300 km de profundidad).</p>` },
+        { ico: '🌋', t: 'Volcanes de Colombia', html: `<p>Cuando la placa baja a unos 100 km, suelta agua; esa agua hace que la roca de encima se derrita: es el ${pal('magma', 'roca derretida bajo tierra. Cuando sale a la superficie se llama lava.')}. El magma sube y forma volcanes en la cordillera Central.</p><ul><li><b>Nevado del Ruiz</b> (Caldas-Tolima), el más cercano a Cartago.</li><li><b>Cerro Machín</b> (Tolima).</li><li><b>Nevado del Huila</b> y <b>Puracé</b> (Huila-Cauca).</li><li><b>Galeras</b> (Nariño).</li></ul><p>El Servicio Geológico Colombiano (SGC) los vigila día y noche.</p>`, clase: 'ed-dato' },
+        { ico: '⚠️', t: 'Armero, 1985: una lección', html: `<p>En noviembre de 1985 una erupción del Nevado del Ruiz derritió parte de su hielo. El agua bajó con barro y rocas (${pal('lahar', 'flujo de lodo, agua y rocas que baja muy rápido por los ríos desde un volcán.')}) por los ríos y sepultó la ciudad de <b>Armero</b> (Tolima). Fue una de las peores tragedias volcánicas del siglo XX.</p><p>Lección: <b>escuchar las alertas</b> del SGC y conocer las rutas de evacuación salva vidas.</p>`, clase: 'ed-alerta' },
+      ],
+      actividades: `${hueco('capas')}${hueco('vf-placas')}${voltear('¿Cómo se encuentran las placas?', [
+        { ico: '➡️⬅️', t: 'Convergente', frente: 'Dos placas que chocan', dorso: 'Una placa se hunde bajo la otra (subducción) o ambas se arrugan y levantan montañas. Así nacieron los Andes.' },
+        { ico: '⬅️➡️', t: 'Divergente', frente: 'Dos placas que se separan', dorso: 'Por la grieta sube roca caliente del manto y se forma fondo marino nuevo. Ejemplo: la dorsal en medio del Atlántico.' },
+        { ico: '⬆️⬇️', t: 'Transformante', frente: 'Dos placas que se rozan', dorso: 'Se deslizan de lado. Se traban, acumulan tensión y de pronto se sueltan: ¡sismo! Ejemplo: la falla de San Andrés (EE. UU.).' },
+        { ico: '🌋', t: 'Volcán de subducción', frente: '¿Por qué el Ruiz está donde está?', dorso: 'Está encima del lugar donde la placa de Nazca llega a unos 100 km de profundidad: allí se forma el magma que sube.' },
+      ])}`,
+      sabias: `<p>Las placas se mueven más o menos a la velocidad a la que <b>crecen tus uñas</b> (unos pocos centímetros al año). Parece nada, pero en un millón de años 5 cm por año suman ¡50 km!</p><p>Los Andes siguen creciendo y cambiando hoy: el relieve que ves desde Cartago es una «foto» de un proceso que no se detiene.</p>`,
+      pregunta: {
+        enunciado: '¿Por qué hay sismos y volcanes en el Eje Cafetero?',
+        opciones: ['Porque hace mucho calor en el valle', 'Porque la placa de Nazca se hunde bajo la Suramericana', 'Por las lluvias fuertes', 'Porque la Luna atrae las montañas'],
+        correcta: 1,
+        explicacion: 'La subducción de Nazca acumula tensión (sismos) y, a unos 100 km de profundidad, produce el magma que alimenta volcanes como el Ruiz.',
+      },
+      mas: `<div class="ed-tarjeta"><h3>🧮 ¿Cuánto avanza una placa?</h3>
+          <div class="ed-ecuacion">$$ d = v\\,t \\qquad 1\\ \\tfrac{\\mathrm{cm}}{\\text{año}} \\times 10^{6}\\ \\text{años} = 10^{6}\\ \\mathrm{cm} = 10\\ \\mathrm{km} $$</div>
+          ${deslizador('ed-pl-v', '🐌 Velocidad v (cm/año)', 1, 10, 0.5, 5.5)}
+          ${deslizador('ed-pl-t', '⏳ Tiempo t (millones de años)', 0.5, 20, 0.5, 1)}
+          <p class="ed-calc-res" data-ed="dpl" aria-live="polite"></p>
+          <p class="ed-nota-sim">Supuesto: velocidad constante (en millones de años la velocidad y la dirección cambian). 5–6 cm/año es el orden de magnitud medido con GPS para Nazca frente a Colombia.</p></div>`,
+      aprendi: [
+        'La Tierra tiene capas: corteza, manto, núcleo externo (líquido) y núcleo interno (sólido).',
+        'La capa de afuera está partida en placas que se mueven unos centímetros al año.',
+        'Las placas chocan (convergentes), se separan (divergentes) o se rozan (transformantes).',
+        'Frente a Colombia, Nazca se hunde bajo Suramérica: eso causa nuestros sismos y volcanes.',
+        'El SGC vigila volcanes como el Ruiz; seguir sus alertas salva vidas.',
+      ],
+    });
+    const sal = (k) => s.querySelector(`[data-ed="${k}"]`);
+    ordenar(s.querySelector('[data-act="capas"]'), 'Ordena las capas de la Tierra', 'De afuera (1) hacia el centro (4).', ['🌍 Corteza (donde vivimos)', '🔥 Manto (roca caliente que fluye muy despacio)', '🫗 Núcleo externo (hierro líquido)', '⚙️ Núcleo interno (hierro sólido)'], 11);
+    vf(s.querySelector('[data-act="vf-placas"]'), '¿Verdadero o falso?', [
+      { a: 'Las placas tectónicas se mueven varios metros cada día.', v: false, e: 'Se mueven unos pocos centímetros por año, como crecen las uñas.' },
+      { a: 'El núcleo externo de la Tierra es líquido.', v: true, e: 'Es hierro y níquel fundidos; el núcleo interno, en cambio, es sólido.' },
+      { a: 'La placa de Nazca se hunde debajo de la placa Suramericana.', v: true, e: 'Es más densa (oceánica) y se mete por debajo: subducción.' },
+      { a: 'Los volcanes de Colombia están repartidos al azar.', v: false, e: 'Forman una fila en la cordillera, encima de donde la placa hundida llega a unos 100 km.' },
+    ]);
+    figuraDetalle(s, 'subduccion.html', 'Figura en detalle de la subducción');
+
+    // Calculadora d = v·t (panel «Para ir más allá»)
+    const calc = { v: 5.5, t: 1 };
+    const escribir = () => { sal('dpl').innerHTML = `d = ${num(calc.v, 1)} cm/año × ${num(calc.t, 1)} millones de años = <b>${num(calc.v * calc.t * 10, 0)} km</b>`; };
+    conectar(s, 'ed-pl-v', (v) => `${num(v, 1)} cm/año`, (v) => { calc.v = v; escribir(); });
+    conectar(s, 'ed-pl-t', (v) => `${num(v, 1)} M años`, (v) => { calc.t = v; escribir(); });
+
+    // ---- Estado de la maqueta ----
+    const st = { play: true, vel: 1, avance: 0, tension: 0, nsis: 0, capas: { conv: true, magma: true, sismos: true }, sacudida: 0, erup: 0 };
+    const rnd = azar(41);
+    const polvo = Array.from({ length: 40 }, () => [rnd(), rnd() * 0.25, rnd()]);
+    let ondas = [], gotas = [], humo = [];
+    const conv = Array.from({ length: 60 }, () => ({ a: rnd() * Math.PI * 2, r: 0.3 + rnd() * 0.7, c: rnd() < 0.5 ? 0 : 1, v: 0.5 + rnd() * 0.5 }));
+    botonPlay(sal('play'), st, '▶ Reproducir');
+    let ultEstado = '';
+    sal('reiniciar').onclick = () => { st.tension = 0; st.nsis = 0; ondas = []; gotas = []; humo = []; sal('nsis').textContent = '0'; sal('foco').textContent = '—'; };
+    conectar(s, 'ed-pl-vel', (v) => `× ${num(v, 1)}`, (v) => { st.vel = v; });
+    s.querySelectorAll('[data-capa]').forEach((b) => {
+      b.onclick = () => { const k = b.dataset.capa; st.capas[k] = !st.capas[k]; b.classList.toggle('ed-activo', st.capas[k]); b.setAttribute('aria-pressed', String(st.capas[k])); };
+    });
+
+    // Geometría del corte: u ∈ [0,1] de oeste (océano) a este; profundidades en km.
+    const KM = 230;                                                   // profundidad máxima del corte
+    const techoNazca = (u) => (u < 0.22 ? 7 + 3 * u : 7.7 + 122 * ((u - 0.22) / 0.5) ** 1.4);   // ≈130 km bajo el Ruiz (u = 0.72)
+    const GROSOR = 55;                                                // km, litosfera oceánica (esquema)
+    // Relieve sobre el nivel del mar en km (exagerado al dibujar)
+    const relieve = (u) => {
+      if (u < 0.2) return -4;                                         // fondo oceánico
+      if (u < 0.25) return -4 - 3 * Math.sin(((u - 0.2) / 0.05) * Math.PI);   // fosa
+      if (u < 0.34) return lerp(-4, 0, (u - 0.25) / 0.09);
+      const occ = 3 * Math.exp(-(((u - 0.47) / 0.05) ** 2));
+      const cen = 4 * Math.exp(-(((u - 0.72) / 0.06) ** 2));
+      const ruiz = 1.4 * Math.exp(-(((u - 0.72) / 0.012) ** 2));
+      return 0.9 + occ + cen + ruiz + 0.2 * Math.sin(u * 90) * (u > 0.4 ? 1 : 0);
+    };
+    const U_CART = 0.6, U_RUIZ = 0.72;
+
+    animarLienzo(cx, s.querySelector('.ed-sim canvas'), (g, w, h, t, dt) => {
+      const vel = st.play ? st.vel : 0;
+      st.avance += dt * vel;
+      // Tensión: crece con el avance; al llenarse, el contacto «se suelta» → sismo
+      if (st.play) {
+        st.tension += dt * vel * 0.16;
+        if (st.tension >= 1) {
+          st.tension = 0; st.nsis++;
+          const prof = rnd() < 0.45 ? 10 + rnd() * 40 : 70 + rnd() * 120;   // someros en el contacto e intermedios en la placa hundida
+          let u = 0.22; while (u < 0.99 && techoNazca(u) < prof) u += 0.002;
+          if (st.capas.sismos) { ondas.push({ u, prof: prof + (prof > 60 ? 15 : 0), r: 0 }); st.sacudida = 1; }
+          sal('nsis').textContent = String(st.nsis);
+          sal('foco').textContent = `≈ ${num(prof, 0)} km · ${prof < 70 ? 'somero' : 'intermedio'}`;
+        }
+      }
+      sal('tension').textContent = `${num(st.tension * 100, 0)} %`;
+      st.sacudida = seguir(st.sacudida, 0, dt, 3);
+
+      // Marco de la maqueta (bloque en perspectiva: cara frontal = corte)
+      const pie = 8, ox = Math.min(46, w * 0.05), oy = Math.min(30, h * 0.07);
+      const x0 = 16, x1 = w - 16 - ox, yMar = h * 0.3, y1 = h - pie;
+      const kmPx = (y1 - yMar) / KM, relPx = Math.min(9, h * 0.022);   // relieve exagerado
+      const X = (u) => lerp(x0, x1, u), Yp = (km) => yMar + km * kmPx, Ys = (u) => yMar - relieve(u) * relPx;
+      const sx = st.sacudida * Math.sin(t * 70) * 2.2;
+      fondoNoche(g, w, h, t, polvo, [0.25, 0.1]);
+      g.save(); g.translate(sx, 0);
+
+      // ---- Cara superior (paisaje visto desde arriba, en perspectiva) ----
+      for (let i = 0; i < 120; i++) {
+        const ua = i / 120, ub = (i + 1) / 120;
+        const zA = relieve(ua), ag = zA < 0;
+        g.fillStyle = ag ? `rgb(${lerp(20, 30, ua)},${lerp(80, 110, ua)},${lerp(140, 170, ua)})` : (zA > 4.6 ? '#8b8f88' : `rgb(${lerp(70, 110, zA / 5)},${lerp(120, 105, zA / 5)},${lerp(70, 80, zA / 5)})`);
+        g.beginPath(); g.moveTo(X(ua), ag ? yMar : Ys(ua)); g.lineTo(X(ub), ag ? yMar : Ys(ub)); g.lineTo(X(ub) + ox, (ag ? yMar : Ys(ub)) - oy); g.lineTo(X(ua) + ox, (ag ? yMar : Ys(ua)) - oy); g.closePath(); g.fill();
+      }
+      // brillo del mar en la cara superior
+      g.fillStyle = 'rgba(121,207,255,0.12)';
+      g.beginPath(); g.moveTo(X(0), yMar); g.lineTo(X(0.34), yMar); g.lineTo(X(0.34) + ox, yMar - oy); g.lineTo(X(0) + ox, yMar - oy); g.closePath(); g.fill();
+
+      // ---- Cara lateral derecha (más oscura: luz desde arriba a la izquierda) ----
+      const lat = g.createLinearGradient(0, yMar, 0, y1);
+      lat.addColorStop(0, '#5a3d24'); lat.addColorStop(0.25, '#3a1c12'); lat.addColorStop(1, '#2a0d08');
+      g.fillStyle = lat;
+      g.beginPath(); g.moveTo(X(1), Ys(1)); g.lineTo(X(1) + ox, Ys(1) - oy); g.lineTo(X(1) + ox, y1 - oy); g.lineTo(X(1), y1); g.closePath(); g.fill();
+
+      // ---- Cara frontal: el corte ----
+      g.save();
+      g.beginPath(); g.moveTo(X(0), yMar);
+      for (let i = 0; i <= 200; i++) { const u = i / 200; g.lineTo(X(u), relieve(u) < 0 ? yMar : Ys(u)); }
+      g.lineTo(X(1), y1); g.lineTo(X(0), y1); g.closePath(); g.clip();
+      // Manto: degradado cálido que se oscurece con la profundidad
+      const manto = g.createLinearGradient(0, yMar, 0, y1);
+      manto.addColorStop(0, '#9a3412'); manto.addColorStop(0.35, '#7c2d12'); manto.addColorStop(1, '#3b0a05');
+      g.fillStyle = manto; g.fillRect(0, 0, w, h);
+      const brasa = g.createRadialGradient(X(0.6), y1, 10, X(0.6), y1, (y1 - yMar) * 1.1);
+      brasa.addColorStop(0, 'rgba(251,146,60,0.45)'); brasa.addColorStop(1, 'rgba(251,146,60,0)');
+      g.fillStyle = brasa; g.fillRect(0, 0, w, h);
+      // Corrientes de convección del manto (partículas con estela)
+      if (st.capas.conv) {
+        const celdas = [[0.42, 0.72, 0.16, 0.2], [0.86, 0.68, 0.13, 0.22]];
+        conv.forEach((p) => {
+          const [cu, cv, ru, rv] = celdas[p.c];
+          p.a += dt * vel * 0.35 * p.v * (p.c ? -1 : 1);
+          for (let k = 0; k < 5; k++) {
+            const a = p.a - k * 0.06 * (p.c ? -1 : 1);
+            const px = X(cu) + Math.cos(a) * ru * (x1 - x0) * p.r, py = yMar + (cv + Math.sin(a) * rv * p.r) * (y1 - yMar);
+            g.fillStyle = `rgba(254,215,170,${0.38 * (1 - k / 5)})`; g.beginPath(); g.arc(px, py, 1.8 - k * 0.25, 0, Math.PI * 2); g.fill();
+          }
+        });
+      }
+      // Agua del océano (en el corte)
+      g.fillStyle = 'rgba(30,90,150,0.95)';
+      g.beginPath(); g.moveTo(X(0), yMar);
+      for (let i = 0; i <= 80; i++) { const u = (i / 80) * 0.34; g.lineTo(X(u), Ys(u)); }
+      g.lineTo(X(0.34), yMar); g.closePath(); g.fill();
+      // Corteza continental (marrón con estratos)
+      const grosorCont = (u) => 30 + 22 * Math.exp(-(((u - 0.72) / 0.12) ** 2)) + 12 * Math.exp(-(((u - 0.47) / 0.08) ** 2));
+      const cont = g.createLinearGradient(0, yMar - 40, 0, Yp(60));
+      cont.addColorStop(0, '#8a6a43'); cont.addColorStop(0.5, '#6b4b2c'); cont.addColorStop(1, '#4a2f1a');
+      g.fillStyle = cont; g.beginPath();
+      for (let i = 0; i <= 160; i++) { const u = 0.25 + (i / 160) * 0.75; i ? g.lineTo(X(u), Math.max(Ys(u), yMar - 999)) : g.moveTo(X(u), Ys(u)); }
+      for (let i = 160; i >= 0; i--) { const u = 0.25 + (i / 160) * 0.75; g.lineTo(X(u), Math.min(Yp(grosorCont(u)), Yp(techoNazca(u)))); }
+      g.closePath(); g.fill();
+      g.strokeStyle = 'rgba(255,202,128,0.12)'; g.lineWidth = 1;
+      for (let k = 1; k < 4; k++) { g.beginPath(); for (let i = 0; i <= 60; i++) { const u = 0.3 + (i / 60) * 0.7; const y = lerp(Ys(u), Yp(grosorCont(u)), k / 4); i ? g.lineTo(X(u), y) : g.moveTo(X(u), y); } g.stroke(); }
+      // Placa de Nazca (litosfera oceánica que se hunde), con marcas que avanzan
+      const nz = g.createLinearGradient(0, yMar, 0, Yp(180));
+      nz.addColorStop(0, '#2f5d7c'); nz.addColorStop(1, '#16324a');
+      g.fillStyle = nz; g.beginPath();
+      for (let i = 0; i <= 160; i++) { const u = i / 160; i ? g.lineTo(X(u), Yp(techoNazca(u))) : g.moveTo(X(u), Yp(techoNazca(u))); }
+      for (let i = 160; i >= 0; i--) { const u = i / 160; g.lineTo(X(u), Yp(techoNazca(u) + GROSOR)); }
+      g.closePath(); g.fill();
+      g.strokeStyle = 'rgba(121,207,255,0.85)'; g.lineWidth = 2;
+      g.beginPath(); for (let i = 0; i <= 160; i++) { const u = i / 160; i ? g.lineTo(X(u), Yp(techoNazca(u))) : g.moveTo(X(u), Yp(techoNazca(u))); } g.stroke();
+      // marcas de movimiento (bandas que viajan dentro de la placa)
+      for (let k = 0; k < 14; k++) {
+        const u = (((k / 14) + st.avance * 0.02) % 1);
+        const yA = Yp(techoNazca(u) + 6), yB = Yp(techoNazca(u) + GROSOR - 6);
+        g.strokeStyle = 'rgba(186,230,253,0.22)'; g.lineWidth = 3; g.beginPath(); g.moveTo(X(u), yA); g.lineTo(X(u) - 4, yB); g.stroke();
+      }
+      // Magma: gotas que suben desde la placa (≈ 100–130 km) hasta el volcán
+      if (st.capas.magma) {
+        if (st.play && rnd() < dt * 6 * vel) gotas.push({ x: X(U_RUIZ) + (rnd() - 0.5) * 22, y: Yp(techoNazca(U_RUIZ) - 4), v: 0.6 + rnd() * 0.5, tr: [] });
+        const cima = Ys(U_RUIZ);
+        // conducto
+        const cond = g.createLinearGradient(X(U_RUIZ) - 6, 0, X(U_RUIZ) + 6, 0);
+        cond.addColorStop(0, 'rgba(251,146,60,0)'); cond.addColorStop(0.5, 'rgba(253,186,116,0.55)'); cond.addColorStop(1, 'rgba(251,146,60,0)');
+        g.fillStyle = cond; g.fillRect(X(U_RUIZ) - 6, cima, 12, Yp(40) - cima);
+        const cam = g.createRadialGradient(X(U_RUIZ), Yp(45), 2, X(U_RUIZ), Yp(45), 26);
+        cam.addColorStop(0, 'rgba(254,240,138,0.95)'); cam.addColorStop(0.4, 'rgba(249,115,22,0.75)'); cam.addColorStop(1, 'rgba(249,115,22,0)');
+        g.fillStyle = cam; g.beginPath(); g.arc(X(U_RUIZ), Yp(45), 26, 0, Math.PI * 2); g.fill();
+        gotas = gotas.filter((p) => {
+          if (st.play) { p.y -= dt * 34 * p.v * vel; p.x = seguir(p.x, X(U_RUIZ), dt, 0.6); }
+          p.tr.unshift([p.x, p.y]); if (p.tr.length > 7) p.tr.pop();
+          p.tr.forEach(([x, y], k) => { g.fillStyle = `rgba(253,186,116,${0.8 * (1 - k / 7)})`; g.beginPath(); g.arc(x, y, 3 - k * 0.35, 0, Math.PI * 2); g.fill(); });
+          if (p.y < Yp(45)) { st.erup = Math.min(1, st.erup + 0.08); return false; }
+          return true;
+        });
+      }
+      g.restore();   // fin del recorte del corte
+
+      // Borde superior de la cara frontal (perfil iluminado)
+      g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 1.2; g.beginPath();
+      for (let i = 0; i <= 200; i++) { const u = i / 200; const y = relieve(u) < 0 ? yMar : Ys(u); i ? g.lineTo(X(u), y) : g.moveTo(X(u), y); } g.stroke();
+      g.strokeStyle = 'rgba(255,255,255,0.18)'; g.strokeRect(X(0), yMar, X(1) - X(0), y1 - yMar);
+
+      // Nieve y humo del Ruiz
+      const xr = X(U_RUIZ), yr = Ys(U_RUIZ);
+      g.fillStyle = '#f1f5f9'; g.beginPath(); g.moveTo(xr - 12, yr + 9); g.lineTo(xr - 3, yr); g.lineTo(xr + 3, yr); g.lineTo(xr + 13, yr + 10); g.closePath(); g.fill();
+      if (st.capas.magma && st.play && rnd() < dt * (2 + 10 * st.erup)) humo.push({ x: xr, y: yr - 2, r: 3, a: 0.5, vx: 6 + rnd() * 8 });
+      st.erup = seguir(st.erup, 0, dt, 0.6);
+      humo = humo.filter((p) => {
+        p.y -= dt * 14; p.x += dt * p.vx; p.r += dt * 6; p.a -= dt * 0.12;
+        if (p.a <= 0) return false;
+        g.fillStyle = `rgba(203,213,225,${p.a})`; g.beginPath(); g.arc(p.x, p.y, p.r, 0, Math.PI * 2); g.fill();
+        return true;
+      });
+
+      // Ondas de los sismos simulados (anillos que se expanden desde el foco)
+      ondas = ondas.filter((o) => {
+        o.r += dt * 120;
+        if (o.r > 160) return false;
+        const fx = X(o.u), fy = Yp(o.prof);
+        g.save(); g.beginPath(); g.rect(X(0), yMar - 60, X(1) - X(0), y1 - yMar + 60); g.clip();
+        for (let k = 0; k < 3; k++) {
+          const r = o.r - k * 16; if (r <= 0) continue;
+          g.strokeStyle = `rgba(255,202,128,${0.75 * (1 - o.r / 160)})`; g.lineWidth = 2 - k * 0.5;
+          g.beginPath(); g.arc(fx, fy, r, 0, Math.PI * 2); g.stroke();
+        }
+        g.restore();
+        const fl = g.createRadialGradient(fx, fy, 0, fx, fy, 16);
+        fl.addColorStop(0, `rgba(255,255,255,${1 - o.r / 160})`); fl.addColorStop(0.4, `rgba(255,202,128,${0.8 * (1 - o.r / 160)})`); fl.addColorStop(1, 'rgba(255,202,128,0)');
+        g.fillStyle = fl; g.beginPath(); g.arc(fx, fy, 16, 0, Math.PI * 2); g.fill();
+        return true;
+      });
+
+      // Cartago y el valle
+      const xc = X(U_CART), yc = Ys(U_CART);
+      g.fillStyle = '#ffca80'; g.beginPath(); g.arc(xc, yc - 2, 4, 0, Math.PI * 2); g.fill();
+
+      // Flechas de movimiento de las placas
+      const fy = Yp(28), fxa = X(0.03), fxb = X(0.17);
+      flecha(g, fxa + ((st.avance * 6) % 10), fy, fxb + ((st.avance * 6) % 10), fy, '#79cfff', 3, 10);
+      flecha(g, X(0.97), Yp(20), X(0.86), Yp(20), '#ffca80', 3, 10);
+
+      // Escala de profundidad
+      for (let km = 0; km <= 200; km += 50) {
+        const y = Yp(km);
+        g.strokeStyle = 'rgba(232,241,248,0.25)'; g.beginPath(); g.moveTo(X(1), y); g.lineTo(X(1) + 6, y); g.stroke();
+        halo(g, `${km} km`, X(1) + 9, y, { tam: 9.5, color: '#cbd5e1', w });
+      }
+      g.restore();   // fin de la sacudida
+
+      // Rótulos (medidos, sin choques: los secundarios se omiten en lienzos angostos)
+      const angosto = w < 560;
+      chip(g, w < 560 ? 'NAZCA' : 'PLACA DE NAZCA', X(0.1), Yp(techoNazca(0.1) + GROSOR / 2), { color: '#79cfff', w });
+      chip(g, w < 560 ? 'SURAMERICANA' : 'PLACA SURAMERICANA', X(w < 560 ? 0.62 : 0.5), Yp(24), { color: '#ffca80', w });
+      halo(g, 'Océano Pacífico', X(0.12), yMar - oy - 10, { tam: 11, color: '#bae6fd', alinear: 'center', w });
+      halo(g, 'fosa', X(0.225), Ys(0.225) + 12, { tam: 10, color: '#bae6fd', alinear: 'center', w });
+      halo(g, 'Nevado del Ruiz', xr, yr - 26, { tam: 11, peso: 800, color: '#fff', alinear: 'center', w });
+      halo(g, 'Cartago', xc, yc - 14, { tam: 11, peso: 800, color: '#ffca80', alinear: 'center', w });
+      if (!angosto) {
+        halo(g, 'Cordillera Occidental', X(0.47), Ys(0.47) - 14, { tam: 10, color: '#d1fae5', alinear: 'center', w });
+        halo(g, 'manto (roca caliente que fluye muy despacio)', X(0.42), Yp(185), { tam: 10.5, color: '#fed7aa', alinear: 'center', w });
+        if (st.capas.magma) halo(g, 'magma', X(U_RUIZ) + 34, Yp(70), { tam: 10.5, peso: 800, color: '#fdba74', w });
+        halo(g, '≈ 5–6 cm/año', X(0.1), fy - 14, { tam: 10, color: '#79cfff', alinear: 'center', w });
+      }
+      // Barra de tensión (arriba a la izquierda)
+      const bx = 14, by = 14, bw = Math.min(170, w * 0.3);
+      halo(g, 'tensión en el contacto', bx, by, { tam: 10, color: '#cbd5e1' });
+      g.fillStyle = 'rgba(255,255,255,0.12)'; g.beginPath(); g.roundRect ? g.roundRect(bx, by + 9, bw, 8, 4) : g.rect(bx, by + 9, bw, 8); g.fill();
+      const gb = g.createLinearGradient(bx, 0, bx + bw, 0); gb.addColorStop(0, '#76eddb'); gb.addColorStop(0.7, '#ffca80'); gb.addColorStop(1, '#ef4444');
+      g.fillStyle = gb; g.beginPath(); g.roundRect ? g.roundRect(bx, by + 9, Math.max(2, bw * st.tension), 8, 4) : g.rect(bx, by + 9, bw * st.tension, 8); g.fill();
+      rotuloEsquema(g, w, 'esquema · relieve exagerado');
+      vineta(g, w, h, 0.4);
+      const est = st.play ? `▶ en marcha · × ${num(st.vel, 1)}` : '⏸ en pausa';
+      if (est !== ultEstado) { sal('estado').textContent = est; ultEstado = est; }
+    });
+  }
+
+  /* ==========================================================================
    * 13. REGISTRO EN EL MARCO DE MODOS
    * ========================================================================== */
   const SECCIONES = [
     { id: 'portada', titulo: 'Inicio', icono: '🏠', f: seccionPortada },
-    { id: 'aire', titulo: 'Presión', icono: '🎈', f: seccionAire },
-    { id: 'humedad', titulo: 'Humedad', icono: '💧', f: seccionHumedad },
-    { id: 'lluvia', titulo: 'Lluvias', icono: '🌧️', f: seccionLluvia },
-    { id: 'enso', titulo: 'El Niño', icono: '🌊', f: seccionEnso },
-    { id: 'sismos', titulo: 'Sismos', icono: '🌎', f: seccionSismos },
-    { id: 'fuentes', titulo: 'Fuentes', icono: '📚', f: seccionFuentes },
+    { id: 'aire', titulo: 'Presión', largo: 'El aire pesa', d: 'Presión y altura', icono: '🎈', f: seccionAire },
+    { id: 'vientos', titulo: 'Vientos', largo: 'Vientos y brisas', d: 'Brisas del valle, alisios, vendavales', icono: '🌬️', f: seccionVientos },
+    { id: 'humedad', titulo: 'Nubes', largo: 'Rocío y nubes', d: 'El vapor que no ves', icono: '💧', f: seccionHumedad },
+    { id: 'lluvia', titulo: 'Lluvias', largo: 'Lluvias de Cartago', d: 'Ciclo del agua y dos temporadas', icono: '🌧️', f: seccionLluvia },
+    { id: 'climas', titulo: 'Climas', largo: 'Tiempo, clima y pisos térmicos', d: 'Del valle al páramo', icono: '🏔️', f: seccionClimas },
+    { id: 'enso', titulo: 'El Niño', largo: 'El Niño y La Niña', d: 'El Pacífico decide', icono: '🌊', f: seccionEnso },
+    { id: 'placas', titulo: 'Placas', largo: 'Placas tectónicas', d: 'Capas, bordes y volcanes', icono: '🌋', f: seccionPlacas },
+    { id: 'sismos', titulo: 'Sismos', largo: '¿Qué es un sismo?', d: 'Ondas, magnitud y qué hacer', icono: '🌎', f: seccionSismos },
+    { id: 'fuentes', titulo: 'Fuentes', largo: 'Glosario y fuentes', d: 'Para saber más', icono: '📚', f: seccionFuentes },
   ];
 
   function render(cuerpo, cx) {
     cuerpo.classList.add('ed-cuaderno');
+    delegar(cuerpo);
     SECCIONES.forEach((x) => {
       try { x.f(cuerpo, cx); }
       catch (e) {
