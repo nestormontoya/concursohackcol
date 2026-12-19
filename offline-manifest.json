@@ -1,26 +1,26 @@
 {
  "nombre": "Cartago Viva 360 IA — paquete sin conexión",
- "version": "2a5135be8861",
- "generado": "2026-12-19T14:13:22",
- "total_archivos": 931,
- "total_bytes": 34753020,
- "total_mb": 34.8,
+ "version": "6d4d7bf78443",
+ "generado": "2026-12-19T14:30:27",
+ "total_archivos": 1012,
+ "total_bytes": 39056917,
+ "total_mb": 39.1,
  "por_carpeta_mb": {
   "(raíz)": 0.03,
   "assets": 4.17,
-  "css": 0.49,
+  "css": 0.78,
   "data": 4.29,
-  "figuras": 1.06,
+  "figuras": 1.16,
   "img": 0.12,
-  "js": 2.53,
-  "tiles": 16.76,
-  "vendor": 5.3
+  "js": 2.55,
+  "tiles": 21.98,
+  "vendor": 3.98
  },
  "nota": "Rutas relativas a la raíz de la app. Se precargan con cache.addAll o en lotes. Pyodide, VIVA IA, rutas OSRM, clima y sismos en vivo NO se incluyen: necesitan internet.",
  "archivos": [
   {
    "url": "index.html",
-   "bytes": 25522
+   "bytes": 26686
   },
   {
    "url": "manifest.webmanifest",
@@ -32,7 +32,7 @@
   },
   {
    "url": "css/centro-avisos.css",
-   "bytes": 11792
+   "bytes": 12168
   },
   {
    "url": "css/ciencia.css",
@@ -60,11 +60,11 @@
   },
   {
    "url": "css/mapa-colombia.css",
-   "bytes": 6107
+   "bytes": 6333
   },
   {
    "url": "css/mensajero.css",
-   "bytes": 23308
+   "bytes": 23256
   },
   {
    "url": "css/modo-cientifico.css",
@@ -107,6 +107,10 @@
    "bytes": 56792
   },
   {
+   "url": "css/temas.css",
+   "bytes": 290173
+  },
+  {
    "url": "css/tutorial-video.css",
    "bytes": 4826
   },
@@ -116,7 +120,7 @@
   },
   {
    "url": "css/viva-chat.css",
-   "bytes": 19728
+   "bytes": 20622
   },
   {
    "url": "js/app.js",
@@ -168,19 +172,19 @@
   },
   {
    "url": "js/lab3d.js",
-   "bytes": 66440
+   "bytes": 67471
   },
   {
    "url": "js/mapa-colombia.js",
-   "bytes": 30483
+   "bytes": 30594
   },
   {
    "url": "js/mapa.js",
-   "bytes": 61649
+   "bytes": 63760
   },
   {
    "url": "js/mensajero.js",
-   "bytes": 70161
+   "bytes": 72014
   },
   {
    "url": "js/modo-cientifico.js",
@@ -196,7 +200,7 @@
   },
   {
    "url": "js/modos.js",
-   "bytes": 14053
+   "bytes": 14407
   },
   {
    "url": "js/movil.js",
@@ -212,7 +216,7 @@
   },
   {
    "url": "js/pangea3d.js",
-   "bytes": 51501
+   "bytes": 51969
   },
   {
    "url": "js/perfil.js",
@@ -251,12 +255,16 @@
    "bytes": 6575
   },
   {
+   "url": "js/temas.js",
+   "bytes": 6880
+  },
+  {
    "url": "js/ui.js",
    "bytes": 60038
   },
   {
    "url": "js/viva-chat.js",
-   "bytes": 78667
+   "bytes": 79164
   },
   {
    "url": "data/barrios.geojson",
@@ -308,7 +316,7 @@
   },
   {
    "url": "data/conocimiento.json",
-   "bytes": 287112
+   "bytes": 286157
   },
   {
    "url": "data/corregimientos.geojson",
@@ -384,27 +392,27 @@
   },
   {
    "url": "figuras/ciclo-agua-claro.html",
-   "bytes": 162747
+   "bytes": 178011
   },
   {
    "url": "figuras/ciclo-agua.html",
-   "bytes": 162746
+   "bytes": 178010
   },
   {
    "url": "figuras/sismografo-claro.html",
-   "bytes": 217264
+   "bytes": 232580
   },
   {
    "url": "figuras/sismografo.html",
-   "bytes": 217263
+   "bytes": 232579
   },
   {
    "url": "figuras/subduccion-claro.html",
-   "bytes": 152277
+   "bytes": 167825
   },
   {
    "url": "figuras/subduccion.html",
-   "bytes": 152276
+   "bytes": 167824
   },
   {
    "url": "assets/3d/placa_nazca.glb",
@@ -945,10 +953,6 @@
   {
    "url": "vendor/maplibre-gl/maplibre-gl.js",
    "bytes": 803086
-  },
-  {
-   "url": "vendor/three/build/three.module.js",
-   "bytes": 1314681
   },
   {
    "url": "vendor/three/build/three.module.min.js",
@@ -1527,20 +1531,288 @@
    "bytes": 57872
   },
   {
+   "url": "tiles/dem/4/4/7.png",
+   "bytes": 100838
+  },
+  {
+   "url": "tiles/dem/4/4/8.png",
+   "bytes": 98009
+  },
+  {
+   "url": "tiles/dem/4/5/7.png",
+   "bytes": 94711
+  },
+  {
+   "url": "tiles/dem/4/5/8.png",
+   "bytes": 82408
+  },
+  {
+   "url": "tiles/dem/5/10/14.png",
+   "bytes": 95219
+  },
+  {
+   "url": "tiles/dem/5/10/15.png",
+   "bytes": 79077
+  },
+  {
+   "url": "tiles/dem/5/10/16.png",
+   "bytes": 57951
+  },
+  {
+   "url": "tiles/dem/5/8/14.png",
+   "bytes": 91901
+  },
+  {
+   "url": "tiles/dem/5/8/15.png",
+   "bytes": 95984
+  },
+  {
+   "url": "tiles/dem/5/8/16.png",
+   "bytes": 94230
+  },
+  {
+   "url": "tiles/dem/5/9/14.png",
+   "bytes": 95543
+  },
+  {
    "url": "tiles/dem/5/9/15.png",
    "bytes": 81981
+  },
+  {
+   "url": "tiles/dem/5/9/16.png",
+   "bytes": 72567
+  },
+  {
+   "url": "tiles/dem/6/17/29.png",
+   "bytes": 71413
+  },
+  {
+   "url": "tiles/dem/6/17/30.png",
+   "bytes": 86975
+  },
+  {
+   "url": "tiles/dem/6/17/31.png",
+   "bytes": 91652
+  },
+  {
+   "url": "tiles/dem/6/17/32.png",
+   "bytes": 87662
+  },
+  {
+   "url": "tiles/dem/6/18/29.png",
+   "bytes": 78386
+  },
+  {
+   "url": "tiles/dem/6/18/30.png",
+   "bytes": 84847
   },
   {
    "url": "tiles/dem/6/18/31.png",
    "bytes": 90258
   },
   {
+   "url": "tiles/dem/6/18/32.png",
+   "bytes": 68462
+  },
+  {
+   "url": "tiles/dem/6/19/29.png",
+   "bytes": 76998
+  },
+  {
+   "url": "tiles/dem/6/19/30.png",
+   "bytes": 67579
+  },
+  {
+   "url": "tiles/dem/6/19/31.png",
+   "bytes": 54976
+  },
+  {
+   "url": "tiles/dem/6/19/32.png",
+   "bytes": 50377
+  },
+  {
+   "url": "tiles/dem/6/20/29.png",
+   "bytes": 78855
+  },
+  {
+   "url": "tiles/dem/6/20/30.png",
+   "bytes": 72904
+  },
+  {
+   "url": "tiles/dem/6/20/31.png",
+   "bytes": 78431
+  },
+  {
+   "url": "tiles/dem/6/20/32.png",
+   "bytes": 43315
+  },
+  {
+   "url": "tiles/dem/7/35/59.png",
+   "bytes": 70674
+  },
+  {
+   "url": "tiles/dem/7/35/60.png",
+   "bytes": 71458
+  },
+  {
+   "url": "tiles/dem/7/35/61.png",
+   "bytes": 74130
+  },
+  {
+   "url": "tiles/dem/7/35/62.png",
+   "bytes": 80673
+  },
+  {
+   "url": "tiles/dem/7/35/63.png",
+   "bytes": 81226
+  },
+  {
+   "url": "tiles/dem/7/35/64.png",
+   "bytes": 84776
+  },
+  {
+   "url": "tiles/dem/7/35/65.png",
+   "bytes": 92181
+  },
+  {
+   "url": "tiles/dem/7/36/59.png",
+   "bytes": 48834
+  },
+  {
+   "url": "tiles/dem/7/36/60.png",
+   "bytes": 71715
+  },
+  {
+   "url": "tiles/dem/7/36/61.png",
+   "bytes": 88601
+  },
+  {
    "url": "tiles/dem/7/36/62.png",
    "bytes": 87268
   },
   {
+   "url": "tiles/dem/7/36/63.png",
+   "bytes": 98746
+  },
+  {
+   "url": "tiles/dem/7/36/64.png",
+   "bytes": 91461
+  },
+  {
+   "url": "tiles/dem/7/36/65.png",
+   "bytes": 84064
+  },
+  {
+   "url": "tiles/dem/7/37/59.png",
+   "bytes": 59714
+  },
+  {
+   "url": "tiles/dem/7/37/60.png",
+   "bytes": 75642
+  },
+  {
+   "url": "tiles/dem/7/37/61.png",
+   "bytes": 94586
+  },
+  {
    "url": "tiles/dem/7/37/62.png",
    "bytes": 100848
+  },
+  {
+   "url": "tiles/dem/7/37/63.png",
+   "bytes": 77568
+  },
+  {
+   "url": "tiles/dem/7/37/64.png",
+   "bytes": 61450
+  },
+  {
+   "url": "tiles/dem/7/37/65.png",
+   "bytes": 57018
+  },
+  {
+   "url": "tiles/dem/7/38/59.png",
+   "bytes": 58312
+  },
+  {
+   "url": "tiles/dem/7/38/60.png",
+   "bytes": 76533
+  },
+  {
+   "url": "tiles/dem/7/38/61.png",
+   "bytes": 85510
+  },
+  {
+   "url": "tiles/dem/7/38/62.png",
+   "bytes": 62841
+  },
+  {
+   "url": "tiles/dem/7/38/63.png",
+   "bytes": 69147
+  },
+  {
+   "url": "tiles/dem/7/38/64.png",
+   "bytes": 61992
+  },
+  {
+   "url": "tiles/dem/7/38/65.png",
+   "bytes": 57415
+  },
+  {
+   "url": "tiles/dem/7/39/59.png",
+   "bytes": 74086
+  },
+  {
+   "url": "tiles/dem/7/39/60.png",
+   "bytes": 80365
+  },
+  {
+   "url": "tiles/dem/7/39/61.png",
+   "bytes": 46741
+  },
+  {
+   "url": "tiles/dem/7/39/62.png",
+   "bytes": 60275
+  },
+  {
+   "url": "tiles/dem/7/39/63.png",
+   "bytes": 62795
+  },
+  {
+   "url": "tiles/dem/7/39/64.png",
+   "bytes": 61298
+  },
+  {
+   "url": "tiles/dem/7/39/65.png",
+   "bytes": 60066
+  },
+  {
+   "url": "tiles/dem/7/40/59.png",
+   "bytes": 67757
+  },
+  {
+   "url": "tiles/dem/7/40/60.png",
+   "bytes": 73130
+  },
+  {
+   "url": "tiles/dem/7/40/61.png",
+   "bytes": 76690
+  },
+  {
+   "url": "tiles/dem/7/40/62.png",
+   "bytes": 87932
+  },
+  {
+   "url": "tiles/dem/7/40/63.png",
+   "bytes": 73649
+  },
+  {
+   "url": "tiles/dem/7/40/64.png",
+   "bytes": 57043
+  },
+  {
+   "url": "tiles/dem/7/40/65.png",
+   "bytes": 55999
   },
   {
    "url": "tiles/dem/8/73/124.png",
@@ -1568,7 +1840,7 @@
   },
   {
    "url": "tiles/LEEME_LICENCIAS.txt",
-   "bytes": 1041
+   "bytes": 1245
   },
   {
    "url": "tiles/s2/10/294/497.jpg",
@@ -3707,24 +3979,76 @@
    "bytes": 14584
   },
   {
+   "url": "tiles/s2/6/18/30.jpg",
+   "bytes": 12773
+  },
+  {
    "url": "tiles/s2/6/18/31.jpg",
    "bytes": 16241
+  },
+  {
+   "url": "tiles/s2/7/36/61.jpg",
+   "bytes": 14702
   },
   {
    "url": "tiles/s2/7/36/62.jpg",
    "bytes": 16975
   },
   {
+   "url": "tiles/s2/7/37/61.jpg",
+   "bytes": 15174
+  },
+  {
    "url": "tiles/s2/7/37/62.jpg",
    "bytes": 18295
+  },
+  {
+   "url": "tiles/s2/8/72/123.jpg",
+   "bytes": 4855
+  },
+  {
+   "url": "tiles/s2/8/72/124.jpg",
+   "bytes": 5753
+  },
+  {
+   "url": "tiles/s2/8/72/125.jpg",
+   "bytes": 8803
+  },
+  {
+   "url": "tiles/s2/8/73/123.jpg",
+   "bytes": 23842
   },
   {
    "url": "tiles/s2/8/73/124.jpg",
    "bytes": 26411
   },
   {
+   "url": "tiles/s2/8/73/125.jpg",
+   "bytes": 23690
+  },
+  {
+   "url": "tiles/s2/8/74/123.jpg",
+   "bytes": 15086
+  },
+  {
    "url": "tiles/s2/8/74/124.jpg",
    "bytes": 17305
+  },
+  {
+   "url": "tiles/s2/8/74/125.jpg",
+   "bytes": 18665
+  },
+  {
+   "url": "tiles/s2/8/75/123.jpg",
+   "bytes": 15461
+  },
+  {
+   "url": "tiles/s2/8/75/124.jpg",
+   "bytes": 19102
+  },
+  {
+   "url": "tiles/s2/8/75/125.jpg",
+   "bytes": 17718
   },
   {
    "url": "tiles/s2/9/147/248.jpg",

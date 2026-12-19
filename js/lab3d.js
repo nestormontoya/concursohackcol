@@ -57,6 +57,11 @@ const Lab3D = (() => {
     if (THREE) return;
     if (!promesaThree) {
       promesaThree = (async () => {
+        // three.js LOCAL primero (vendor/three por el mapa de importación de index.html); jsDelivr solo de respaldo.
+        try {
+          const [TL, OL] = await Promise.all([import('three'), import('three/addons/controls/OrbitControls.js')]);
+          THREE = TL; OrbitControls = OL.OrbitControls; return;
+        } catch (e) { console.warn('three.js local no disponible; se usa jsDelivr', e); }
         const url = CDN + 'build/three.module.js';
         const T = await import(url);
         let src = await (await fetch(CDN + 'examples/jsm/controls/OrbitControls.js')).text();
@@ -348,8 +353,11 @@ const Lab3D = (() => {
     let fallos = 0;
     const tareas = [];
     for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) {
-      const url = plantilla.replace('{z}', z).replace('{x}', x).replace('{y}', y);
-      tareas.push(fetch(url, { mode: 'cors' }).then((r) => { if (!r.ok) throw new Error(r.status); return r.blob(); })
+      // «plantilla» puede ser una lista: se prueba en orden (primero la copia local de tiles/, luego internet).
+      const urls = [].concat(plantilla).map((p) => p.replace('{z}', z).replace('{x}', x).replace('{y}', y));
+      const traerUna = (i) => fetch(urls[i], { mode: 'cors' }).then((r) => { if (!r.ok) throw new Error(r.status); return r.blob(); })
+        .catch((e) => { if (i + 1 < urls.length) return traerUna(i + 1); throw e; });
+      tareas.push(traerUna(0)
         .then((b) => createImageBitmap(b)).then((im) => g.drawImage(im, (x - x0) * 256, (y - y0) * 256)).catch(() => { fallos++; }));
     }
     await Promise.all(tareas);
@@ -388,8 +396,9 @@ const Lab3D = (() => {
     /* Terreno real: relieve terrarium + imagen satelital (se leen al abrir la escena) */
     const zImg = movil ? 7 : 8;
     const [dem, img] = await Promise.all([
-      mosaico(7, 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png', LIM),
-      mosaico(zImg, 'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', LIM),
+      // Primero las teselas guardadas en el servidor (tiles/dem y tiles/s2: Sentinel-2 2016, CC BY 4.0); internet solo de respaldo.
+      mosaico(7, ['tiles/dem/{z}/{x}/{y}.png', 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'], LIM),
+      mosaico(zImg, ['tiles/s2/{z}/{x}/{y}.jpg', 'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], LIM),
     ]);
     marcar('teselas');
     await ceder(); marcar();
@@ -550,7 +559,7 @@ const Lab3D = (() => {
       Unas ${S.filter((s) => s.prof === 10 || s.prof === 33).length} profundidades son fijas del catálogo (10 o 33 km) por falta de datos.
       Catálogo desde ${ANIO_MIN}. Toque una esfera para ver su ficha.
       ${dem.fallos ? `<br>⚠️ Relieve incompleto (${dem.fallos}/${dem.total} teselas sin conexión).` : ''}${img.fallos ? `<br>⚠️ Imagen satelital incompleta (${img.fallos}/${img.total}).` : ''}<br>
-      Fuentes: sismos USGS ComCat (dominio público) · relieve Mapzen Terrain Tiles (AWS Open Data) · imagen Esri World Imagery (Esri, Maxar, Earthstar Geographics) · placa: ajuste propio (tools/3d/ajustar_placa.py). Créditos: assets/3d/CREDITOS.md.</p>`;
+      Fuentes: sismos USGS ComCat (dominio público) · relieve Mapzen Terrain Tiles (AWS Open Data) · imagen Sentinel-2 cloudless 2016 by EOX IT Services GmbH (contiene datos modificados de Copernicus Sentinel 2016, CC BY 4.0) guardada en tiles/s2; de respaldo, Esri World Imagery (Esri, Maxar, Earthstar Geographics) · placa: ajuste propio (tools/3d/ajustar_placa.py). Créditos: assets/3d/CREDITOS.md.</p>`;
     el.appendChild(panel);
     const $ = (s) => panel.querySelector(s);
     $('.l3-plegar').onclick = () => { panel.classList.toggle('plegado'); $('.l3-plegar').textContent = panel.classList.contains('plegado') ? '▴' : '▾'; };

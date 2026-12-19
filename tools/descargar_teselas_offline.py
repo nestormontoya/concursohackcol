@@ -30,19 +30,22 @@ AGENTE = 'offline-tile-fetcher/1.0 (educational use)'
 RECUADRO = (-76.3, 4.4, -75.5, 5.2)
 # Casco urbano de Cartago (para el zoom de más detalle del satélite)
 URBANO = (-75.96, 4.70, -75.87, 4.79)
+# Colombia entera (mapa físico de Colombia, js/mapa-colombia.js) y recuadro del Laboratorio 3D (js/lab3d.js)
+COLOMBIA = (-79.6, -4.4, -66.7, 13.2)
+LAB3D = (-77.8, 2.85, -74.0, 6.6)
 
 CAPAS = {
     'dem': {
         'url': 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png',
         'destino': 'tiles/dem/{z}/{x}/{y}.png',
-        'zooms': [(z, RECUADRO) for z in range(5, 13)],
+        'zooms': [(z, COLOMBIA) for z in range(4, 8)] + [(z, RECUADRO) for z in range(8, 13)],
         'pausa': 0.15,
     },
     's2': {
         # «s2cloudless_3857» es la versión 2016 (CC BY 4.0).
         'url': 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg',
         'destino': 'tiles/s2/{z}/{x}/{y}.jpg',
-        'zooms': [(z, RECUADRO) for z in range(5, 14)] + [(14, URBANO)],
+        'zooms': [(z, LAB3D) for z in range(5, 9)] + [(z, RECUADRO) for z in range(9, 14)] + [(14, URBANO)],
         'pausa': 0.25,
     },
 }

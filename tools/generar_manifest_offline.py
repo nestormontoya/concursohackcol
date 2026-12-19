@@ -71,6 +71,8 @@ def main():
             if rel.startswith('vendor/three/examples/jsm/'):
                 if rel[len('vendor/three/examples/jsm/'):] not in usados:
                     continue
+            if rel == 'vendor/three/build/three.module.js':   # la app usa three.module.min.js (mapa de importación)
+                continue
             if rel.startswith('vendor/') and p.name.upper().startswith(('LICENSE', 'README')):
                 continue
             archivos.append(p)

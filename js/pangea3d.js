@@ -33,7 +33,11 @@ const Pangea3D = (() => {
   const URL_DATOS = 'data/paleo_costas.json';
   let promThree = null, promDatos = null;
 
-  const cargarThree = () => (promThree ||= Promise.all([import(URL_THREE), import(URL_ORBIT)])
+  /* three.js LOCAL primero (vendor/three, mapa de importación de index.html: «three» y «three/addons/»),
+     así funciona sin internet o con internet lento; jsDelivr queda solo de respaldo. */
+  const importarLocal = () => Promise.all([import('three'), import('three/addons/controls/OrbitControls.js')]);
+  const importarCDN = () => Promise.all([import(URL_THREE), import(URL_ORBIT)]);
+  const cargarThree = () => (promThree ||= importarLocal().catch((e) => { console.warn('three.js local no disponible; se usa jsDelivr', e); return importarCDN(); })
     .then(([T, O]) => ({ T, OrbitControls: O.OrbitControls }))
     .catch((e) => { promThree = null; throw e; }));
   const cargarDatos = () => (promDatos ||= fetch(URL_DATOS)
