@@ -182,6 +182,8 @@ def _overpass(consulta):
 
 def _dentro(p, geom):
     """Punto en polígono / multipolígono (regla par‑impar sobre los anillos)."""
+    if geom["type"] not in ("Polygon", "MultiPolygon"):   # p. ej. Quimbaya solo tiene un punto
+        return False
     polys = [geom["coordinates"]] if geom["type"] == "Polygon" else geom["coordinates"]
     for poly in polys:
         dentro = False
@@ -225,6 +227,10 @@ def corregimientos():
             continue
         p = [el["lon"], el["lat"]]
         muni = next((f["properties"] for f in munis if _dentro(p, f["geometry"])), None)
+        if not muni and t.get("is_in"):   # respaldo: etiqueta is_in de OSM («Colombia; Quindío; Quimbaya»)
+            partes = [x.strip() for x in t["is_in"].replace(",", ";").split(";") if x.strip()]
+            if len(partes) >= 3:
+                muni = {"nombre": partes[2], "departamento": partes[1]}
         dlat = math.radians(p[1] - CARTAGO[0]); dlon = math.radians(p[0] - CARTAGO[1])
         a = math.sin(dlat / 2) ** 2 + math.cos(math.radians(CARTAGO[0])) * math.cos(math.radians(p[1])) * math.sin(dlon / 2) ** 2
         feats.append({"type": "Feature", "geometry": {"type": "Point", "coordinates": p},

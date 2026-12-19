@@ -19,11 +19,11 @@
  */
 const Mapa = (() => {
   let map;
-  const marcadores = { municipios: [], comunas: [], clima: [], instituciones: [] };
+  const marcadores = { municipios: [], comunas: [], clima: [], instituciones: [], corregimientos: [] };
   const filtro = { magMin: 4, anioDesde: 1970, anioHasta: 2100, radioKm: 200 };
   let seleccionado = null; // sismo elegido
   let animOndas = null, animPulso = null, animPlay = null;
-  const visibles = new Set(['municipios', 'comunas', 'sismos', 'instituciones']);
+  const visibles = new Set(['municipios', 'comunas', 'sismos', 'instituciones', 'corregimientos']);
   let capturaClic = null; // callback de un solo uso para el próximo clic en el mapa
 
   /** Entrega el próximo clic del mapa a `cb(lngLat)` en lugar de abrir fichas. */
@@ -214,6 +214,7 @@ const Mapa = (() => {
     add('municipios', { type: 'FeatureCollection', features: E.municipios.features.filter((f) => f.geometry.type !== 'Point') });
     add('perimetro', E.perimetro); add('reservas', E.reservas); add('equipamientos', E.equipamientos);
     add('comunas', E.comunas); add('barrios', E.barrios); add('sismos', E.sismos); add('instituciones', E.instituciones);
+    add('corregimientos', E.corregimientos || { type: 'FeatureCollection', features: [] });
     add('energia', columnasEnergia(E.sismos));
     add('ondas', { type: 'FeatureCollection', features: [] });
 
@@ -245,6 +246,11 @@ const Mapa = (() => {
     map.addLayer({ id: 'sismos', type: 'circle', source: 'sismos', paint: { 'circle-radius': radio, 'circle-color': colorProfundidad, 'circle-opacity': 0.72, 'circle-stroke-color': ['case', ['boolean', ['feature-state', 'sel'], false], '#ffffff', 'rgba(255,255,255,0.55)'], 'circle-stroke-width': ['case', ['boolean', ['feature-state', 'sel'], false], 3.5, 0.8], 'circle-pitch-alignment': 'map' } });
 
     const colorInst = ['match', ['get', 'nivel'], 'Universidad', '#a78bfa', 'Institución técnica o tecnológica', '#38bdf8', '#f472b6'];
+    // Corregimientos: verde lima si son de Cartago, gris azulado si son de otro municipio.
+    map.addLayer({ id: 'corregimientos', type: 'circle', source: 'corregimientos', paint: {
+      'circle-radius': ['interpolate', ['linear'], ['zoom'], 9, 3.5, 13, 7, 16, 10],
+      'circle-color': ['case', ['==', ['get', 'municipio'], 'Cartago'], '#a3e635', '#94a3b8'],
+      'circle-stroke-color': '#0f172a', 'circle-stroke-width': ['case', ['boolean', ['feature-state', 'hover'], false], 3, 1.5] } });
     map.addLayer({ id: 'instituciones', type: 'circle', source: 'instituciones', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 3, 14, 8, 17, 12], 'circle-color': colorInst, 'circle-stroke-color': '#fff', 'circle-stroke-width': ['case', ['boolean', ['feature-state', 'hover'], false], 3, 1.5] } });
 
     rotulos(E);
@@ -289,6 +295,13 @@ const Mapa = (() => {
       m.setOffset([0, -16]);
       marcadores.instituciones.push(m);
     });
+    (E.corregimientos?.features || []).forEach((f) => {
+      const p = f.properties;
+      const m = rotulo(p.nombre, `corr ${p.municipio === 'Cartago' ? 'cartago' : ''}`, f.geometry.coordinates);
+      m.setOffset([0, -14]);
+      m.getElement().dataset.cerca = p.municipio === 'Cartago' || p.dist_km <= 8 ? '1' : '';
+      marcadores.corregimientos.push(m);
+    });
     actualizarRotulos();
     map.on('zoom', actualizarRotulos);
   }
@@ -299,6 +312,8 @@ const Mapa = (() => {
     marcadores.comunas.forEach((m) => { m.getElement().style.display = visibles.has('comunas') && z > 11.6 ? '' : 'none'; });
     marcadores.clima.forEach((m) => { m.getElement().style.display = visibles.has('clima') && z > 7.5 ? '' : 'none'; });
     marcadores.instituciones.forEach((m) => { m.getElement().style.display = visibles.has('instituciones') && z > 14.2 ? '' : 'none'; });
+    // Los corregimientos de Cartago (y los más cercanos) se rotulan desde más lejos que los demás.
+    marcadores.corregimientos.forEach((m) => { const umbral = m.getElement().dataset.cerca ? 10.3 : 11.8; m.getElement().style.display = visibles.has('corregimientos') && z > umbral && z < 15.5 ? '' : 'none'; });
   }
 
   function marcadorCartago() {
@@ -365,15 +380,30 @@ const Mapa = (() => {
     conHover('barrios-relleno', 'barrios');
     conHover('municipios-relleno', 'municipios');
     conHover('instituciones', 'instituciones');
+    conHover('corregimientos', 'corregimientos');
+    // Tooltip de corregimientos (escritorio). En táctil se muestra con el toque (ver clic).
+    const tipCorr = new maplibregl.Popup({ closeButton: false, closeOnClick: false, maxWidth: '280px', offset: 12, className: 'popup-tip' });
+    map.on('mousemove', 'corregimientos', (e) => {
+      if (capturaClic) return;
+      const f = E.corregimientos.features.find((x) => x.id === e.features[0].id);
+      if (!f) return;
+      tipCorr.setLngLat(f.geometry.coordinates).setHTML(Paneles.tooltipCorregimiento(f));
+      if (!tipCorr.isOpen()) tipCorr.addTo(map);
+    });
+    map.on('mouseleave', 'corregimientos', () => tipCorr.remove());
     map.on('mouseenter', 'sismos', () => { map.getCanvas().style.cursor = 'pointer'; });
     map.on('mouseleave', 'sismos', () => { map.getCanvas().style.cursor = ''; });
 
     map.on('click', (e) => {
       // Si otro módulo pidió capturar el siguiente clic (p. ej. elegir origen de evacuación), se le entrega y no se abren fichas.
       if (capturaClic) { const cb = capturaClic; capturaClic = null; map.getCanvas().style.cursor = ''; return cb(e.lngLat); }
-      const capas = ['instituciones', 'sismos', 'equipamientos', 'barrios-relleno', 'comunas-relleno', 'municipios-relleno'].filter((c) => map.getLayer(c) && map.getLayoutProperty(c, 'visibility') !== 'none');
+      const capas = ['corregimientos', 'instituciones', 'sismos', 'equipamientos', 'barrios-relleno', 'comunas-relleno', 'municipios-relleno'].filter((c) => map.getLayer(c) && map.getLayoutProperty(c, 'visibility') !== 'none');
       const f = map.queryRenderedFeatures(e.point, { layers: capas })[0];
       if (!f) return;
+      if (f.layer.id === 'corregimientos') {
+        const c = E.corregimientos.features.find((x) => x.id === f.id);
+        return c && popup(c.geometry.coordinates, Paneles.tooltipCorregimiento(c));
+      }
       if (f.layer.id === 'instituciones') return App.fichaInstitucion(E.instituciones.features.find((x) => x.id === f.id));
       if (f.layer.id === 'sismos') return seleccionarSismo(E.sismos.features.find((s) => s.id === f.id), true);
       if (f.layer.id === 'equipamientos') return popup(e.lngLat, `<b>${f.properties.tipo}</b><br><small>Equipamiento colectivo · POT Cartago</small>`);
@@ -490,7 +520,7 @@ const Mapa = (() => {
     barrios: ['barrios-relleno', 'barrios-linea'],
     perimetro: ['perimetro'], reservas: ['reservas'], equipamientos: ['equipamientos'],
     sismos: ['sismos', 'sismos-pulso'], energia: ['energia'], clima: [], instituciones: ['instituciones'],
-    rios: ['rios'], parques: ['parques'],
+    rios: ['rios'], parques: ['parques'], corregimientos: ['corregimientos'],
   };
 
   function setCapa(nombre, on) {
@@ -517,6 +547,12 @@ const Mapa = (() => {
       setCapa('comunas', true);
       map.fitBounds([[bb[0], bb[1]], [bb[2], bb[3]]], { padding: 120, pitch: 50, maxZoom: 15.5, duration: 2200 });
       return com[0].properties.nombre;
+    }
+    const corr = q.length > 3 && (E.corregimientos?.features || []).find((f) => n(f.properties.nombre) === q || n(f.properties.nombre) === q.replace(/^corregimiento( de)? /, ''));
+    if (corr) {
+      setCapa('corregimientos', true);
+      map.flyTo({ center: corr.geometry.coordinates, zoom: 14.5, pitch: 55, bearing: -10, speed: 0.9 });
+      return `${corr.properties.nombre} (${corr.properties.municipio || 'municipio sin determinar'})`;
     }
     const inst = q.length > 3 && E.instituciones.features.find((f) => n(f.properties.nombre).includes(q) || q.includes(n(f.properties.nombre)));
     if (inst) {

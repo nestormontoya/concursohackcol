@@ -57,8 +57,11 @@ const Datos = (() => {
       cargar('equipamientos_colectivos.geojson'), cargar('sismos.geojson'), cargar('oni.json'),
       cargar('instituciones.geojson'),
     ]);
-    const [rios, espacioPublico, destacados] = await Promise.all([cargar('rios.geojson'), cargar('espacio_publico.geojson'), cargar('eventos_destacados.json')]);
-    Object.assign(estado, { rios, espacioPublico, destacados: destacados.eventos });
+    const [rios, espacioPublico, destacados, corregimientos] = await Promise.all([cargar('rios.geojson'), cargar('espacio_publico.geojson'), cargar('eventos_destacados.json'),
+      cargar('corregimientos.geojson').catch(() => ({ type: 'FeatureCollection', features: [] }))]);
+    // Corregimientos y centros poblados rurales (OSM; municipio calculado con límites municipales).
+    corregimientos.features.forEach((f, i) => { f.id = i + 1; });
+    Object.assign(estado, { rios, espacioPublico, destacados: destacados.eventos, corregimientos });
     instituciones.features.forEach((f, i) => {
       f.id = i + 1;
       const com = comunas.features.find((c) => Geo.dentroDe(f.geometry.coordinates, c.geometry));

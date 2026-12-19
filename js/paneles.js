@@ -330,5 +330,35 @@ const Paneles = (() => {
     return res;
   }
 
-  return { temaCharts, enso, clima, rio, sismosPorAnio, fichaSismo, fichaComuna, resumenComuna, tooltipComuna, fichaMunicipio, fichaInstitucion, labEnergia, ondas };
+  /**
+   * Tooltip de un corregimiento o centro poblado rural.
+   * Todo sale de OpenStreetMap; el municipio se calculó con los límites municipales
+   * (tools/descargar_datos.py → corregimientos). La población solo se muestra si OSM la trae.
+   */
+  const TIPO_OSM = { village: 'Centro poblado', hamlet: 'Caserío', locality: 'Localidad rural', neighbourhood: 'Sector / centro poblado' };
+  function tooltipCorregimiento(f) {
+    const p = f.properties;
+    const E = Datos.estado;
+    // Distancia al cauce con nombre más cercano (ríos y quebradas OSM), medida a los segmentos.
+    let rio = null;
+    (E.rios?.features || []).forEach((r) => {
+      const d = Geo.distanciaALineaKm(f.geometry.coordinates, r.geometry.coordinates);
+      if (!rio || d < rio.d) rio = { d, nombre: r.properties.nombre };
+    });
+    const muni = p.municipio ? `${p.municipio}${p.departamento ? ` (${p.departamento})` : ''}` : 'municipio sin determinar';
+    const deCartago = p.municipio === 'Cartago';
+    return `
+      <div class="tip-comuna">
+        <b>${p.nombre}</b>
+        <p>${TIPO_OSM[p.tipo_osm] || 'Centro poblado'} · ${deCartago ? 'zona rural de <b>Cartago</b>' : `pertenece a <b>${muni}</b>`}</p>
+        <div class="tc-cifras" style="grid-template-columns: repeat(2, 1fr)">
+          <span><i>${Geo.fmtNum(p.dist_km, 1)}</i>km a Cartago</span>
+          ${rio ? `<span><i>${Geo.fmtNum(rio.d, 1)}</i>km al ${rio.nombre}</span>` : ''}
+        </div>
+        <p class="tc-nota">Población: ${p.poblacion_osm ? `${Number(p.poblacion_osm).toLocaleString('es-CO')} (OSM)` : 'sin dato oficial abierto para este centro poblado'}.</p>
+        <small>© OpenStreetMap · municipio según los límites municipales</small>
+      </div>`;
+  }
+
+  return { temaCharts, enso, clima, rio, sismosPorAnio, fichaSismo, fichaComuna, resumenComuna, tooltipComuna, tooltipCorregimiento, fichaMunicipio, fichaInstitucion, labEnergia, ondas };
 })();

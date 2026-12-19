@@ -275,3 +275,7 @@ input[type='range'] { width: 100%; accent-color: var(--acento); }
 .ctrl-bases-menu button { text-align: left; border: 0; background: none; color: #e2e8f0; padding: 7px 10px; border-radius: 8px; font-size: 13px; }
 .ctrl-bases-menu button:hover { background: rgba(255, 255, 255, 0.08); }
 .ctrl-bases-menu button.activo { background: rgba(45, 212, 191, 0.2); }
+
+/* ---- Corregimientos ---- */
+.rotulo.corr { color: #e2e8f0; font-size: 11px; background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(148, 163, 184, 0.5); padding: 1px 6px; border-radius: 6px; text-shadow: none; }
+.rotulo.corr.cartago { color: #ecfccb; border-color: rgba(163, 230, 53, 0.7); }
