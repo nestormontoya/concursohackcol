@@ -18,5 +18,21 @@
   .pm-arriba-plegada .barra .modos { display: none !important; }
   .pm-arriba-plegada .indicadores { display: none !important; }
 }
+/* Fila de modos (Ciudadano, Educativo, Científico, Docente) en el celular: tira que se
+   desliza con el dedo, con imán por botón y barrita visible; cada nombre se ve completo. */
+@media (max-width: 640px) {
+  .barra .modos {
+    display: flex !important; flex-wrap: nowrap; gap: 4px; overflow-x: auto !important; overflow-y: hidden;
+    scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; touch-action: pan-x;
+    overscroll-behavior-x: contain; scrollbar-width: thin; scrollbar-color: rgba(118, 237, 219, .55) transparent;
+    padding-bottom: 5px;
+  }
+  .barra .modos::-webkit-scrollbar { height: 4px; }
+  .barra .modos::-webkit-scrollbar-thumb { background: rgba(118, 237, 219, .55); border-radius: 99px; }
+  .barra .modos .modo {
+    flex: 0 0 auto; min-width: 100px; padding: 5px 14px; scroll-snap-align: start; white-space: nowrap;
+  }
+  .barra .modos .modo-txt { overflow-wrap: normal; }
+}
 [data-tema="claro"] .pm-asa { background: #fff; color: #0b7a6c; border-color: #9ad8cc; }
 [data-tema="contraste"] .pm-asa { background: #000; color: #ffff00; border-color: #ffff00; }

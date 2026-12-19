@@ -1,9 +1,9 @@
 {
  "nombre": "Cartago Viva 360 IA — paquete sin conexión",
- "version": "d168e396e94e",
- "generado": "2026-12-19T15:32:04",
+ "version": "4d96fb4b4f1e",
+ "generado": "2026-12-19T15:51:05",
  "total_archivos": 1026,
- "total_bytes": 39369075,
+ "total_bytes": 39369990,
  "total_mb": 39.4,
  "por_carpeta_mb": {
   "(raíz)": 0.03,
@@ -96,7 +96,7 @@
   },
   {
    "url": "css/paneles-movil.css",
-   "bytes": 1346
+   "bytes": 2261
   },
   {
    "url": "css/pangea3d.css",
