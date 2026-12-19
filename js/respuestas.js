@@ -153,7 +153,9 @@ const Respuestas = (() => {
   function centrar() {
     const caja = ventana.querySelector('.rv-caja');
     if (caja.dataset.movida) return;
-    caja.style.left = ''; caja.style.top = '';
+    const r = caja.getBoundingClientRect();
+    caja.style.left = `${Math.max(0, (window.innerWidth - r.width) / 2)}px`;
+    caja.style.top = `${Math.max(0, (window.innerHeight - r.height) / 2)}px`;
   }
 
   /* ------------------------------------------------------------------------

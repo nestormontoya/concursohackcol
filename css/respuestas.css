@@ -20,14 +20,13 @@
 .rv-fondo { position: fixed; inset: 0; z-index: 70; background: rgba(2, 8, 14, 0.62); backdrop-filter: blur(5px); animation: rvAparecer 0.22s ease; }
 .rv-fondo[hidden] { display: none; }
 .rv-caja {
-  position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  position: fixed; left: 3vw; top: 4vh; /* js/respuestas.js la centra en píxeles al abrir (así el estirado por la esquina es natural) */
   width: min(980px, 94vw); height: min(780px, 88vh); min-width: 340px; min-height: 300px; max-width: 98vw; max-height: 96vh;
   display: flex; flex-direction: column; overflow: hidden; resize: both;
   border-radius: 22px; background: linear-gradient(165deg, #10263a, #0b1824 55%);
   border: 1px solid rgba(45, 212, 191, 0.35);
   box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(167, 139, 250, 0.15) inset;
 }
-.rv-caja[data-movida] { transform: none; }
 .rv-caja::before { content: ''; position: absolute; inset: 0 0 auto 0; height: 4px; background: linear-gradient(90deg, var(--acento), var(--acento2), var(--sol)); }
 
 .rv-cab { display: flex; align-items: center; gap: 12px; padding: 16px 16px 12px 20px; cursor: grab; user-select: none; border-bottom: 1px solid var(--borde); }
@@ -84,7 +83,7 @@
 
 /* ---- Pantallas pequeñas: ventana a pantalla completa ---- */
 @media (max-width: 700px) {
-  .rv-caja { left: 0 !important; top: 0 !important; transform: none; width: 100vw; height: 100dvh; max-width: none; max-height: none; min-width: 0; border-radius: 0; resize: none; }
+  .rv-caja { left: 0 !important; top: 0 !important; width: 100vw; height: 100dvh; max-width: none; max-height: none; min-width: 0; border-radius: 0; resize: none; }
   .rv-cab { flex-wrap: wrap; cursor: default; padding: 12px; }
   .rv-herr { width: 100%; justify-content: space-between; }
   .rv-cuerpo { padding: 12px 16px; }

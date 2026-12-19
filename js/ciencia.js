@@ -355,7 +355,12 @@ const Ciencia = (() => {
     const ex = quiz.querySelector('.cv-expl');
     ex.hidden = false;
     ex.innerHTML = `${ok ? '✅ ¡Correcto!' : '❌ No exactamente.'} ${p.explicacion} <button class="cv-reintentar">↺ Intentar de nuevo</button>`;
-    ex.querySelector('.cv-reintentar').onclick = () => { quiz.outerHTML = htmlPregunta(t, leerEstado().aciertos[id]); conectarEventos($('ciencia')); };
+    ex.querySelector('.cv-reintentar').onclick = () => {
+      // La pregunta puede estar en la lista o dentro del lector a pantalla completa.
+      const lector = quiz.closest('.cv-lector');
+      quiz.outerHTML = htmlPregunta(t, leerEstado().aciertos[id]);
+      conectarEventos(lector || $('ciencia'), !!lector);
+    };
     if (ok) {
       const est = leerEstado(); est.aciertos[id] = true; guardarEstado(est);
       const r = contenido.temas.filter((x) => est.aciertos[x.id]).length;
@@ -376,7 +381,7 @@ const Ciencia = (() => {
     copia.classList.remove('plegada');
     copia.querySelector('.cv-ampliar').remove();
     copia.querySelector('.cv-plegar').remove();
-    conectarEventos(copia, true);
+    conectarEventos(fondo, true); // la raíz debe CONTENER la tarjeta copiada
     fondo.onclick = (e) => { if (e.target === fondo) cerrarLector(); };
     fondo.querySelector('.cv-cerrar').onclick = cerrarLector;
     fondo.querySelector('.cv-cerrar').focus();
@@ -420,15 +425,18 @@ const Ciencia = (() => {
    * Abre la pestaña Ciencia en un tema (lo usa VIVA IA) y devuelve un resumen
    * con el texto esencial y el dato vivo en texto plano, para que la IA explique.
    */
-  function abrirTema(id) {
+  function abrirTema(id, { mostrar = true } = {}) {
     const t = contenido?.temas.find((x) => x.id === id);
     if (!t) return { ok: false, error: `Tema desconocido. Temas: ${(contenido?.temas || []).map((x) => x.id).join(', ')}` };
     if (filtroCategoria !== 'todas' && filtroCategoria !== t.categoria) { filtroCategoria = 'todas'; render(); }
-    App.pestana('lab');
     plegar(id, false);
     const card = $(`cv-${id}`);
-    card.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    card.classList.add('cv-destello'); setTimeout(() => card.classList.remove('cv-destello'), 2200);
+    // Desde VIVA IA (mostrar=false) no se cambia de pestaña: la respuesta del chat sigue a la vista.
+    if (mostrar) {
+      App.pestana('lab');
+      card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      card.classList.add('cv-destello'); setTimeout(() => card.classList.remove('cv-destello'), 2200);
+    }
     const vivo = document.createElement('div'); vivo.innerHTML = htmlDatoVivo(id);
     const limpio = (h) => { const d = document.createElement('div'); d.innerHTML = h; return d.textContent.replace(/\s+/g, ' ').trim(); };
     return { ok: true, tema: t.titulo, resumen: limpio(t.resumen), esencial: t.esencial, dato_en_vivo: vivo.textContent.replace(/\s+/g, ' ').trim(), fuentes: t.fuentes };

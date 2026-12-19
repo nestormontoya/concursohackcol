@@ -181,7 +181,7 @@ const IA = (() => {
       Mapa.map.flyTo({ center: b[0].properties.centro, zoom: 16, pitch: 55, speed: 0.9 });
       return { coincidencias: b.slice(0, 5).map((x) => ({ barrio: x.properties.nombre, comuna: x.properties.comuna })) };
     },
-    explicar_tema: ({ tema }) => Ciencia.abrirTema(String(tema || '').toLowerCase()),
+    explicar_tema: ({ tema }) => ({ ...Ciencia.abrirTema(String(tema || '').toLowerCase(), { mostrar: false }), nota: 'La tarjeta queda abierta en la pestaña 🔬 Ciencia; invita al usuario a verla.' }),
     simular_evacuacion: async ({ escenario, institucion }) => {
       if (institucion && !Evacuacion.origenDesdeInstitucion(institucion)) return { ok: false, error: `No encontré la institución "${institucion}"` };
       return Evacuacion.simular(escenario === 'inundacion' ? 'inundacion' : 'sismo');
