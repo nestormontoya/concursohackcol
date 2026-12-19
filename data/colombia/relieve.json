@@ -1,0 +1,24 @@
+{
+ "coordinates": [
+  [
+   -90.0,
+   17.004262
+  ],
+  [
+   -57.996826,
+   17.004262
+  ],
+  [
+   -57.996826,
+   -8.004837
+  ],
+  [
+   -90.0,
+   -8.004837
+  ]
+ ],
+ "zoom_fuente": 7,
+ "ancho": 2913,
+ "alto": 2302,
+ "fuente": "Mapzen Terrain Tiles (terrarium) en AWS Open Data: SRTM, GMTED2010, ETOPO1. Procesado por tools/generar_mapa_colombia.py"
+}

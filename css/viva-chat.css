@@ -1,0 +1,271 @@
+/* ============================================================================
+   VIVA · asistente flotante (js/viva-chat.js) — prefijo vc-
+   Paleta: cabecera violeta-índigo (#6c63ff → #5b4bd5) armonizada con la app
+   oscura (#081929) y el aguamarina de la marca (#76eddb).
+   Capas: lanzador 150 y ventana 155, por encima de Modos (7), SeñaSegura (85),
+   Riesgos (96) y Laboratorio 3D (140); el diálogo de la clave (top layer) queda
+   encima de todo.
+   ============================================================================ */
+:root {
+  --vc-violeta: #6c63ff; --vc-indigo: #5b4bd5; --vc-hondo: #3b2f9e;
+  --vc-agua: #76eddb; --vc-fondo: #081929; --vc-panel: #0d2236; --vc-borde: rgba(118, 237, 219, 0.2);
+  --vc-texto: #e6eef6; --vc-suave: #9fb3c8;
+}
+
+/* ---------- Lanzador ---------- */
+.vc-lanzador {
+  position: fixed; right: 16px; bottom: 4px; z-index: 150;
+  width: 52px; height: 52px; padding: 0; border: 0; border-radius: 50%; cursor: pointer;
+  background: transparent; box-shadow: 0 8px 22px rgba(59, 47, 158, 0.55), 0 0 0 2px rgba(118, 237, 219, 0.75);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+  animation: vcEntrar 0.5s cubic-bezier(.2, .9, .3, 1.3) backwards; touch-action: none;
+}
+.vc-lanzador .vc-avatar { width: 100%; height: 100%; display: block; }
+.vc-lanzador:hover { transform: translateY(-2px) scale(1.06); box-shadow: 0 12px 28px rgba(59, 47, 158, 0.7), 0 0 0 3px var(--vc-agua); }
+.vc-lanzador:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.vc-lanzador::after { /* aro que «respira» solo 3 veces al cargar: sin animación continua */
+  content: ''; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid var(--vc-agua); opacity: 0;
+  animation: vcAro 1.8s ease-out 0.8s 3; pointer-events: none;
+}
+.vc-lanzador-punto { position: absolute; right: 1px; bottom: 3px; width: 12px; height: 12px; border-radius: 50%; background: #22c55e; border: 2px solid var(--vc-fondo); }
+.vc-lanzador-etq {
+  position: absolute; right: calc(100% + 8px); top: 50%; transform: translate(6px, -50%); white-space: nowrap;
+  padding: 5px 10px; border-radius: 99px; font: 700 12px/1 Inter, system-ui, sans-serif; letter-spacing: 0.06em; color: #fff;
+  background: linear-gradient(135deg, var(--vc-violeta), var(--vc-indigo)); box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
+  opacity: 0; pointer-events: none; transition: opacity 0.18s, transform 0.18s;
+}
+.vc-lanzador:hover .vc-lanzador-etq, .vc-lanzador:focus-visible .vc-lanzador-etq { opacity: 1; transform: translate(0, -50%); }
+.vc-lanzador.vc-oculto { opacity: 0; transform: scale(0.6); pointer-events: none; }
+@keyframes vcEntrar { from { opacity: 0; transform: scale(0.4) translateY(20px); } to { opacity: 1; transform: none; } }
+@keyframes vcAro { 0% { opacity: 0.8; transform: scale(1); } 100% { opacity: 0; transform: scale(1.45); } }
+
+/* ---------- Ventana ---------- */
+.vc-ventana {
+  position: fixed; right: 16px; bottom: 64px; z-index: 155;
+  width: var(--vc-w, 440px); height: var(--vc-h, min(660px, calc(100vh - 150px)));
+  max-width: calc(100vw - 32px); max-height: calc(100vh - 84px); min-height: 360px;
+  display: flex; flex-direction: column; overflow: hidden;
+  background: linear-gradient(180deg, #0c2033 0%, var(--vc-fondo) 100%);
+  border: 1px solid rgba(124, 108, 255, 0.45); border-radius: 22px;
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(118, 237, 219, 0.08) inset;
+  color: var(--vc-texto); font-family: Inter, system-ui, sans-serif; font-size: 14px;
+  transform-origin: 100% 100%; opacity: 0; transform: translateY(12px) scale(0.97);
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+.vc-ventana.vc-visible { opacity: 1; transform: none; }
+.vc-ventana[hidden] { display: none; }
+.vc-asa { position: absolute; right: 0; bottom: 0; width: 22px; height: 22px; z-index: 3; cursor: nwse-resize; touch-action: none; }
+.vc-asa::before { content: ''; position: absolute; right: 5px; bottom: 5px; width: 9px; height: 9px; border-right: 2px solid rgba(118, 237, 219, 0.7); border-bottom: 2px solid rgba(118, 237, 219, 0.7); border-radius: 0 0 4px 0; }
+.vc-moviendo { transition: none !important; user-select: none; }
+.vc-moviendo .vc-cab { cursor: grabbing; }
+
+/* Cabecera degradada */
+.vc-cab {
+  position: relative; flex: none; padding: 12px 12px 8px 14px;
+  background: radial-gradient(120% 140% at 0% 0%, rgba(118, 237, 219, 0.22), transparent 55%), linear-gradient(135deg, var(--vc-violeta) 0%, var(--vc-indigo) 55%, var(--vc-hondo) 100%);
+  border-bottom: 2px solid rgba(118, 237, 219, 0.55);
+  cursor: grab; touch-action: none; user-select: none;
+}
+.vc-cab button { cursor: pointer; }
+.vc-cab-fila { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.vc-cab-avatar { position: relative; flex: none; width: 50px; height: 50px; border-radius: 50%; box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.85), 0 6px 16px rgba(0, 0, 0, 0.35); }
+.vc-cab-avatar .vc-avatar { width: 100%; height: 100%; display: block; }
+.vc-estado-punto { position: absolute; right: -1px; bottom: 1px; width: 13px; height: 13px; border-radius: 50%; background: #22c55e; border: 2px solid var(--vc-indigo); }
+.vc-local .vc-estado-punto { background: #fbbf24; }
+.vc-cab-txt { flex: 1; min-width: 0; }
+.vc-cab-txt h2 { margin: 0; font-size: 19px; font-weight: 800; letter-spacing: 0.08em; color: #fff; line-height: 1.1; }
+.vc-sub { margin: 2px 0 0; font-size: 12px; color: rgba(255, 255, 255, 0.86); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vc-estado { margin: 3px 0 0; font-size: 11.5px; color: #d9fff9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vc-estado::before { content: '● '; color: #4ade80; }
+.vc-local .vc-estado::before { color: #fbbf24; }
+
+.vc-ic {
+  flex: none; width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.28); cursor: pointer;
+  display: grid; place-items: center; font-size: 17px; line-height: 1; color: #fff;
+  background: rgba(255, 255, 255, 0.14); transition: background 0.15s, transform 0.15s;
+}
+.vc-ic:hover { background: rgba(255, 255, 255, 0.28); transform: translateY(-1px); }
+.vc-ic:focus-visible, .vc-chip:focus-visible, .vc-acceso:focus-visible, .vc-mini-btn:focus-visible, .vc-enviar:focus-visible { outline: 3px solid var(--vc-agua); outline-offset: 2px; }
+.vc-ic.vc-on { background: rgba(118, 237, 219, 0.35); border-color: var(--vc-agua); }
+.vc-min span { transform: translateY(-4px); }
+.vc-herr { display: flex; align-items: center; gap: 6px; margin-top: 9px; min-width: 0; }
+.vc-herr .vc-ic { width: 44px; height: 44px; font-size: 16px; }
+.vc-contexto {
+  margin-left: auto; min-width: 0; max-width: 46%; padding: 5px 10px; border-radius: 99px; font-size: 11.5px; font-weight: 600;
+  color: #fff; background: rgba(8, 25, 41, 0.35); border: 1px solid rgba(255, 255, 255, 0.22);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+/* Mensajes */
+.vc-msgs { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 14px 8px; display: flex; flex-direction: column; gap: 12px; scroll-behavior: smooth; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(124, 108, 255, 0.5) transparent; }
+.vc-msgs:focus-visible { outline: 2px solid rgba(118, 237, 219, 0.5); outline-offset: -2px; }
+.vc-fila { display: flex; align-items: flex-end; gap: 8px; min-width: 0; }
+.vc-fila.vc-nueva { animation: vcMsg 0.22s ease both; }
+@keyframes vcMsg { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.vc-mini { flex: none; width: 30px; height: 30px; }
+.vc-mini .vc-avatar { width: 100%; height: 100%; display: block; }
+.vc-burbuja { min-width: 0; max-width: 86%; padding: 10px 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.vc-viva .vc-burbuja { background: var(--vc-panel); border: 1px solid var(--vc-borde); border-radius: 18px 18px 18px 6px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25); }
+.vc-yo { justify-content: flex-end; }
+.vc-yo .vc-burbuja { color: #fff; white-space: pre-wrap; background: linear-gradient(135deg, var(--vc-violeta), var(--vc-indigo)); border-radius: 18px 18px 6px 18px; box-shadow: 0 6px 16px rgba(91, 75, 213, 0.35); }
+.vc-burbuja p { margin: 0 0 7px; } .vc-burbuja p:last-child { margin-bottom: 0; }
+.vc-burbuja ul, .vc-burbuja ol { margin: 4px 0 8px; padding-left: 20px; }
+.vc-burbuja li { margin: 2px 0; }
+.vc-burbuja h4 { margin: 6px 0 4px; font-size: 14px; color: var(--vc-agua); }
+.vc-burbuja b { color: #fff; }
+.vc-burbuja code { font-family: 'JetBrains Mono', monospace; font-size: 12.5px; padding: 1px 5px; border-radius: 6px; background: rgba(124, 108, 255, 0.2); }
+.vc-burbuja a { color: var(--vc-agua); }
+.vc-formula { margin: 6px 0; padding: 6px 8px; border-radius: 10px; background: rgba(118, 237, 219, 0.07); border: 1px dashed rgba(118, 237, 219, 0.3); overflow-x: auto; }
+.vc-formula .katex-display { margin: 0; }
+
+.vc-accesos { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+.vc-acceso {
+  min-height: 40px; padding: 8px 12px; border-radius: 12px; cursor: pointer; font: 600 12.5px/1.25 Inter, system-ui, sans-serif; text-align: left;
+  color: #fff; background: linear-gradient(135deg, rgba(118, 237, 219, 0.18), rgba(124, 108, 255, 0.22)); border: 1px solid rgba(118, 237, 219, 0.45);
+  transition: transform 0.15s, background 0.15s;
+}
+.vc-acceso:hover { transform: translateY(-1px); background: linear-gradient(135deg, rgba(118, 237, 219, 0.3), rgba(124, 108, 255, 0.35)); }
+.vc-acceso-clave { border-color: rgba(251, 191, 36, 0.6); background: rgba(251, 191, 36, 0.14); }
+
+.vc-pie-msg { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; margin-top: 9px; padding-top: 7px; border-top: 1px solid rgba(148, 163, 184, 0.14); }
+.vc-pie-msg small { margin-left: auto; font-size: 10.5px; color: var(--vc-suave); }
+.vc-mini-btn { min-height: 32px; padding: 4px 10px; border-radius: 99px; cursor: pointer; font: 600 11.5px/1 Inter, system-ui, sans-serif; color: #d5e2ee; background: rgba(148, 163, 184, 0.12); border: 1px solid rgba(148, 163, 184, 0.25); }
+.vc-mini-btn:hover { background: rgba(118, 237, 219, 0.18); color: #fff; }
+.vc-mini-btn.vc-sonando { background: rgba(118, 237, 219, 0.3); border-color: var(--vc-agua); color: #fff; }
+
+.vc-acciones-ia { display: flex; flex-wrap: wrap; gap: 4px; }
+.vc-acciones-ia:empty { display: none; }
+.vc-acciones-ia span { font-size: 11.5px; padding: 3px 8px; border-radius: 99px; background: rgba(118, 237, 219, 0.14); border: 1px solid rgba(118, 237, 219, 0.35); margin-bottom: 6px; }
+.vc-puntos { display: inline-flex; gap: 5px; padding: 4px 2px; }
+.vc-puntos i { width: 8px; height: 8px; border-radius: 50%; background: var(--vc-agua); animation: vcPunto 1s ease-in-out infinite; }
+.vc-puntos i:nth-child(2) { animation-delay: 0.15s; } .vc-puntos i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes vcPunto { 0%, 80%, 100% { opacity: 0.3; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-4px); } }
+
+/* Sugerencias */
+.vc-sug { flex: none; display: flex; gap: 6px; overflow-x: auto; padding: 8px 14px 4px; scrollbar-width: none; mask-image: linear-gradient(90deg, #000 88%, transparent); }
+.vc-sug::-webkit-scrollbar { display: none; }
+.vc-chip {
+  flex: none; min-height: 36px; padding: 7px 13px; border-radius: 99px; cursor: pointer; white-space: nowrap;
+  font: 500 12.5px/1.2 Inter, system-ui, sans-serif; color: #dff9f5;
+  background: rgba(118, 237, 219, 0.08); border: 1px solid rgba(118, 237, 219, 0.38); transition: background 0.15s, transform 0.15s;
+}
+.vc-chip:hover { background: rgba(118, 237, 219, 0.2); transform: translateY(-1px); }
+
+/* Entrada */
+.vc-form { flex: none; padding: 6px 12px 8px; }
+.vc-entrada {
+  display: flex; align-items: flex-end; gap: 6px; padding: 5px 5px 5px 14px; border-radius: 26px;
+  background: #0f2740; border: 1px solid rgba(124, 108, 255, 0.45); transition: border-color 0.15s, box-shadow 0.15s;
+}
+.vc-entrada:focus-within { border-color: var(--vc-agua); box-shadow: 0 0 0 3px rgba(118, 237, 219, 0.15); }
+.vc-txt { flex: 1; min-width: 0; min-height: 34px; max-height: 140px; resize: none; border: 0; outline: 0; padding: 11px 0 9px; background: transparent; color: #fff; font: 14px/1.4 Inter, system-ui, sans-serif; }
+.vc-txt::placeholder { color: #7f95ab; }
+.vc-entrada .vc-ic { background: rgba(148, 163, 184, 0.12); border-color: rgba(148, 163, 184, 0.25); }
+.vc-mic.vc-escuchando { background: #ef4444 !important; border-color: #fca5a5 !important; animation: vcMic 1.2s ease-in-out infinite; }
+@keyframes vcMic { 50% { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0.25); } }
+.vc-enviar {
+  flex: none; width: 44px; height: 44px; border-radius: 50%; border: 0; cursor: pointer; display: grid; place-items: center; color: #fff;
+  background: linear-gradient(135deg, var(--vc-violeta), var(--vc-indigo)); box-shadow: 0 6px 16px rgba(91, 75, 213, 0.5); transition: transform 0.15s, opacity 0.15s;
+}
+.vc-enviar svg { width: 20px; height: 20px; margin-left: 2px; }
+.vc-enviar:hover { transform: scale(1.06); }
+.vc-enviar:disabled { opacity: 0.5; cursor: wait; transform: none; }
+.vc-pie { margin: 6px 0 0; text-align: center; font-size: 10.5px; color: var(--vc-suave); }
+.vc-pie b { color: #fca5a5; }
+
+/* ---------- Escritorio estrecho: la ventana no tapa la barra superior ---------- */
+@media (max-height: 760px) and (min-width: 901px) { .vc-ventana { --vc-h: calc(100vh - 110px); } }
+
+/* ---------- Celular y tableta vertical (hoja inferior ≤ 900 px) ---------- */
+@media (max-width: 900px) and (min-height: 521px) {
+  /* El lanzador flota justo encima de la hoja inferior, a la derecha (el dock de la izquierda queda libre). */
+  .vc-lanzador { right: 10px; bottom: calc(var(--ui-hoja, 52vh) + 34px); width: 50px; height: 50px; }
+  body.ui-der-plegado .vc-lanzador { bottom: 96px; }
+  body.ui-enfoque .vc-lanzador, body.con-modo .vc-lanzador { bottom: calc(28px + env(safe-area-inset-bottom)); }
+  .vc-lanzador-etq { display: none; }
+}
+/* Tableta (601-900 px): ventana flotante y arrastrable sobre la hoja inferior. */
+@media (min-width: 601px) and (max-width: 900px) {
+  .vc-ventana { right: 12px; bottom: 12px; width: min(440px, calc(100vw - 24px)); height: min(640px, calc(100vh - 150px)); }
+}
+/* Celular (≤ 600 px): pantalla completa, sin arrastre (las posiciones guardadas no aplican). */
+@media (max-width: 600px) {
+  .vc-ventana, .vc-ventana.vc-libre {
+    left: 0 !important; top: 0 !important; right: 0 !important; bottom: 0 !important;
+    width: 100% !important; height: 100% !important; height: 100dvh !important; max-width: none; max-height: none; min-height: 0;
+    border-radius: 0; border: 0; transform-origin: 50% 100%;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .vc-asa { display: none; }
+  .vc-cab { padding-top: calc(10px + env(safe-area-inset-top)); cursor: default; }
+  .vc-burbuja { max-width: 90%; }
+}
+@media (max-height: 520px) { .vc-lanzador { right: 10px; bottom: 26px; width: 46px; height: 46px; } }
+@media (max-width: 380px) {
+  .vc-herr { gap: 4px; }
+  .vc-contexto { max-width: 40%; font-size: 11px; }
+  .vc-cab-avatar { width: 44px; height: 44px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vc-lanzador, .vc-lanzador::after, .vc-fila.vc-nueva, .vc-puntos i, .vc-mic.vc-escuchando { animation: none !important; }
+  .vc-ventana, .vc-lanzador { transition: none; }
+  .vc-msgs { scroll-behavior: auto; }
+}
+@media print { .vc-lanzador, .vc-ventana { display: none !important; } }
+
+/* Alertas críticas de SeñaSegura y modo proyector: VIVA se aparta (no tapa nada). */
+body:has(#ssAlerta) .vc-lanzador, body:has(#ssAlerta) .vc-ventana,
+body:has(#ssGrande) .vc-lanzador, body:has(#ssGrande) .vc-ventana,
+body:has(.do-proy) .vc-lanzador, body:has(.do-proy) .vc-ventana { display: none !important; }
+
+/* ---------- Tarjeta «Conecta la IA gratis en 3 pasos» ---------- */
+.vc-tarjeta-clave {
+  margin: 2px 0 2px 38px; padding: 14px 14px 12px; border-radius: 18px;
+  background: linear-gradient(160deg, rgba(108, 99, 255, 0.22), rgba(118, 237, 219, 0.08)); border: 1px solid rgba(124, 108, 255, 0.55);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.3);
+}
+.vc-tarjeta-clave h3 { margin: 0 0 10px; font-size: 15px; color: #fff; }
+.vc-tarjeta-clave ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.vc-tarjeta-clave li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 8px; align-items: start; }
+.vc-paso { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 13px; color: #081929; background: var(--vc-agua); }
+.vc-tarjeta-clave small { display: block; margin-top: 4px; font-size: 11.5px; color: var(--vc-suave); }
+.vc-btn-grande {
+  display: flex; align-items: center; justify-content: center; width: 100%; min-height: 44px; padding: 10px 12px; border-radius: 14px; border: 0; cursor: pointer;
+  font: 700 13.5px/1.25 Inter, system-ui, sans-serif; text-align: center; text-decoration: none; color: #fff;
+  background: linear-gradient(135deg, var(--vc-violeta), var(--vc-indigo)); box-shadow: 0 6px 16px rgba(91, 75, 213, 0.45); transition: transform 0.15s, filter 0.15s;
+}
+.vc-btn-grande:hover { transform: translateY(-1px); filter: brightness(1.08); }
+.vc-btn-grande:disabled { opacity: 0.6; cursor: wait; transform: none; }
+.vc-btn-grande:focus-visible, .vc-enlace:focus-visible { outline: 3px solid var(--vc-agua); outline-offset: 2px; }
+.vc-probar { background: linear-gradient(135deg, #14b8a6, #0d9488); box-shadow: 0 6px 16px rgba(20, 184, 166, 0.35); }
+.vc-clave-etq { display: block; margin-bottom: 5px; font-size: 12.5px; font-weight: 600; color: #dff9f5; }
+.vc-clave-fila { display: flex; gap: 6px; align-items: center; min-width: 0; }
+.vc-clave-fila input {
+  flex: 1; min-width: 0; min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid rgba(118, 237, 219, 0.45);
+  background: #0f2740; color: #fff; font: 13.5px 'JetBrains Mono', monospace;
+}
+.vc-clave-fila input:focus { outline: 0; border-color: var(--vc-agua); box-shadow: 0 0 0 3px rgba(118, 237, 219, 0.18); }
+.vc-clave-fila .vc-mini-btn { min-height: 44px; }
+.vc-clave-estado { margin: 6px 0 0; font-size: 12.5px; line-height: 1.4; color: #dbe7f3; min-height: 1em; }
+.vc-ok .vc-clave-estado { color: #86efac; font-weight: 600; }
+.vc-error .vc-clave-estado { color: #fca5a5; }
+.vc-enlace { margin-top: 10px; padding: 8px 0; min-height: 36px; border: 0; background: none; cursor: pointer; color: var(--vc-agua); font: 600 12.5px Inter, system-ui, sans-serif; text-decoration: underline; text-underline-offset: 3px; text-align: left; }
+.vc-clave-nota { margin: 4px 0 0; font-size: 11px; color: var(--vc-suave); }
+@media (max-width: 600px) { .vc-tarjeta-clave { margin-left: 0; } }
+
+/* ---------- Con una ventana de módulo abierta (modos, SeñaSegura, Riesgos, 3D, avisos, juegos) ----------
+   El lanzador se vuelve una PESTAÑA de 30 px pegada al borde derecho (asoma la cara de VIVA): queda casi
+   todo fuera de la ventana del módulo, sobre su margen, y no tapa contenido. Se despliega al pasar el
+   cursor o con el foco. Si el usuario lo arrastró (.vc-movido), se respeta su sitio. */
+body.vc-sobre-ventana .vc-lanzador:not(.vc-movido) {
+  right: 0 !important; bottom: 132px !important; width: 30px; height: 54px; border-radius: 27px 0 0 27px; overflow: hidden; opacity: 0.88;
+  box-shadow: -4px 6px 16px rgba(0, 0, 0, 0.45), 0 0 0 2px rgba(118, 237, 219, 0.75); transition: width 0.18s ease, opacity 0.18s ease;
+}
+body.vc-sobre-ventana .vc-lanzador:not(.vc-movido) .vc-avatar { width: 54px; height: 54px; max-width: none; margin-left: -6px; transition: margin 0.18s ease; }
+body.vc-sobre-ventana .vc-lanzador:not(.vc-movido):hover .vc-avatar, body.vc-sobre-ventana .vc-lanzador:not(.vc-movido):focus-visible .vc-avatar { margin-left: 0; }
+body.vc-sobre-ventana .vc-lanzador:not(.vc-movido):hover, body.vc-sobre-ventana .vc-lanzador:not(.vc-movido):focus-visible { width: 54px; opacity: 1; transform: none; }
+body.vc-sobre-ventana .vc-lanzador:not(.vc-movido) .vc-lanzador-punto, body.vc-sobre-ventana .vc-lanzador:not(.vc-movido) .vc-lanzador-etq { display: none; }
+body.vc-sobre-ventana .vc-lanzador.vc-oculto { opacity: 0; }
+body.vc-sobre-ventana .vc-lanzador::after { display: none; }
+@media (prefers-reduced-motion: reduce) { body.vc-sobre-ventana .vc-lanzador { transition: none; } }

@@ -1,0 +1,95 @@
+/* ==========================================================================
+   MapaColombia (js/mapa-colombia.js) — mapa físico de atlas. Prefijo mc-
+   Paleta: azul noche #081929 · aguamarina #76eddb · dorado #ffca80
+   ========================================================================== */
+.mc-mapa {
+  --mc-alto: clamp(380px, 68vh, 680px);
+  position: relative; margin: 0; min-width: 0;
+  display: flex; flex-direction: column; gap: 6px;
+  color: #eaf2f8; font-family: Inter, system-ui, sans-serif;
+}
+.mc-titulo { font-size: 13px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #ffca80; }
+.mc-marco { position: relative; min-width: 0; }
+.mc-lienzo {
+  position: relative; width: 100%; height: var(--mc-alto); min-height: 320px;
+  border-radius: 14px; overflow: hidden; background: #081929;
+  box-shadow: 0 0 0 1px rgba(118, 237, 219, 0.18), 0 14px 40px rgba(0, 0, 0, 0.45);
+}
+.mc-lienzo .maplibregl-canvas:focus-visible { outline: 2px solid #76eddb; outline-offset: -2px; }
+
+/* Aviso de carga: pastilla sobre el mapa (el relieve se ve de inmediato debajo) */
+.mc-cargando {
+  position: absolute; z-index: 3; top: 10px; left: 10px; display: flex; align-items: center; gap: 8px;
+  padding: 6px 12px; border-radius: 999px; font-size: 12px; color: #dfe9f1;
+  background: rgba(8, 25, 41, 0.85); border: 1px solid rgba(118, 237, 219, 0.3);
+}
+.mc-cargando span { width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(118, 237, 219, 0.25); border-top-color: #76eddb; animation: mc-giro 0.9s linear infinite; }
+@keyframes mc-giro { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .mc-cargando span { animation: none; } }
+
+.mc-estatico { width: 100%; height: 100%; object-fit: cover; object-position: 45% 50%; display: block; }
+.mc-aviso {
+  position: absolute; left: 10px; right: 10px; bottom: 10px; margin: 0; padding: 8px 12px; border-radius: 10px;
+  background: rgba(8, 25, 41, 0.88); border: 1px solid rgba(255, 202, 128, 0.5); font-size: 12.5px; line-height: 1.4;
+}
+
+/* Leyenda compacta, plegable */
+.mc-leyenda {
+  position: absolute; left: 10px; bottom: 10px; z-index: 2; min-width: min(210px, calc(100% - 20px)); max-width: min(300px, calc(100% - 20px));
+  background: rgba(8, 25, 41, 0.86); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  border: 1px solid rgba(118, 237, 219, 0.22); border-radius: 12px; font-size: 11px; line-height: 1.3;
+}
+.mc-leyenda summary {
+  cursor: pointer; list-style: none; padding: 7px 12px; font-weight: 700; font-size: 11px;
+  letter-spacing: 0.08em; text-transform: uppercase; color: #76eddb; min-height: 32px; display: flex; align-items: center;
+}
+.mc-leyenda summary::-webkit-details-marker { display: none; }
+.mc-leyenda summary::after { content: '▾'; margin-left: auto; padding-left: 10px; transition: transform 0.2s; }
+.mc-leyenda:not([open]) summary::after { transform: rotate(-90deg); }
+.mc-ley-cuerpo { padding: 0 12px 10px; display: grid; gap: 8px; }
+.mc-ley-fila { display: grid; gap: 3px; min-width: 0; }
+.mc-ley-tit { color: #c9d7e3; font-weight: 600; }
+.mc-barra { display: block; height: 9px; border-radius: 3px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.15); }
+.mc-esc { display: flex; justify-content: space-between; color: #9fb4c6; font-variant-numeric: tabular-nums; }
+.mc-esc b { font-weight: 500; }
+.mc-ley-simbolos { display: flex; flex-wrap: wrap; gap: 4px 12px; color: #dfe9f1; }
+.mc-ley-simbolos span, .mc-prof span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.mc-prof { display: flex; flex-wrap: wrap; gap: 3px 10px; color: #dfe9f1; }
+.mc-prof i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5); }
+.mc-s-fosa { width: 22px; height: 8px; display: inline-block; background:
+  linear-gradient(#ffca80, #ffca80) top / 100% 2px no-repeat,
+  conic-gradient(from 135deg at 50% 100%, #ffca80 0 90deg, transparent 0) 0 2px / 7px 6px repeat-x; }
+.mc-s-flecha { width: 20px; height: 3px; background: #ffca80; position: relative; display: inline-block; }
+.mc-s-flecha::after { content: ''; position: absolute; right: -4px; top: -4px; border: 5.5px solid transparent; border-left: 7px solid #ffca80; border-right: 0; }
+.mc-s-volcan { width: 0; height: 0; display: inline-block; border-left: 6px solid transparent; border-right: 6px solid transparent; border-bottom: 11px solid #ff5a36; }
+
+/* Ficha flotante */
+.mc-tip {
+  position: absolute; z-index: 3; pointer-events: none; transform: translate(12px, calc(-100% - 10px));
+  display: grid; gap: 2px; padding: 7px 10px; border-radius: 9px; max-width: 230px;
+  background: rgba(8, 25, 41, 0.94); border: 1px solid rgba(255, 202, 128, 0.45); font-size: 12px; line-height: 1.35;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+}
+.mc-tip[hidden] { display: none; }
+.mc-tip b { color: #ffca80; font-size: 13px; }
+.mc-tip span { color: #d6e2ec; }
+.mc-tip .mc-tag { font-size: 10.5px; color: #76eddb; }
+
+.mc-fuentes { margin: 0; font-size: 10.5px; color: #8ea3b5; line-height: 1.4; }
+
+/* Controles de MapLibre con la paleta de la app y tamaño táctil */
+.mc-lienzo .maplibregl-ctrl-group { background: rgba(8, 25, 41, 0.86); border: 1px solid rgba(118, 237, 219, 0.25); box-shadow: none; }
+.mc-lienzo .maplibregl-ctrl-group button { width: 34px; height: 34px; }
+.mc-lienzo .maplibregl-ctrl-group button + button { border-top-color: rgba(118, 237, 219, 0.2); }
+.mc-lienzo .maplibregl-ctrl-icon { filter: invert(1) brightness(1.1); }
+.mc-lienzo .maplibregl-ctrl-scale { background: rgba(8, 25, 41, 0.75); color: #eaf2f8; border-color: #eaf2f8; font-size: 10px; }
+.mc-lienzo .maplibregl-ctrl-attrib { background: rgba(8, 25, 41, 0.75); color: #b9c8d6; font-size: 10px; }
+.mc-lienzo .maplibregl-ctrl-attrib a { color: #b9c8d6; }
+.mc-lienzo .maplibregl-ctrl-attrib-button { filter: invert(1); }
+.mc-lienzo .maplibregl-cooperative-gesture-screen { background: rgba(8, 25, 41, 0.6); color: #fff; font-size: 15px; }
+
+@media (max-width: 600px) {
+  .mc-mapa { --mc-alto: clamp(360px, 72vh, 560px); }
+  .mc-leyenda { bottom: 6px; left: 6px; font-size: 10.5px; max-height: calc(100% - 60px); overflow: auto; }
+  .mc-lienzo { border-radius: 10px; }
+}
