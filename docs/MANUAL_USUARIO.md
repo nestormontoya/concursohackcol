@@ -1,0 +1,215 @@
+# Manual del usuario — Cartago Viva 360 IA
+
+*Nuestro territorio, nuestro laboratorio.*
+Versión del 19 de diciembre de 2026. Este manual se actualiza a medida que se agregan funciones.
+
+---
+
+## 1. ¿Qué es?
+
+Cartago Viva 360 IA es una aplicación web para **conocer el territorio de Cartago (Valle del Cauca)**, **aprender** sobre sismos, clima, El Niño, ríos y gestión del riesgo, y **prepararse** para una emergencia. Junta datos reales (USGS, NOAA, IDEAM, Open‑Meteo, OpenStreetMap, Gobernación del Valle) en un mapa y tiene un asistente de inteligencia artificial, **VIVA IA**, que explica con datos y sin inventar cifras.
+
+Sirve a cuatro públicos, cada uno con su modo:
+
+| Modo | Para quién | Qué encuentra |
+|---|---|---|
+| 🏘️ **Ciudadano** | Familias y comunidad | Mapa, indicadores del día, evacuación, avisar a la familia |
+| 🎓 **Educativo** | Estudiantes | Cuaderno interactivo con teoría y simulaciones |
+| 🔬 **Científico** | Estudiantes avanzados, universidad | Laboratorio de datos, estadística, modelos |
+| 📋 **Docente** | Profesores | Semáforo del día, juegos, simulacros, secuencias, rúbrica |
+
+> **Importante.** La aplicación **no predice sismos ni emite alertas oficiales**. Las rutas, probabilidades y simulaciones son estimaciones educativas. En una emergencia llame al **123**. Las alertas oficiales son del Servicio Geológico Colombiano y la UNGRD.
+
+---
+
+## 2. Cómo abrirla
+
+### En un computador
+
+1. Abra una terminal en la carpeta del proyecto y escriba:
+   ```powershell
+   python -m http.server 8000 --bind 127.0.0.1
+   ```
+2. Abra el navegador (Chrome, Edge o Firefox) en **http://localhost:8000**.
+
+Abrir `index.html` con doble clic **no funciona**: el navegador bloquea la lectura de los datos sin un servidor local.
+
+### En un celular o tablet
+
+La aplicación se adapta a celulares, tablets y computadores. Para que funcionen el GPS, los sensores y la vibración, el navegador exige una conexión segura (**https**) o `localhost`. Ábrala desde su dirección publicada en https; si la abre con la IP del computador (`http://192.168…`), esas funciones no estarán disponibles y la aplicación lo indicará.
+
+### Primera vez
+
+- Pulse **▶ Recorrido** en la cabecera para ver una visita guiada.
+- Pulse **Ayuda** (o la tecla **?**) cuando tenga dudas.
+- Pulse **🏠 Inicio** para volver a la vista inicial de Cartago.
+
+---
+
+## 3. La pantalla principal
+
+| Zona | Qué hay |
+|---|---|
+| **Cabecera** | Nombre, selector de modo (Ciudadano, Educativo, Científico, Docente) y botones: Ayuda, 💬 Avisar, 👤 Mi perfil, 🏠 Inicio, ▶ Recorrido, ⚙️ IA |
+| **Indicadores** (arriba) | Tarjetas de sismos, El Niño (ONI), clima de hoy y caudal de los ríos. Se pueden arrastrar y plegar |
+| **Mapa 3D** (centro) | Cartago y el norte del Valle. Arrastre para mover, rueda o pellizco para acercar, clic derecho o dos dedos para girar e inclinar |
+| **Panel de capas** (izquierda) | Encender o apagar comunas, barrios, colegios, ríos, reservas, sismos y más |
+| **Panel derecho** | Pestañas con el chat de VIVA IA, gráficas, ciencia y el simulador de evacuación |
+
+### Cómo leer las etiquetas de color
+
+Cada cifra dice de dónde viene:
+
+| Etiqueta | Significa |
+|---|---|
+| **Observado** | Medido por una institución (USGS, NOAA, cartografía oficial) |
+| **Pronóstico** | Predicción del tiempo de Open‑Meteo |
+| **Modelo** | Calculado por un modelo (por ejemplo, el caudal de GloFAS) |
+| **Simulación educativa** | Hecho por la aplicación para aprender; no es un dato real |
+
+---
+
+## 4. Modo Ciudadano
+
+### 4.1 Explorar el mapa
+
+1. En el panel **Capas**, marque lo que quiere ver: comunas, barrios, colegios, ríos, sismos…
+2. Pase el cursor (o toque en el celular) sobre una zona para ver su información: nombre, población, comuna.
+3. Cambie el mapa base con el botón **Satélite** (abajo a la derecha): vías, satélite, híbrido, etc.
+
+### 4.2 Sismos
+
+- Los sismos de magnitud 4 o más, a 200 km de Cartago desde 1970 (catálogo del USGS), aparecen como círculos y como **columnas 3D** cuya altura indica la energía.
+- Use los filtros de **magnitud**, **distancia** y **años**. Si lleva el filtro de años hacia el futuro (hasta 2050), la tarjeta muestra la **probabilidad de que ocurra al menos un sismo** en ese plazo, calculada con el modelo de Poisson. Es una estimación educativa, no un pronóstico.
+- **▶ Reproducir 1970 → hoy** anima la historia sísmica año por año.
+- Elija un sismo y pulse **🌊 Simular ondas** para ver cómo llegan las ondas P y S a Cartago.
+
+### 4.3 VIVA IA
+
+1. La primera vez pulse **⚙️ IA** y pegue su **clave gratuita** (Google AI Studio, Groq o Mistral). La clave se guarda **solo en su navegador**; nunca se sube a internet ni al código.
+2. Escriba su pregunta en el chat. Ejemplos:
+   - «¿Por qué tiembla tanto en Cartago?»
+   - «¿Cuál fue el sismo más fuerte cerca de aquí?»
+   - «¿Estamos en El Niño o en La Niña?»
+   - «Muéstrame los colegios de la comuna 3.»
+3. VIVA IA responde con datos de la aplicación, puede **mover el mapa** y adapta su lenguaje al modo en que esté.
+4. Si la respuesta es larga, ábrala en la **ventana grande de lectura**.
+
+### 4.4 Simulador de evacuación
+
+1. En el panel derecho abra **Simulador de evacuación**.
+2. Elija el punto de partida: **📡 Mi ubicación real**, **👆 Tocar en el mapa**, o un lugar de **Mi perfil** (casa, trabajo, colegio).
+3. Elija el medio: a pie, bicicleta, moto o carro.
+4. Pulse **🚨 Iniciar simulacro**. Verá la ruta hasta el sitio seguro, el recorrido animado y el **tiempo estimado** con su rango (P10–P50–P90), que considera congestión, semáforos apagados y calles obstruidas.
+5. La ruta respeta el **sentido de las vías** (no va en contravía).
+
+### 4.5 Avisar a mi familia (💬 Avisar)
+
+1. Pulse **💬 Avisar** en la cabecera.
+2. Elija a quién avisar (contactos de *Mi perfil*) o «elegir en WhatsApp».
+3. Combine mensajes rápidos: *Estoy bien*, *Me encuentro en…*, *Voy en camino*, *Ya llegué*, *Necesito ayuda*…
+4. Agregue su ubicación: dirección aproximada, barrio y comuna.
+5. Revise la **vista previa** y pulse **WhatsApp** o **SMS**. Después de un sismo las llamadas se saturan; el SMS suele llegar mejor.
+6. **Seguimiento en vivo:** el mensaje se actualiza mientras usted se mueve y la aplicación le recuerda enviarlo de nuevo.
+
+La aplicación **nunca envía mensajes sola**: abre WhatsApp o SMS con el texto listo y usted decide si lo envía.
+
+### 4.6 Mi perfil (👤)
+
+Guarde sus lugares (residencia, trabajo, estudio) y su familia. Puede escribir direcciones colombianas como «Cra 6 # 13-50»: se ubican **en su propio dispositivo** con el callejero de OpenStreetMap, sin enviarlas a ningún servicio. Todo queda solo en su navegador.
+
+---
+
+## 5. Modo Educativo 🎓
+
+Un cuaderno interactivo para estudiantes. Cada sección trae:
+
+- **Teoría** explicada desde lo cotidiano, con palabras nuevas explicadas.
+- **Simulaciones**: mueva los deslizadores, pulse ▶/⏸ y lea los valores en vivo.
+- **Preguntas rápidas** con retroalimentación.
+- **Para ir más allá**: las ecuaciones, para quien quiera profundizar.
+
+Temas: atmósfera y presión, humedad y punto de rocío, lluvias, El Niño y La Niña, sismos y ondas. Al final, el **Reto final** de 6 preguntas guarda su mejor puntaje.
+
+*(Esta sección del manual se ampliará hoy con los nuevos temas: placas tectónicas, vientos, climas, y las actividades de arrastrar, voltear tarjetas y verdadero/falso.)*
+
+---
+
+## 6. Modo Científico 🔬
+
+Laboratorio de datos reales en 10 secciones: tablero en vivo, deriva continental, tectónica de placas (corte de la subducción bajo el Eje Cafetero), tipos de sismos, estadística sísmica (Gutenberg‑Richter, magnitud de completitud, Poisson), El Niño‑Oscilación del Sur, fenómenos climáticos, galería de gráficas y fuentes.
+
+### Plano estilo GeoGebra
+- Rueda del ratón o pellizco: acercar o alejar.
+- Arrastrar: mover el plano. Los puntos de colores se pueden arrastrar.
+- Panel plegable: escala logarítmica, estilos de línea y **descargar PNG**.
+
+### Laboratorio Python 🐍
+- Las celdas ejecutan **Python real dentro del navegador** (numpy, scipy, sympy, pandas, matplotlib) con los datos de la aplicación.
+- Nada se descarga hasta pulsar **Ejecutar**; antes se avisa el tamaño de la descarga. La primera ejecución tarda unos segundos.
+
+*(Hoy se agregan: pronósticos con incertidumbre, inferencia estadística, modelos explicados, simulación Monte Carlo y de resonancia, y tablas de datos con descarga CSV.)*
+
+---
+
+## 7. Modo Docente 📋
+
+| Herramienta | Uso |
+|---|---|
+| **Semáforo del día** | Resume calor, radiación UV, lluvia, El Niño y sismos recientes, con recomendaciones para la jornada |
+| **Juegos del saber** | Ruleta (1 a 4 equipos), Ahorcado del territorio, Escalera del saber, Examen tipo ICFES, y los arcade *Laberinto de Cartago* y *Brigada de rescate* |
+| **Simulacro** | Cronómetro y registro de tiempos de evacuación, con estadísticas |
+| **Secuencias didácticas** | Planes de clase listos |
+| **Rúbrica** | Calificación con niveles Superior, Alto, Básico y Bajo |
+| **Reto final** | Prueba corta para cerrar la clase |
+
+### Cómo jugar la Ruleta del saber
+1. Elija número de equipos y temas.
+2. Gire la ruleta; el equipo responde la pregunta.
+3. Use los comodines con cuidado: las rachas dan puntos extra.
+4. Al final, imprima o descargue el **diploma** con la nota de 0 a 5.
+
+### Examen tipo ICFES
+El docente elige cantidad de preguntas, nivel, temas y tiempo. El banco tiene **200 preguntas** en 7 temas y 3 niveles. Al final se entrega el diploma y las estadísticas, exportables en CSV.
+
+Los juegos piden un **alias**, no el nombre del estudiante.
+
+*(Hoy se agregan: guías de clase por tema con los aprendizajes del Plan de Área 2027, modo proyector, generador de talleres imprimibles con clave aparte, sopa de letras y crucigrama, y datos del día para abrir la clase.)*
+
+---
+
+## 8. Privacidad
+
+- La aplicación **no tiene servidor propio ni cuentas**.
+- Su ubicación, perfil, familia, clave de IA y resultados de juegos se guardan **solo en su navegador** (`localStorage`). Para borrarlos, borre los datos del sitio en su navegador.
+- La ubicación **no se envía a la IA**.
+- Ningún mensaje sale sin que usted pulse «Enviar».
+
+---
+
+## 9. Preguntas frecuentes
+
+**El mapa sale en blanco.** Verifique la conexión a internet: los mapas base se descargan en línea. Si abrió `index.html` con doble clic, use el servidor local (sección 2).
+
+**VIVA IA no responde.** Revise que haya pegado una clave válida en ⚙️ IA y que tenga internet.
+
+**Una tarjeta dice «sin conexión».** El servicio en línea (por ejemplo, el clima) no respondió. La aplicación no inventa valores de relleno; vuelva a intentar más tarde.
+
+**El GPS o los sensores no funcionan en el celular.** Deben usarse con https o localhost (sección 2) y aceptar el permiso que pide el navegador.
+
+**¿Los datos son oficiales?** Sí, cuando la etiqueta dice *Observado*. Las simulaciones están marcadas como *Simulación educativa*.
+
+---
+
+## 10. Fuentes de los datos
+
+| Dato | Fuente |
+|---|---|
+| Comunas, barrios, perímetro, reservas, equipamientos | Gobernación del Valle del Cauca |
+| Calles, sentidos viales, colegios, ríos, municipios | © Colaboradores de OpenStreetMap (ODbL) |
+| Sismos | USGS Earthquake Catalog |
+| Índice ONI (El Niño / La Niña) | NOAA Climate Prediction Center |
+| Pronóstico del tiempo | Open‑Meteo (CC BY 4.0) |
+| Caudal de los ríos | Copernicus GloFAS vía Open‑Meteo |
+| Normales de lluvia y temperatura | IDEAM |
+| Rutas | OSRM sobre OpenStreetMap |

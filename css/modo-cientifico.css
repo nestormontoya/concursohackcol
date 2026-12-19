@@ -213,3 +213,76 @@
 
 /* Deslizadores: sin desborde de 2 px en pantallas angostas (margen nativo del control). */
 .ci-desl input[type="range"] { min-width: 0; max-width: 100%; box-sizing: border-box; margin-inline: 0; }
+
+/* ==========================================================================
+ * AMPLIACIÓN (secciones 10–14): pronósticos, inferencia, modelos, simulación, datos
+ * ======================================================================== */
+.ci-controles-fila { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 10px 18px; align-items: start; }
+.ci-check { display: flex; align-items: center; gap: 8px; font-size: 12.8px; color: #cbd5e1; margin: 6px 0 10px; cursor: pointer; }
+.ci-check input { width: 16px; height: 16px; accent-color: #2dd4bf; flex: none; }
+/* Qué dice / qué NO dice */
+.ci-dnd { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 10px 0; }
+.ci-dnd > div { min-width: 0; padding: 9px 11px; border-radius: 12px; font-size: 12.5px; }
+.ci-dnd b { display: block; margin-bottom: 3px; font-size: 12.5px; }
+.ci-dnd p { margin: 0; color: #cbd5e1; font-size: 12.3px; }
+.ci-dnd-si { background: rgba(45, 212, 191, 0.08); border: 1px solid rgba(45, 212, 191, 0.35); }
+.ci-dnd-si b { color: #5eead4; }
+.ci-dnd-no { background: rgba(248, 113, 113, 0.08); border: 1px solid rgba(248, 113, 113, 0.35); }
+.ci-dnd-no b { color: #fca5a5; }
+/* Tablas de datos */
+.ci-tabla-env { max-width: 100%; overflow: auto; border-radius: 12px; border: 1px solid var(--borde); background: var(--ci-panel); }
+.ci-tabla-env.ci-alta { max-height: 420px; }
+.ci-tabla { width: 100%; border-collapse: collapse; font-size: 12.3px; font-variant-numeric: tabular-nums; }
+.ci-tabla caption { text-align: left; padding: 8px 10px 4px; font-size: 12px; color: #94a3b8; caption-side: top; }
+.ci-tabla th, .ci-tabla td { padding: 6px 9px; border-bottom: 1px solid rgba(148, 163, 184, 0.12); text-align: left; vertical-align: top; }
+.ci-tabla th { position: sticky; top: 0; background: #0f1b2d; color: #e2e8f0; font-weight: 700; z-index: 1; white-space: nowrap; }
+.ci-tabla td.ci-n, .ci-tabla th.ci-n { text-align: right; white-space: nowrap; }
+.ci-tabla tbody tr:hover { background: rgba(45, 212, 191, 0.06); }
+.ci-tabla td { overflow-wrap: break-word; }
+/* Tarjetas de modelos */
+.ci-modelos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.ci-modelos > * { min-width: 0; }
+.ci-modelo { padding: 12px 14px; border-radius: 14px; background: var(--ci-panel); border: 1px solid var(--borde); }
+.ci-modelo h5 { margin: 0 0 6px; font-size: 14px; color: #f1f5f9; }
+.ci-modelo dl { display: grid; grid-template-columns: minmax(84px, max-content) minmax(0, 1fr); gap: 4px 10px; margin: 8px 0 0; font-size: 12.4px; }
+.ci-modelo dt { color: #5eead4; font-weight: 700; }
+.ci-modelo dd { margin: 0; color: #cbd5e1; min-width: 0; }
+/* Datos: barra de búsqueda */
+.ci-datos-barra { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+.ci-datos-barra input[type="search"] { flex: 1 1 220px; min-width: 0; padding: 8px 11px; border-radius: 10px; border: 1px solid var(--borde); background: rgba(15, 23, 42, 0.7); color: #e2e8f0; font: inherit; font-size: 13px; }
+.ci-datos-barra .ci-cuenta { font-size: 12px; color: #94a3b8; }
+.ci-licencia { font-size: 12px; color: #94a3b8; margin: 6px 0 0; }
+.ci-estado-red { font-size: 12.5px; margin: 6px 0; }
+.ci-estado-red.error { color: #fca5a5; }
+.ci-estado-red.ok { color: #5eead4; }
+canvas.ci-lz-edif { width: 100%; display: block; border-radius: 12px; background: #07111f; }
+@media (max-width: 1000px) {
+  .ci-modelos { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 560px) {
+  .ci-dnd { grid-template-columns: minmax(0, 1fr); }
+  .ci-modelo dl { grid-template-columns: minmax(0, 1fr); }
+  .ci-tabla { font-size: 11.5px; }
+  .ci-tabla th, .ci-tabla td { padding: 5px 6px; }
+}
+/* Simulaciones «premium»: anfitrión y pie de figura */
+.ci-sim-host { min-width: 0; padding: 10px; border-radius: 18px; background: linear-gradient(160deg, rgba(8, 25, 41, 0.95), rgba(13, 42, 64, 0.85)); border: 1px solid rgba(118, 237, 219, 0.22); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.04); }
+.ci-sim-host canvas { width: 100%; display: block; border-radius: 12px; }
+.ci-sim-edif { margin: 12px 0; }
+.ci-sim-pie { margin: 8px 4px 2px !important; font-size: 12.3px !important; color: #b8c4da !important; text-align: center; }
+.ci-sim-pie .ci-sim-n { color: #76eddb; font-weight: 800; margin-right: 6px; }
+.ci-sim-edif .ci-resultados { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 10px; }
+@media (max-width: 900px) { .ci-sim-edif .ci-resultados { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Contenedores de gráficas que se pintan al verse: reservan su alto para no saltar ni quedar en cero */
+.ci-g-oni-pron:empty, .ci-g-hind:empty, .ci-g-armonico:empty, .ci-g-sis-pron:empty, .ci-g-boot:empty, .ci-g-perm:empty, .ci-g-reg:empty, .ci-g-ks:empty, .ci-g-espectro:empty { min-height: 260px; }
+/* Táctil: controles de al menos 44 px en las secciones nuevas; tablas con desplazamiento propio */
+:is(.ci-sec-pronosticos, .ci-sec-inferencia, .ci-sec-modelos, .ci-sec-simulacion, .ci-sec-datos) :is(.btn, .btn-fantasma, .ci-segmentado button) { min-height: 44px; }
+:is(.ci-sec-pronosticos, .ci-sec-inferencia, .ci-sec-modelos, .ci-sec-simulacion, .ci-sec-datos) .ci-check { min-height: 44px; }
+.ci-datos-barra input[type="search"] { min-height: 44px; box-sizing: border-box; }
+@media (pointer: coarse) {
+  :is(.ci-sec-pronosticos, .ci-sec-inferencia, .ci-sec-modelos, .ci-sec-simulacion, .ci-sec-datos) .ci-desl input[type="range"] { height: 44px; }
+}
+.ci-t-datos, .ci-t-vivo { min-width: 620px; }
+.ci-t-oni-pron { min-width: 430px; }
+.ci-tabla-env { -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+.ci-segmentado { max-width: 100%; overflow-x: auto; }
