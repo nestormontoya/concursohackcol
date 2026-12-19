@@ -241,8 +241,51 @@ Reglas:
     return modeloGemini;
   }
 
+  /* ------------------------------------------------------------------
+   * Resiliencia ante saturación del proveedor
+   *   · 429 (cuota por minuto) y 500/502/503/504 (demanda alta) son
+   *     errores PASAJEROS: se reintenta con espera creciente.
+   *   · Si el modelo sigue saturado, se pasa al siguiente modelo de la
+   *     lista de respaldo (todos gratuitos en Google AI Studio).
+   *   · 400/401/403 (clave o petición inválida) NO se reintentan.
+   * ------------------------------------------------------------------ */
+  const ESPERAS_MS = [1500, 4000];
+  const TIEMPO_MAX_MS = 25000; // límite por petición antes de pasar al modelo de respaldo
+  const RESPALDO_GEMINI = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.5-flash-lite'];
+  const esPasajero = (status) => status === 429 || status >= 500;
+  const dormir = (ms) => new Promise((ok) => setTimeout(ok, ms));
+
+  /**
+   * POST a generateContent con reintentos y modelos de respaldo.
+   * @returns {Promise<{json: object, modelo: string}>}
+   */
+  async function llamarGemini(clave, modeloPreferido, cuerpo) {
+    const modelos = [modeloPreferido, ...RESPALDO_GEMINI.filter((m) => m !== modeloPreferido)];
+    let ultimoError;
+    for (const modelo of modelos) {
+      for (let intento = 0; intento <= ESPERAS_MS.length; intento++) {
+        let r;
+        try {
+          r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:generateContent?key=${encodeURIComponent(clave)}`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo),
+            signal: AbortSignal.timeout(TIEMPO_MAX_MS), // una petición colgada cuenta como saturación pasajera
+          });
+        } catch (e) {
+          ultimoError = new Error(`Gemini no respondió en ${TIEMPO_MAX_MS / 1000} s (${modelo})`);
+          break; // pasar directo al modelo de respaldo
+        }
+        if (r.ok) return { json: await r.json(), modelo };
+        ultimoError = new Error(`Gemini ${r.status}: ${(await r.text()).slice(0, 300)}`);
+        if (r.status === 404) break;                 // modelo no disponible para esta clave → siguiente
+        if (!esPasajero(r.status)) throw ultimoError; // clave inválida u otra falla definitiva
+        if (intento < ESPERAS_MS.length) await dormir(ESPERAS_MS[intento]);
+      }
+    }
+    throw ultimoError;
+  }
+
   async function turnoGemini(c, onAccion) {
-    const modelo = await elegirModeloGemini(c.clave);
+    let modelo = await elegirModeloGemini(c.clave);
     const contents = historial.map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.text }] }));
     const cuerpo = () => ({
       systemInstruction: { parts: [{ text: sistema() }] },
@@ -251,11 +294,14 @@ Reglas:
       generationConfig: { temperature: 0.4, maxOutputTokens: 2048 },
     });
     for (let vuelta = 0; vuelta < 6; vuelta++) {
-      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:generateContent?key=${encodeURIComponent(c.clave)}`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo()),
-      });
-      if (!r.ok) throw new Error(`Gemini ${r.status}: ${(await r.text()).slice(0, 300)}`);
-      const j = await r.json();
+      let j;
+      try {
+        ({ json: j, modelo } = await llamarGemini(c.clave, modelo, cuerpo()));
+      } catch (e) {
+        // Si ya se ejecutaron acciones en el mapa, no se pierde el trabajo: se informa con calma.
+        if (vuelta > 0) return { texto: 'Ya hice la acción en el mapa (mírala en pantalla). El servicio de Google está saturado en este momento y no pude redactar la explicación; pregúntame de nuevo en unos segundos.', modelo };
+        throw e;
+      }
       const cand = j.candidates?.[0];
       const partes = cand?.content?.parts || [];
       const llamadas = partes.filter((p) => p.functionCall);
@@ -282,11 +328,19 @@ Reglas:
     const messages = [{ role: 'system', content: sistema() }, ...historial.map((m) => ({ role: m.role, content: m.text }))];
     const tools = HERRAMIENTAS.map((h) => ({ type: 'function', function: h }));
     for (let vuelta = 0; vuelta < 6; vuelta++) {
-      const r = await fetch(p.url, {
-        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${c.clave}` },
-        body: JSON.stringify({ model: modelo, messages, tools, tool_choice: 'auto', temperature: 0.4, max_tokens: 2048 }),
-      });
-      if (!r.ok) throw new Error(`${c.proveedor} ${r.status}: ${(await r.text()).slice(0, 300)}`);
+      let r;
+      for (let intento = 0; ; intento++) { // mismos reintentos que Gemini ante saturación pasajera
+        r = await fetch(p.url, {
+          method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${c.clave}` },
+          body: JSON.stringify({ model: modelo, messages, tools, tool_choice: 'auto', temperature: 0.4, max_tokens: 2048 }),
+        });
+        if (r.ok || !esPasajero(r.status) || intento >= ESPERAS_MS.length) break;
+        await dormir(ESPERAS_MS[intento]);
+      }
+      if (!r.ok) {
+        if (vuelta > 0) return { texto: 'Ya hice la acción en el mapa (mírala en pantalla). El servicio de IA está saturado y no pude redactar la explicación; pregúntame de nuevo en unos segundos.', modelo };
+        throw new Error(`${c.proveedor} ${r.status}: ${(await r.text()).slice(0, 300)}`);
+      }
       const msg = (await r.json()).choices?.[0]?.message;
       if (!msg?.tool_calls?.length) return { texto: (msg?.content || '').trim(), modelo };
       messages.push({ role: 'assistant', content: msg.content || '', tool_calls: msg.tool_calls });
@@ -343,13 +397,9 @@ Reglas:
       if (!r.ok) throw new Error(`${r.status}`);
       return (await r.json()).choices[0].message.content;
     }
-    const modelo = await elegirModeloGemini(c.clave);
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:generateContent?key=${encodeURIComponent(c.clave)}`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ systemInstruction: { parts: [{ text: sis }] }, contents: [{ role: 'user', parts: [{ text: pedido }] }], generationConfig: { temperature: 0.5, maxOutputTokens: 1024 } }),
-    });
-    if (!r.ok) throw new Error(`${r.status}`);
-    return ((await r.json()).candidates?.[0]?.content?.parts || []).filter((p) => p.text && !p.thought).map((p) => p.text).join('');
+    const { json } = await llamarGemini(c.clave, await elegirModeloGemini(c.clave),
+      { systemInstruction: { parts: [{ text: sis }] }, contents: [{ role: 'user', parts: [{ text: pedido }] }], generationConfig: { temperature: 0.5, maxOutputTokens: 1024 } });
+    return (json.candidates?.[0]?.content?.parts || []).filter((p) => p.text && !p.thought).map((p) => p.text).join('');
   }
 
   async function probar(c) {
