@@ -407,8 +407,9 @@
 /* ---------- Figura en detalle (iframe de figuras/…, solo si existe) ---------- */
 .ed-figura-caja { margin-top: 18px; }
 .ed-figura-caja:empty { display: none; }
-.ed-figura { display: block; width: 100%; aspect-ratio: 16 / 10; min-height: 320px; max-height: 720px; border: 1px solid rgba(118, 237, 219, 0.3); border-radius: 16px; background: #081929; }
-@container ed (max-width: 620px) { .ed-figura { aspect-ratio: 3 / 4; } }
+/* El alto lo fija la propia figura con postMessage({tipo:'figura-alto'}); este es solo el alto inicial. */
+.ed-figura { display: block; width: 100%; height: 1150px; border: 0; border-radius: 16px; background: #081929; overflow: hidden; }
+@container ed (max-width: 620px) { .ed-figura { height: 1000px; } }
 
 /* ---------- Barra de simulación (▶/⏸, reinicio y estado) ---------- */
 .ed-barra-sim { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -467,3 +468,8 @@
   .ed-ind:hover, .ed-q-op:hover:not(:disabled), .ed-formula:hover, .ed-lienzo-caja:hover, .ed-sabias:hover, .ed-quiz:hover { transform: none; }
   .ed-formula::after { display: none; }
 }
+
+/* ---------- Montaje perezoso: marcador liviano hasta que la sección se acerca ---------- */
+.ed-pend { min-height: 2600px; display: block; }
+.ed-pend-txt { margin: 0; padding: 18px 20px; border-radius: 14px; color: #94a3b8; background: rgba(8, 25, 41, 0.6); border: 1px dashed rgba(118, 237, 219, 0.25); font-weight: 700; }
+@container ed (max-width: 620px) { .ed-pend { min-height: 4800px; } }

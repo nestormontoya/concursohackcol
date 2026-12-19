@@ -193,24 +193,37 @@ const ModoEducativo = (() => {
       <div class="ed-plano" data-ed="plano"></div>
       <p class="ed-nota-sim">${ayuda}</p></div>`;
 
-  /** Lienzo con devicePixelRatio que se dimensiona en cada cuadro y solo se dibuja si está a la vista. */
+  /** Celular o tableta táctil: menos resolución y menos partículas (rendimiento). */
+  const MOVIL = typeof matchMedia === 'function' && (matchMedia('(pointer: coarse)').matches || matchMedia('(max-width: 760px)').matches);
+  /** Cantidad de partículas según el dispositivo. */
+  const cant = (n) => Math.max(4, Math.round(n * (MOVIL ? 0.6 : 1)));
+  /**
+   * Lienzo animado con buen rendimiento:
+   *  · ctx.animar (requestAnimationFrame) vigila ESTE lienzo: sin cuadros si está fuera de pantalla,
+   *    si la pestaña está oculta o si el modo está minimizado;
+   *  · el tamaño se mide solo con ResizeObserver (no en cada cuadro); DPR máx. 2 (1,5 en celular).
+   */
   function animarLienzo(cx, canvas, dibujar) {
-    const L = { g: canvas.getContext('2d'), w: 0, h: 0, visible: true };
-    if (typeof IntersectionObserver !== 'undefined') {
-      new IntersectionObserver((es) => { L.visible = es[es.length - 1].isIntersecting; }, { threshold: 0 }).observe(canvas);
-    }
-    cx.animar((t, dt) => {
-      if (!L.visible) return;
+    const L = { g: canvas.getContext('2d'), w: 0, h: 0 };
+    const medir = () => {
       const w = canvas.clientWidth, h = canvas.clientHeight;
       if (!w || !h) return;
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
-      if (w !== L.w || h !== L.h || canvas.width !== Math.round(w * dpr)) {
-        canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); L.w = w; L.h = h;
-      }
+      const dpr = Math.min(MOVIL ? 1.5 : 2, window.devicePixelRatio || 1);
+      L.w = w; L.h = h; L.dpr = dpr;
+      const W = Math.round(w * dpr), H = Math.round(h * dpr);
+      if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
+    };
+    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(medir).observe(canvas);
+    medir();
+    cx.animar((t, dt) => {
+      if (!L.w) { medir(); if (!L.w) return; }
+      const { w, h, dpr } = L;
       L.g.setTransform(dpr, 0, 0, dpr, 0, 0);
       L.g.clearRect(0, 0, w, h);
-      dibujar(L.g, w, h, t / 1000, dt);
-    });
+      // Diagnóstico opcional (consola): window.__edMedir = (lienzo, ms) => {…}
+      if (typeof window.__edMedir === 'function') { const t0 = performance.now(); dibujar(L.g, w, h, t / 1000, dt); window.__edMedir(canvas, performance.now() - t0); }
+      else dibujar(L.g, w, h, t / 1000, dt);
+    }, canvas);
     return L;
   }
 
@@ -311,6 +324,86 @@ const ModoEducativo = (() => {
   const seguir = (a, b, dt, k = 6) => a + (b - a) * (1 - Math.exp(-dt * k));
 
   /**
+   * Nube con volumen: bolas con luz desde arriba a la izquierda y base plana más oscura.
+   * tono 0 = cúmulo blanco de buen tiempo · 1 = gris de tormenta.
+   */
+  const cacheFondos = new WeakMap();
+  /** Capa fija del lienzo pintada una vez fuera de pantalla; se rehace solo si cambian el tamaño o la clave. */
+  function capaFija(g, w, h, clave, pintar) {
+    const esc = g.getTransform ? g.getTransform().a : 1;
+    let m = cacheFondos.get(g.canvas); if (!m) { m = new Map(); cacheFondos.set(g.canvas, m); }
+    const id = `${clave}|${w}|${h}|${esc}`, nombre = String(clave).split('|')[0];
+    let c = m.get(nombre);
+    if (!c || c.idCapa !== id) {
+      c = document.createElement('canvas'); c.width = Math.ceil(w * esc); c.height = Math.ceil(h * esc);
+      const cg = c.getContext('2d'); cg.scale(esc, esc); pintar(cg, w, h); c.idCapa = id; m.set(nombre, c);
+    }
+    g.drawImage(c, 0, 0, w, h);
+  }
+  const cacheNubes = new Map();
+  /** Nube con caché: se dibuja una vez en un lienzo fuera de pantalla y luego solo se copia (rendimiento). */
+  function nubeBella(g, x, y, s, alfa = 1, tono = 0) {
+    if (s < 2) return;
+    const esc = Math.round((g.getTransform ? g.getTransform().a : 1) * 4) / 4 || 1;
+    const sR = Math.round(s * 2) / 2, tR = Math.round(tono * 10) / 10, clave = `${sR}|${tR}|${esc}`;
+    let spr = cacheNubes.get(clave);
+    if (!spr) {
+      if (cacheNubes.size > 160) cacheNubes.clear();
+      const W = 4.2 * sR, H = 2.5 * sR;
+      spr = document.createElement('canvas');
+      spr.width = Math.ceil(W * esc); spr.height = Math.ceil(H * esc);
+      const c = spr.getContext('2d'); c.scale(esc, esc);
+      nubeBellaDirecta(c, 2.1 * sR, 1.65 * sR, sR, 1, tR);
+      spr.W = W; spr.H = H; cacheNubes.set(clave, spr);
+    }
+    g.save(); g.globalAlpha *= alfa;
+    g.drawImage(spr, x - 2.1 * sR, y - 1.65 * sR, spr.W, spr.H);
+    g.restore();
+  }
+  function nubeBellaDirecta(g, x, y, s, alfa = 1, tono = 0) {
+    const mez = (a, b) => a.map((v, i) => Math.round(lerp(v, b[i], tono)));
+    const cl = mez([255, 255, 255], [196, 206, 220]), os = mez([146, 170, 196], [58, 70, 90]);
+    g.save(); g.globalAlpha *= alfa;
+    [[0, -0.55, 0.78], [-0.85, -0.1, 0.62], [0.85, -0.05, 0.66], [-0.4, -0.95, 0.55], [0.4, -0.85, 0.6], [-1.45, 0.2, 0.42], [1.45, 0.22, 0.45]].forEach(([dx, dy, r]) => {
+      const bx = x + dx * s, by = y + dy * s, R = r * s;
+      const G = g.createRadialGradient(bx - R * 0.35, by - R * 0.45, R * 0.08, bx, by, R);
+      G.addColorStop(0, `rgb(${cl})`); G.addColorStop(0.65, `rgb(${cl.map((c, i) => Math.round(lerp(c, os[i], 0.4)))})`); G.addColorStop(1, `rgb(${os})`);
+      g.fillStyle = G; g.beginPath(); g.arc(bx, by, R, 0, Math.PI * 2); g.fill();
+    });
+    const B = g.createLinearGradient(0, y - s * 0.05, 0, y + s * 0.5);
+    B.addColorStop(0, `rgba(${os},0)`); B.addColorStop(1, `rgba(${os.map((c) => Math.round(c * 0.8))},0.95)`);
+    g.fillStyle = B; g.beginPath(); g.ellipse(x, y + 0.18 * s, 1.8 * s, 0.32 * s, 0, 0, Math.PI * 2); g.fill();
+    g.restore();
+  }
+  /** Cumulonimbo: torre de nubes con yunque arriba (base en y, altura «alto»). */
+  function cumulonimbo(g, x, y, alto, s, alfa = 1) {
+    const yTop = y - alto;
+    g.save(); g.globalAlpha *= alfa;
+    const Y = g.createLinearGradient(0, yTop - s * 0.5, 0, yTop + s * 0.6);
+    Y.addColorStop(0, '#f6f9fc'); Y.addColorStop(1, '#8ea2b9');
+    g.fillStyle = Y; g.beginPath(); g.ellipse(x + s * 0.5, yTop + s * 0.1, s * 2.7, s * 0.5, 0, 0, Math.PI * 2); g.fill();
+    g.restore();
+    const n = Math.max(2, Math.round(alto / (s * 0.85)));
+    for (let i = n; i >= 0; i--) nubeBella(g, x + Math.sin(i * 1.7) * s * 0.18, lerp(y, yTop + s * 0.45, i / n), s * (1.05 - 0.3 * i / n), alfa, lerp(0.85, 0.15, i / n));
+  }
+  /** Palmera en silueta (tronco curvo y hojas). */
+  function palma(g, x, y, s) {
+    g.save(); g.strokeStyle = '#2b2418'; g.lineCap = 'round';
+    g.lineWidth = Math.max(1.5, s * 0.14); g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + s * 0.25, y - s * 0.6, x + s * 0.1, y - s); g.stroke();
+    g.strokeStyle = '#1f5a34'; g.lineWidth = Math.max(1.2, s * 0.1);
+    [-2.6, -2.0, -1.2, -0.5, 0.2].forEach((a) => { g.beginPath(); g.moveTo(x + s * 0.1, y - s); g.quadraticCurveTo(x + s * 0.1 + Math.cos(a) * s * 0.5, y - s + Math.sin(a) * s * 0.5 - s * 0.1, x + s * 0.1 + Math.cos(a) * s * 0.75, y - s + Math.sin(a) * s * 0.4 + s * 0.2); g.stroke(); });
+    g.restore();
+  }
+  /** Rayo con resplandor (duración la controla quien llama). */
+  function rayoDe(g, x, y0, y1, semilla) {
+    const r = azar(semilla);
+    g.save(); g.strokeStyle = 'rgba(255,255,255,0.95)'; g.shadowColor = '#bfe8ff'; g.shadowBlur = 14; g.lineWidth = 1.8; g.lineJoin = 'round';
+    g.beginPath(); g.moveTo(x, y0);
+    let xx = x; for (let k = 1; k <= 7; k++) { xx += (r() - 0.5) * 16; g.lineTo(xx, lerp(y0, y1, k / 7)); }
+    g.stroke(); g.restore();
+  }
+
+  /**
    * «Figura en detalle»: si existe figuras/<archivo> (otra parte del proyecto),
    * inserta un iframe perezoso antes del pie de la sección; si no existe, nada.
    */
@@ -319,12 +412,27 @@ const ModoEducativo = (() => {
     caja.className = 'ed-figura-caja';
     s.insertBefore(caja, s.querySelector('.ed-pie'));
     if (typeof fetch !== 'function') return;
-    const poner = () => { caja.innerHTML = `<h3 class="ed-bloque-tit">🔍 Figura en detalle</h3><iframe class="ed-figura" loading="lazy" src="figuras/${archivo}" title="${titulo}"></iframe>`; };
+    const nombre = archivo.replace(/\.html$/, '');
+    escucharAltoFiguras();
+    const poner = () => { caja.innerHTML = `<h3 class="ed-bloque-tit">🔍 Figura en detalle</h3><iframe class="ed-figura" data-fig="${nombre}" style="width:100%;border:0" scrolling="no" loading="lazy" src="figuras/${archivo}" title="${titulo}"></iframe>`; };
     // 1.º el índice de la carpeta (evita errores 404 en la consola); si el servidor no lo ofrece, HEAD al archivo.
     indiceFiguras().then((html) => {
       if (html != null) { if (html.includes(`"${archivo}"`)) poner(); return; }
       return fetch(`figuras/${archivo}`, { method: 'HEAD', cache: 'no-store' }).then((r) => { if (r.ok) poner(); });
     }).catch(() => { /* sin figura: no se muestra nada */ });
+  }
+  /** Una sola vez: cada figura avisa su alto (postMessage) y el iframe se ajusta sin barra interna. */
+  let escuchandoFiguras = false;
+  function escucharAltoFiguras() {
+    if (escuchandoFiguras) return;
+    escuchandoFiguras = true;
+    addEventListener('message', (e) => {
+      const d = e.data;
+      if (e.origin === location.origin && d && d.tipo === 'figura-alto' && typeof d.nombre === 'string' && Number.isFinite(+d.alto)) {
+        const f = document.querySelector(`iframe[data-fig="${CSS.escape(d.nombre)}"]`);
+        if (f) f.style.height = `${Math.round(+d.alto)}px`;
+      }
+    });
   }
   let promIndice = null;
   /** Texto del índice de figuras/ (servidor estático con listado) o null si no hay listado. */
@@ -349,6 +457,11 @@ const ModoEducativo = (() => {
    * o = { id, icono, kicker, titulo, cotidiano[], idea, extra, sim, teoria[], despues,
    *       actividades, sabias, pregunta, formula, mas, aprendi[] }
    */
+  /** Pone la sección en su lugar: reemplaza el marcador de montaje perezoso si existe. */
+  function colocar(cuerpo, s) {
+    const ph = [...cuerpo.children].find((n) => n.id === s.id && n.classList.contains('ed-pend'));
+    if (ph) { if (ph.dataset.seccion) s.dataset.seccion = ph.dataset.seccion; ph.replaceWith(s); } else cuerpo.appendChild(s);
+  }
   function seccion(cuerpo, o) {
     const s = document.createElement('section');
     s.id = `educativo-${o.id}`;
@@ -380,7 +493,7 @@ const ModoEducativo = (() => {
       ${hayMas ? `<details class="ed-mas"><summary><span>🧮 Para ir más allá</span><small>fórmulas, supuestos y gráficas para quien quiera más</small></summary>
         <div class="ed-mas-cuerpo">${o.formula ? `<div class="ed-formula" role="group" aria-label="Fórmula">${o.formula}</div>` : ''}${o.mas || ''}</div></details>` : ''}
       ${o.aprendi ? `<div class="ed-aprendi"><h3>✅ Lo que aprendí</h3><ul>${o.aprendi.map((x) => `<li>${x}</li>`).join('')}</ul></div>` : ''}`;
-    cuerpo.appendChild(s);
+    colocar(cuerpo, s);
     if (o.pregunta) pregunta(s.querySelector('.ed-quiz'), o.pregunta, { reintentar: true, titulo: '⚡ Pregunta rápida' });
     return s;
   }
@@ -594,7 +707,7 @@ const ModoEducativo = (() => {
           ${indice().map((x, i) => `<button type="button" class="ed-ind" data-ir="${x.id}"><span class="ed-ind-ico" aria-hidden="true">${x.ico}</span><span class="ed-ind-n">${i + 2}</span><b>${x.t}</b><small>${x.d}</small></button>`).join('')}
         </nav>
       </div>`;
-    cuerpo.appendChild(s);
+    colocar(cuerpo, s);
     s.querySelectorAll('.ed-ind').forEach((b) => {
       b.onclick = () => document.getElementById(`educativo-${b.dataset.ir}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
@@ -687,17 +800,20 @@ const ModoEducativo = (() => {
       formula: `<div class="ed-ecuacion">$$ P(z) = P_0\\,e^{-z/H} $$</div>
         <ul class="ed-vars"><li>\\(P\\): presión a la altitud \\(z\\), en \\(\\mathrm{hPa}\\)</li><li>\\(P_0 = 1013{,}25\\ \\mathrm{hPa}\\) (nivel del mar)</li><li>\\(H \\approx 8\\ \\mathrm{km}\\): altura de escala</li><li>Media presión: \\(z_{1/2} = H\\ln 2 \\approx 5{,}5\\ \\mathrm{km}\\)</li></ul>
         <p class="ed-supuesto">Supuesto: atmósfera <b>isoterma</b> (temperatura constante). Es un <b>modelo simplificado</b>: para Cartago (917 m) da ≈ 903 hPa, mientras que el valor típico es ≈ 910 hPa; la diferencia viene del supuesto.</p>`,
-      sim: `<div class="ed-lienzo-caja"><canvas class="ed-lienzo ed-alto" role="img" aria-label="Columna de aire, montaña de Cartago al Nevado del Ruiz y barómetro que marca la presión según la altitud elegida"></canvas></div>
+      sim: `<div class="ed-lienzo-caja"><canvas class="ed-lienzo ed-alto" role="img" aria-label="Globo que sube del nivel del mar a Cartago y al Nevado del Ruiz junto a una columna de aire cuyas moléculas escasean con la altura; un barómetro marca la presión y una bolsa de papas sellada se infla al subir"></canvas></div>
         <div class="ed-controles">
+          ${barraSim('▶ Subir en globo')}
           ${deslizador('ed-z', '⛰️ Altitud', 0, 6000, 1, 917)}
           <div class="ed-chips" role="group" aria-label="Lugares">${LUGARES.map((l) => `<button type="button" class="ed-chip" data-z="${l.z}">${l.ico} ${l.nombre}</button>`).join('')}</div>
         </div>
-        <div class="ed-lecturas">
+        <div class="ed-lecturas ed-l4">
           <div><small>Presión (modelo)</small><b data-ed="p">—</b></div>
           <div><small>Aire que queda encima</small><b data-ed="frac">—</b></div>
           <div><small>Temperatura estimada</small><b data-ed="t">—</b></div>
+          <div><small>Bolsa sellada en Cartago</small><b data-ed="bolsa">—</b></div>
         </div>
-        <p class="ed-comparar" data-ed="real"></p>`,
+        <p class="ed-comparar" data-ed="real"></p>
+        <p class="ed-nota-sim">La bolsa de papas es un esquema: aire encerrado a temperatura constante, cuyo volumen cambia como 1/P (ley de Boyle). Una bolsa real solo se estira hasta cierto punto.</p>`,
       mas: tarjetaPlano('Presión contra altitud', 'Arrastra el punto amarillo (o usa el deslizador): la curva es el modelo \\(P = P_0\\,e^{-z/H}\\); el rombo rosado es el valor típico de Cartago (≈ 910 hPa). Rueda = zoom · arrastrar el fondo = mover · doble clic = restablecer.'),
       aprendi: [
         'El aire tiene peso: su empuje sobre cada pedacito de superficie es la presión.',
@@ -720,15 +836,15 @@ const ModoEducativo = (() => {
       { a: 'En la cumbre del Nevado del Ruiz la presión es menor que en Cartago.', v: true, e: 'Allá arriba queda mucho menos aire encima.' },
       { a: 'Entre más alto subes, más calor hace.', v: false, e: 'Al contrario: el aire suele enfriarse unos 6,5 °C por kilómetro.' },
     ]);
-    const st = { z: 917, zVis: 917, aguja: F.presion(917) };
+    const st = { z: 917, zVis: 917, aguja: F.presion(917), play: false, dir: 1 };
     const rnd = azar(5);
     const ZMAX = 6000;
     // Partículas: altura con distribución exponencial truncada en [0, ZMAX] → densidad ∝ e^(−z/H).
-    const parts = Array.from({ length: 190 }, () => ({
+    const parts = Array.from({ length: cant(190) }, () => ({
       z: -F.H * Math.log(1 - rnd() * (1 - Math.exp(-ZMAX / F.H))), x: rnd(), f: rnd() * 6.28, v: 0.5 + rnd(),
     }));
-    // Perfil monótono Cartago → Ruiz (para ubicar el marcador por bisección).
-    const perfil = (u) => 917 + (5321 - 917) * (0.45 * u + 0.55 * u ** 2.3);
+    // Perfil esquemático monótono: nivel del mar (u = 0) → Cartago (u ≈ 0,25) → Ruiz (u = 1); el globo se ubica por bisección.
+    const perfil = (u) => 5321 * u ** 1.268;
     const uDeZ = (z) => { let a = 0, b = 1; for (let i = 0; i < 30; i++) { const m = (a + b) / 2; if (perfil(m) < z) a = m; else b = m; } return (a + b) / 2; };
 
     const sal = (k) => s.querySelector(`[data-ed="${k}"]`);
@@ -739,6 +855,7 @@ const ModoEducativo = (() => {
       sal('p').textContent = `${num(P, 0)} hPa`;
       sal('frac').textContent = `${num((100 * P) / F.P0, 1)} %`;
       sal('t').textContent = `${num(T, 1)} °C`;
+      sal('bolsa').textContent = `volumen × ${num(F.presion(917) / P, 2)}`;
       const l = LUGARES.find((x) => x.z === Math.round(z));
       sal('real').innerHTML = l?.real
         ? `📏 <b>${l.nombre}</b>: el gradiente estima ${num(T, 1)} °C; lo medido es ${l.real}.`
@@ -775,80 +892,140 @@ const ModoEducativo = (() => {
       actPlano(st.z);
     }
 
+    // ---- Lienzo: globo, columna de aire, montaña y barómetro (modelo isotermo) ----
+    const polvoA = Array.from({ length: 50 }, () => [rnd(), rnd() * 0.45, rnd()]);
+    const lucesC = Array.from({ length: 10 }, () => [rnd() - 0.5, rnd(), rnd()]);
+    const P917 = F.presion(917);
+    let ultEst = '';
+    const pintarPlay = botonPlay(sal('play'), st, '▶ Subir en globo');
+    sal('reiniciar').onclick = () => { st.play = false; pintarPlay(); st.dir = 1; ctrl.fijar(917); };
     animarLienzo(cx, s.querySelector('canvas'), (g, w, h, t, dt) => {
-      st.zVis = lerp(st.zVis, st.z, 1 - Math.exp(-dt * 8));
-      st.aguja = lerp(st.aguja, F.presion(st.z), 1 - Math.exp(-dt * 5));
-      const top = 22, bot = h - 24, yz = (z) => bot - (z / ZMAX) * (bot - top);
-      // Cielo que se oscurece con la altura
+      if (st.play) { let z = st.z + st.dir * dt * 550; if (z >= ZMAX) { z = ZMAX; st.dir = -1; } if (z <= 0) { z = 0; st.dir = 1; } ctrl.fijar(Math.round(z)); }
+      st.zVis = seguir(st.zVis, st.z, dt, 8);
+      st.aguja = seguir(st.aguja, F.presion(st.z), dt, 5);
+      const top = 30, bot = h - 22, yz = (z) => bot - (z / ZMAX) * (bot - top), estrecho = w < 520;
+      // ===== Cielo: azul abajo (aire denso) → casi negro arriba (poco aire), con estrellas =====
       const cielo = g.createLinearGradient(0, top, 0, bot);
-      cielo.addColorStop(0, '#0c1b3a'); cielo.addColorStop(1, '#3a7bb0');
+      cielo.addColorStop(0, '#020912'); cielo.addColorStop(0.45, '#0b2440'); cielo.addColorStop(1, '#3b86c0');
       g.fillStyle = cielo; g.fillRect(0, 0, w, h);
-      // Eje de altitud
+      polvoA.forEach(([x, y, f]) => { g.fillStyle = `rgba(220,235,255,${(0.15 + 0.4 * Math.abs(Math.sin(t * 0.7 + f * 11))) * (1 - y / 0.45)})`; g.fillRect(x * w, y * h, 1.3, 1.3); });
+      g.lineWidth = 1;
       for (let z = 0; z <= ZMAX; z += 1000) {
-        const y = yz(z);
-        g.strokeStyle = 'rgba(255,255,255,0.08)'; g.beginPath(); g.moveTo(34, y); g.lineTo(w, y); g.stroke();
-        texto(g, `${z / 1000} km`, 4, y, { tam: 10, color: 'rgba(226,232,240,0.7)' });
+        const y = yz(z); g.strokeStyle = 'rgba(255,255,255,0.07)'; g.beginPath(); g.moveTo(34, y); g.lineTo(w, y); g.stroke();
+        halo(g, `${z / 1000} km`, 4, y, { tam: 9.5, peso: 600, color: 'rgba(232,241,248,0.78)' });
       }
-      // Columna de aire
-      const x0 = 40, cw = Math.max(46, w * 0.13);
-      g.fillStyle = 'rgba(147,197,253,0.08)'; g.fillRect(x0, top, cw, bot - top);
-      g.strokeStyle = 'rgba(147,197,253,0.35)'; g.strokeRect(x0, top, cw, bot - top);
+      // ===== Columna de aire de vidrio: moléculas que quedan encima (brillan) y debajo (apagadas) =====
+      const x0 = 40, cw = Math.max(44, w * 0.12);
+      const vid = g.createLinearGradient(x0, 0, x0 + cw, 0);
+      vid.addColorStop(0, 'rgba(121,207,255,0.18)'); vid.addColorStop(0.25, 'rgba(255,255,255,0.10)'); vid.addColorStop(0.6, 'rgba(121,207,255,0.05)'); vid.addColorStop(1, 'rgba(121,207,255,0.2)');
+      g.fillStyle = vid; g.beginPath(); if (g.roundRect) g.roundRect(x0, top - 4, cw, bot - top + 8, 10); else g.rect(x0, top - 4, cw, bot - top + 8);
+      g.fill(); g.strokeStyle = 'rgba(121,207,255,0.5)'; g.lineWidth = 1.2; g.stroke();
+      g.fillStyle = 'rgba(255,255,255,0.13)'; g.fillRect(x0 + cw * 0.14, top + 4, 3, bot - top - 8);
       parts.forEach((p) => {
-        const y = yz(p.z) + Math.sin(t * 2 * p.v + p.f) * 2, x = x0 + 4 + p.x * (cw - 8) + Math.cos(t * 1.7 * p.v + p.f) * 2.5;
-        g.fillStyle = p.z > st.zVis ? 'rgba(186,230,253,0.95)' : 'rgba(148,163,184,0.35)';
-        g.beginPath(); g.arc(x, y, 1.7, 0, Math.PI * 2); g.fill();
+        const y = yz(p.z) + Math.sin(t * 2 * p.v + p.f) * 2, x = x0 + 5 + p.x * (cw - 10) + Math.cos(t * 1.7 * p.v + p.f) * 2.5;
+        if (p.z > st.zVis) {
+          g.fillStyle = 'rgba(118,237,219,0.22)'; g.beginPath(); g.arc(x, y, 3.6, 0, Math.PI * 2); g.fill();
+          g.fillStyle = '#c9fff5'; g.beginPath(); g.arc(x, y, 1.6, 0, Math.PI * 2); g.fill();
+        } else { g.fillStyle = 'rgba(148,163,184,0.28)'; g.beginPath(); g.arc(x, y, 1.6, 0, Math.PI * 2); g.fill(); }
       });
-      texto(g, 'columna', x0 + cw / 2, top + 10, { tam: 10, alinear: 'center', color: '#bae6fd' });
-      texto(g, 'de aire', x0 + cw / 2, top + 22, { tam: 10, alinear: 'center', color: '#bae6fd' });
-      // Montaña Cartago → Ruiz
-      const xm0 = x0 + cw + 14, xm1 = w * 0.66;
+      // ===== Montaña: del nivel del mar a Cartago y al Nevado del Ruiz (perfil esquemático) =====
+      const xm0 = x0 + cw + 12, xm1 = w * (estrecho ? 0.6 : 0.64), XM = (u) => lerp(xm0, xm1, u);
+      g.beginPath(); g.moveTo(xm0 + 20, bot);
+      for (let i = 0; i <= 40; i++) { const u = i / 40; g.lineTo(XM(u) + 34, yz(perfil(u) * 0.74) + Math.sin(i * 1.3) * 4); }
+      g.lineTo(XM(1) + 70, yz(2600)); g.lineTo(XM(1) + 120, yz(900)); g.lineTo(XM(1) + 150, bot); g.closePath(); g.fillStyle = 'rgba(110,140,170,0.32)'; g.fill();
       g.beginPath(); g.moveTo(xm0, bot);
-      for (let i = 0; i <= 60; i++) { const u = i / 60; g.lineTo(lerp(xm0, xm1, u), yz(perfil(u)) + (i % 7 === 3 ? 3 : 0)); }
-      g.lineTo(xm1 + 12, bot); g.closePath();
+      for (let i = 0; i <= 60; i++) { const u = i / 60; g.lineTo(XM(u), yz(perfil(u)) + (u > 0.06 ? (i % 7 === 3 ? 3 : 0) + Math.sin(i * 2.1) * 1.5 : 0)); }
+      g.lineTo(xm1 + 16, yz(4200)); g.lineTo(xm1 + 42, bot); g.closePath();
       const roca = g.createLinearGradient(0, yz(5321), 0, bot);
-      roca.addColorStop(0, '#5b6b7d'); roca.addColorStop(0.45, '#3f5e4c'); roca.addColorStop(1, '#2d5a3a');
+      roca.addColorStop(0, '#6b7686'); roca.addColorStop(0.35, '#5a5446'); roca.addColorStop(0.6, '#3e6a45'); roca.addColorStop(1, '#2a5a36');
       g.fillStyle = roca; g.fill();
-      // Nieve sobre ~4 800 m
       g.save(); g.clip();
-      g.fillStyle = 'rgba(241,245,249,0.9)'; g.fillRect(xm0, 0, xm1 - xm0 + 20, yz(4800) - 0);
+      const luzM = g.createLinearGradient(xm0, 0, xm1 + 42, 0); luzM.addColorStop(0, 'rgba(255,220,170,0.14)'); luzM.addColorStop(0.7, 'rgba(0,0,0,0)'); luzM.addColorStop(1, 'rgba(0,0,0,0.35)');
+      g.fillStyle = luzM; g.fillRect(xm0, top - 10, xm1 - xm0 + 50, bot - top + 20);
+      const nieve = g.createLinearGradient(0, yz(5321), 0, yz(4800)); nieve.addColorStop(0, '#ffffff'); nieve.addColorStop(1, '#cfe2f1');
+      g.fillStyle = nieve; g.fillRect(xm0, 0, xm1 - xm0 + 50, yz(4800));
       g.restore();
-      texto(g, 'Cartago 917 m', xm0 + 2, yz(917) + 12, { tam: 10, sombra: true });
-      texto(g, 'Ruiz 5 321 m', xm1, yz(5321) - 10, { tam: 10, alinear: 'right', sombra: true });
-      // Línea de altitud y marcador
+      // Cartago con luces cálidas
+      const xC = XM(uDeZ(917)), yC = yz(917);
+      lucesC.forEach(([dx, dy, f]) => { g.fillStyle = `rgba(255,202,128,${0.55 + 0.45 * Math.abs(Math.sin(t * 1.3 + f * 7))})`; g.fillRect(xC + dx * 18, yC + 2 + dy * 6, 1.8, 1.8); });
+      // ===== Línea de altitud y globo aerostático =====
       const yv = yz(st.zVis);
-      g.setLineDash([5, 5]); g.strokeStyle = 'rgba(251,191,36,0.85)'; g.lineWidth = 1.5;
+      g.setLineDash([5, 5]); g.strokeStyle = 'rgba(255,202,128,0.85)'; g.lineWidth = 1.4;
       g.beginPath(); g.moveTo(x0, yv); g.lineTo(w * 0.7, yv); g.stroke(); g.setLineDash([]);
-      if (st.zVis >= 917 && st.zVis <= 5321) {
-        const u = uDeZ(st.zVis), mx = lerp(xm0, xm1, u);
-        g.fillStyle = '#fbbf24'; g.beginPath(); g.arc(mx, yv, 6, 0, Math.PI * 2); g.fill();
-        texto(g, '🧗', mx - 8, yv - 14, { tam: 16 });
-      } else {
-        // Globo sobre el valle
-        const bx = xm0 + 26, by = yv - 16 + Math.sin(t * 2) * 2;
-        g.fillStyle = '#ef4444'; g.beginPath(); g.ellipse(bx, by, 10, 12, 0, 0, Math.PI * 2); g.fill();
-        g.strokeStyle = '#fde68a'; g.beginPath(); g.moveTo(bx - 6, by + 9); g.lineTo(bx - 3, by + 16); g.moveTo(bx + 6, by + 9); g.lineTo(bx + 3, by + 16); g.stroke();
-        g.fillStyle = '#a16207'; g.fillRect(bx - 4, by + 16, 8, 5);
+      const xsl = st.zVis <= 5321 ? XM(uDeZ(Math.max(0, st.zVis))) : XM(1);
+      const R = clamp(w * 0.022, 9, 14), bx = Math.max(xm0 + R * 1.4, xsl - R * 2.4), by = yv - R * 2.3 + Math.sin(t * 2) * 1.2;
+      if (st.play && st.dir > 0) {   // llama del quemador al subir
+        const fl = g.createRadialGradient(bx, by + R * 1.45, 0, bx, by + R * 1.45, R * 0.5 * (0.8 + 0.3 * Math.sin(t * 25)));
+        fl.addColorStop(0, 'rgba(255,240,180,1)'); fl.addColorStop(1, 'rgba(255,140,40,0)');
+        g.fillStyle = fl; g.beginPath(); g.arc(bx, by + R * 1.45, R * 0.6, 0, Math.PI * 2); g.fill();
       }
-      // Barómetro
-      const r = Math.max(40, Math.min(w * 0.13, h * 0.3)), bx = w * 0.835, by = h * 0.47;
+      g.save();
+      g.beginPath(); g.moveTo(bx, by + R * 1.35);
+      g.bezierCurveTo(bx - R * 1.25, by + R * 0.4, bx - R * 1.15, by - R * 1.1, bx, by - R * 1.1);
+      g.bezierCurveTo(bx + R * 1.15, by - R * 1.1, bx + R * 1.25, by + R * 0.4, bx, by + R * 1.35); g.closePath();
+      const E = g.createRadialGradient(bx - R * 0.4, by - R * 0.5, R * 0.1, bx, by, R * 1.4);
+      E.addColorStop(0, '#ffd2a0'); E.addColorStop(0.5, '#ef5a3c'); E.addColorStop(1, '#7a1d14');
+      g.shadowColor = 'rgba(0,0,0,0.4)'; g.shadowBlur = 8; g.fillStyle = E; g.fill(); g.shadowBlur = 0; g.clip();
+      g.fillStyle = 'rgba(255,202,128,0.55)';
+      [-1, 1].forEach((k) => { g.beginPath(); g.ellipse(bx + k * R * 0.45, by, R * 0.16, R * 1.4, 0, 0, Math.PI * 2); g.fill(); });
+      g.restore();
+      g.strokeStyle = 'rgba(232,241,248,0.75)'; g.lineWidth = 0.9;
+      g.beginPath(); g.moveTo(bx - R * 0.42, by + R * 1.08); g.lineTo(bx - R * 0.3, by + R * 1.8); g.moveTo(bx + R * 0.42, by + R * 1.08); g.lineTo(bx + R * 0.3, by + R * 1.8); g.stroke();
+      const Cn = g.createLinearGradient(bx - R * 0.35, 0, bx + R * 0.35, 0); Cn.addColorStop(0, '#b07a3c'); Cn.addColorStop(1, '#5e3b17');
+      g.fillStyle = Cn; g.fillRect(bx - R * 0.35, by + R * 1.8, R * 0.7, R * 0.5);
+      // ===== Barómetro aneroide de latón =====
+      const r = Math.max(30, Math.min(w * 0.12, h * 0.24)), bx2 = w * 0.835, by2 = top + r + 8;
       const ang = (p) => Math.PI * 0.75 + ((p - 450) / (1050 - 450)) * Math.PI * 1.5;
-      const cara = g.createRadialGradient(bx, by - r * 0.3, r * 0.1, bx, by, r);
-      cara.addColorStop(0, '#fef9c3'); cara.addColorStop(1, '#d6c79a');
-      g.fillStyle = '#7c5a2b'; g.beginPath(); g.arc(bx, by, r + 7, 0, Math.PI * 2); g.fill();
-      g.fillStyle = cara; g.beginPath(); g.arc(bx, by, r, 0, Math.PI * 2); g.fill();
-      for (let p = 450; p <= 1050; p += 50) {
-        const a = ang(p), l = p % 100 === 0 ? 10 : 5;
-        g.strokeStyle = '#3f2d14'; g.lineWidth = p % 100 === 0 ? 2 : 1;
-        g.beginPath(); g.moveTo(bx + Math.cos(a) * (r - 3), by + Math.sin(a) * (r - 3)); g.lineTo(bx + Math.cos(a) * (r - 3 - l), by + Math.sin(a) * (r - 3 - l)); g.stroke();
-        if (p % 100 === 0 && r > 50) texto(g, String(p), bx + Math.cos(a) * (r - 22), by + Math.sin(a) * (r - 22), { tam: 9, color: '#3f2d14', alinear: 'center' });
+      const lat = g.createLinearGradient(bx2 - r, by2 - r, bx2 + r, by2 + r);
+      lat.addColorStop(0, '#ffe3a3'); lat.addColorStop(0.45, '#c08a3e'); lat.addColorStop(1, '#5c3c14');
+      g.save(); g.shadowColor = 'rgba(0,0,0,0.5)'; g.shadowBlur = 12; g.shadowOffsetY = 5;
+      g.fillStyle = lat; g.beginPath(); g.arc(bx2, by2, r + 8, 0, Math.PI * 2); g.fill(); g.restore();
+      const cara = g.createRadialGradient(bx2 - r * 0.3, by2 - r * 0.35, r * 0.1, bx2, by2, r);
+      cara.addColorStop(0, '#fffaf0'); cara.addColorStop(1, '#dccfae');
+      g.fillStyle = cara; g.beginPath(); g.arc(bx2, by2, r, 0, Math.PI * 2); g.fill();
+      for (let p = 450; p <= 1050; p += 25) {
+        const a = ang(p), mayor = p % 100 === 0, l = mayor ? r * 0.16 : p % 50 === 0 ? r * 0.1 : r * 0.06;
+        g.strokeStyle = '#3f2d14'; g.lineWidth = mayor ? 2 : 1;
+        g.beginPath(); g.moveTo(bx2 + Math.cos(a) * (r - 4), by2 + Math.sin(a) * (r - 4)); g.lineTo(bx2 + Math.cos(a) * (r - 4 - l), by2 + Math.sin(a) * (r - 4 - l)); g.stroke();
+        if (mayor && r > 44) texto(g, String(p), bx2 + Math.cos(a) * (r * 0.66), by2 + Math.sin(a) * (r * 0.66), { tam: r > 60 ? 9.5 : 8, color: '#3f2d14', alinear: 'center', peso: 700 });
       }
+      if (r > 44) texto(g, 'hPa', bx2, by2 + r * 0.42, { tam: 9.5, alinear: 'center', color: '#3f2d14', peso: 800 });
       const a = ang(st.aguja);
-      g.strokeStyle = '#b91c1c'; g.lineWidth = 3; g.lineCap = 'round';
-      g.beginPath(); g.moveTo(bx - Math.cos(a) * 10, by - Math.sin(a) * 10); g.lineTo(bx + Math.cos(a) * (r - 12), by + Math.sin(a) * (r - 12)); g.stroke();
-      g.fillStyle = '#1f2937'; g.beginPath(); g.arc(bx, by, 5, 0, Math.PI * 2); g.fill();
-      texto(g, 'hPa', bx, by + r * 0.42, { tam: 10, alinear: 'center', color: '#3f2d14' });
-      texto(g, `${num(st.aguja, 0)} hPa`, bx, by + r + 22, { tam: 15, peso: 800, alinear: 'center', color: '#fde68a' });
-      texto(g, 'barómetro (modelo)', bx, by - r - 18, { tam: 10, alinear: 'center', color: 'rgba(226,232,240,0.7)' });
+      g.save(); g.shadowColor = 'rgba(0,0,0,0.35)'; g.shadowBlur = 3; g.shadowOffsetX = 1.5; g.shadowOffsetY = 2;
+      g.strokeStyle = '#b91c1c'; g.lineWidth = 2.6; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(bx2 - Math.cos(a) * r * 0.18, by2 - Math.sin(a) * r * 0.18); g.lineTo(bx2 + Math.cos(a) * (r - 10), by2 + Math.sin(a) * (r - 10)); g.stroke(); g.restore();
+      const tapa = g.createRadialGradient(bx2 - 2, by2 - 2, 0.5, bx2, by2, 6); tapa.addColorStop(0, '#ffe3a3'); tapa.addColorStop(1, '#5c3c14');
+      g.fillStyle = tapa; g.beginPath(); g.arc(bx2, by2, 5, 0, Math.PI * 2); g.fill();
+      g.save(); g.beginPath(); g.arc(bx2, by2, r, 0, Math.PI * 2); g.clip();
+      g.fillStyle = 'rgba(255,255,255,0.16)'; g.beginPath(); g.ellipse(bx2 - r * 0.35, by2 - r * 0.5, r * 0.75, r * 0.32, -0.5, 0, Math.PI * 2); g.fill(); g.restore();
+      chip(g, `${num(st.aguja, 0)} hPa`, bx2, by2 + r + 20, { color: '#ffca80', w, tam: 11 });
+      // ===== Bolsa de papas sellada en Cartago: V ∝ 1/P (Boyle, T constante) =====
+      const V = P917 / F.presion(st.zVis), k = Math.cbrt(V);
+      const bw0 = r * 0.55 * k, bh0 = r * 0.72 * k, bcx = bx2, bcy = by2 + r + 44 + bh0 / 2;
+      if (bcy + bh0 / 2 + 16 < h) {
+        sombraSuelo(g, bcx + 3, bcy + bh0 / 2 + 3, bw0 * 0.8, 3, 0.4);
+        const inflada = clamp((V - 1) * 2.2, -0.2, 1);
+        g.beginPath(); g.moveTo(bcx - bw0 / 2, bcy - bh0 / 2);
+        for (let q = 0; q <= 6; q++) g.lineTo(bcx - bw0 / 2 + (q * bw0) / 6, bcy - bh0 / 2 + (q % 2 ? 3 : 0));
+        g.quadraticCurveTo(bcx + bw0 / 2 + bw0 * 0.18 * inflada, bcy, bcx + bw0 / 2, bcy + bh0 / 2);
+        for (let q = 6; q >= 0; q--) g.lineTo(bcx - bw0 / 2 + (q * bw0) / 6, bcy + bh0 / 2 - (q % 2 ? 3 : 0));
+        g.quadraticCurveTo(bcx - bw0 / 2 - bw0 * 0.18 * inflada, bcy, bcx - bw0 / 2, bcy - bh0 / 2);
+        g.closePath();
+        const B = g.createLinearGradient(bcx - bw0 / 2, 0, bcx + bw0 / 2, 0);
+        B.addColorStop(0, '#f6c544'); B.addColorStop(0.35, '#fff1b0'); B.addColorStop(1, '#c4861a');
+        g.fillStyle = B; g.fill(); g.strokeStyle = 'rgba(90,60,10,0.6)'; g.lineWidth = 1; g.stroke();
+        g.fillStyle = '#b91c1c'; g.beginPath(); g.ellipse(bcx, bcy, bw0 * 0.3, bh0 * 0.13, 0, 0, Math.PI * 2); g.fill();
+        if (bw0 > 22) texto(g, 'papas', bcx, bcy + 0.5, { tam: clamp(bw0 * 0.2, 7, 10), color: '#fff7e0', alinear: 'center', peso: 800 });
+        halo(g, `bolsa × ${num(V, 2)}`, bcx, bcy + bh0 / 2 + 11, { tam: 10, color: '#ffca80', alinear: 'center', w });
+      }
+      // ===== Rótulos medidos =====
+      rotuloEsquema(g, w, 'modelo isotermo');
+      halo(g, 'columna de aire', x0 + cw / 2, 15, { tam: 10, color: '#bfe3ff', alinear: 'center', w: w * 0.6 });
+      halo(g, 'Cartago 917 m', xC + 10, yC + 13, { tam: 10, color: '#ffca80', w: w * 0.72 });
+      halo(g, estrecho ? 'Ruiz 5 321 m' : 'Nevado del Ruiz 5 321 m', xm1 + 6, yz(5321) - 10, { tam: 10, color: '#e8f1f8', alinear: 'center', w: w * 0.72 });
+      vineta(g, w, h, 0.35);
+      const est = `${num(st.z, 0)} m · ${num(F.presion(st.z), 0)} hPa${st.play ? (st.dir > 0 ? ' · subiendo' : ' · bajando') : ''}`;
+      if (est !== ultEst) { ultEst = est; sal('estado').textContent = est; }
     });
   }
 
@@ -876,10 +1053,10 @@ const ModoEducativo = (() => {
           <p class="ed-calc-res" aria-live="polite" data-ed="calc"></p>
         </div>
         <div class="ed-ahora" data-ed="ahora" hidden></div>`,
-      sim: `<div class="ed-lienzo-caja"><canvas class="ed-lienzo ed-alto2" role="img" aria-label="Un día típico en Cartago: sol, burbuja de aire que sube y forma una nube, y curvas de temperatura, punto de rocío y humedad"></canvas></div>
+      sim: `<div class="ed-lienzo-caja"><canvas class="ed-lienzo ed-alto2" role="img" aria-label="Un día típico en el valle de Cartago: cielo que cambia con la hora, neblina y rocío de madrugada, burbuja de aire caliente que sube y forma un cúmulo en la base de la nube, y abajo las curvas de temperatura, punto de rocío y humedad relativa"></canvas></div>
         <div class="ed-controles">
+          ${barraSim('▶ Animar el día')}
           ${deslizador('ed-hora', '🕒 Hora', 0, 24, 0.25, 6)}
-          <button type="button" class="ed-mini" data-ed="play">▶ Animar el día</button>
         </div>
         <div class="ed-lecturas ed-l4">
           <div><small>Temperatura</small><b data-ed="T">—</b></div>
@@ -1049,8 +1226,8 @@ const ModoEducativo = (() => {
       sal('zb').textContent = `${num(F.baseNube(T, Td), 0)} m`;
       if (actPlano) actPlano(h);
     });
-    const bPlay = sal('play');
-    bPlay.onclick = () => { st.play = !st.play; bPlay.textContent = st.play ? '⏸ Pausar' : '▶ Animar el día'; };
+    const pintarPlay = botonPlay(sal('play'), st, '▶ Animar el día');
+    sal('reiniciar').onclick = () => { st.play = false; pintarPlay(); hora.fijar(6); };
 
     // ---- Plano T(h) y Td(h) con punto arrastrable (solo si js/plano.js está disponible) ----
     const plano = planoEn(sal('plano'), { x: [-0.5, 24.5], y: [14, 36], ejeX: 'hora del día (h)', ejeY: 'temperatura (°C)', titulo: 'Un día medio en Cartago (modelo ilustrativo)', alto: 320 });
@@ -1071,87 +1248,155 @@ const ModoEducativo = (() => {
           quitar(manija);
           manija = plano.punto([h, T], {
             arrastrable: true, color: '#fbbf24', radio: 7, nombre: 'hora elegida',
-            alMover: ([x]) => { arrastrando = true; st.play = false; bPlay.textContent = '▶ Animar el día'; hora.fijar(clamp(x, 0, 24)); arrastrando = false; },
+            alMover: ([x]) => { arrastrando = true; st.play = false; pintarPlay(); hora.fijar(clamp(x, 0, 24)); arrastrando = false; },
           });
         }
       };
       actPlano(st.h);
     }
 
-    // Curvas del día (precalculadas)
+    // ---- Lienzo: un día típico en el valle (modelo ilustrativo) ----
     const curva = Array.from({ length: 97 }, (_, i) => { const h = i / 4, T = F.tempDia(h), Td = F.rocioDia(h); return { h, T, Td, HR: F.hr(T, Td) }; });
-    let fase = 0;
+    const rndD = azar(91);
+    const estrellas = Array.from({ length: 40 }, () => [rndD(), rndD() * 0.45, rndD()]);
+    const brillo = Array.from({ length: 34 }, () => ({ x: rndD(), y: rndD(), f: rndD() * 6.28 }));
+    const nieblas = Array.from({ length: 6 }, () => ({ x: rndD() * 1.3, y: rndD(), v: 0.012 + rndD() * 0.02, s: 0.5 + rndD() * 0.6 }));
+    const casas = Array.from({ length: 9 }, (_, k) => ({ x: 0.34 + k * 0.036 + rndD() * 0.01, a: 0.7 + rndD() * 0.6 }));
+    const arbolesV = Array.from({ length: 12 }, (_, k) => ({ x: k < 6 ? 0.03 + k * 0.05 : 0.7 + (k - 6) * 0.05, s: 0.7 + rndD() * 0.5 }));
+    let fase = 0, estela = [], ultEst = '';
+    const mezcla = (a, b, k) => a.map((v, i) => Math.round(lerp(v, b[i], k)));
     animarLienzo(cx, s.querySelector('canvas'), (g, w, h, t, dt) => {
       if (st.play) hora.fijar((st.h + dt * 1.6) % 24);
-      const hh = st.h, T = F.tempDia(hh), Td = F.rocioDia(hh), zb = F.baseNube(T, Td);
-      const esc = Math.round(h * 0.6), suelo = esc - 22, ZM = 2000, yz = (z) => suelo - (z / ZM) * (suelo - 18);
-      // Cielo según la hora
+      const hh = st.h, T = F.tempDia(hh), Td = F.rocioDia(hh), zb = F.baseNube(T, Td), HR = F.hr(T, Td);
+      const esc = Math.round(h * 0.6), suelo = esc - 28, ZM = 2000, yz = (z) => suelo - (z / ZM) * (suelo - 22);
+      const estrecho = w < 480;
       const luz = clamp(Math.sin((Math.PI * (hh - 6)) / 12), 0, 1);
-      const cielo = g.createLinearGradient(0, 0, 0, esc);
-      const mezcla = (a, b) => a.map((v, i) => Math.round(lerp(v, b[i], luz)));
-      const c1 = mezcla([9, 16, 40], [56, 132, 200]), c2 = mezcla([28, 40, 74], [170, 214, 240]);
-      cielo.addColorStop(0, `rgb(${c1})`); cielo.addColorStop(1, `rgb(${c2})`);
+      const ocaso = clamp(Math.exp(-(((hh - 6.2) / 0.9) ** 2)) + Math.exp(-(((hh - 17.8) / 0.9) ** 2)), 0, 0.85);
+      // ===== Cielo según la hora (noche azul → día; amanecer y atardecer cálidos) =====
+      const c1 = mezcla([8, 25, 41], [42, 111, 176], luz), c2 = mezcla([23, 51, 74], [159, 211, 240], luz);
+      const cielo = g.createLinearGradient(0, 0, 0, suelo);
+      cielo.addColorStop(0, `rgb(${c1})`); cielo.addColorStop(0.72, `rgb(${c2})`); cielo.addColorStop(1, `rgb(${mezcla(c2, [255, 170, 110], ocaso)})`);
       g.fillStyle = cielo; g.fillRect(0, 0, w, esc);
-      // Sol o luna
+      if (luz < 0.6) estrellas.forEach(([x, y, f]) => { g.fillStyle = `rgba(220,235,255,${(0.6 - luz) * (0.4 + 0.6 * Math.abs(Math.sin(t * 0.8 + f * 9)))})`; g.fillRect(x * w, y * esc, 1.4, 1.4); });
       const dia = hh >= 6 && hh <= 18, u = dia ? (hh - 6) / 12 : ((hh + 6) % 24) / 12;
-      const ax = lerp(w * 0.08, w * 0.92, u), ay = suelo - Math.sin(u * Math.PI) * (suelo - 40);
+      const ax = lerp(w * 0.08, w * 0.86, u), ay = suelo - Math.sin(u * Math.PI) * (suelo - 48);
       if (dia) {
-        const halo = g.createRadialGradient(ax, ay, 2, ax, ay, 40);
-        halo.addColorStop(0, 'rgba(253,224,71,1)'); halo.addColorStop(0.35, 'rgba(253,224,71,0.5)'); halo.addColorStop(1, 'rgba(253,224,71,0)');
-        g.fillStyle = halo; g.beginPath(); g.arc(ax, ay, 40, 0, Math.PI * 2); g.fill();
+        const Hs = g.createRadialGradient(ax, ay, 2, ax, ay, 46);
+        Hs.addColorStop(0, 'rgba(255,250,225,1)'); Hs.addColorStop(0.22, 'rgba(255,214,140,0.95)'); Hs.addColorStop(1, 'rgba(255,202,128,0)');
+        g.fillStyle = Hs; g.beginPath(); g.arc(ax, ay, 46, 0, Math.PI * 2); g.fill();
       } else {
-        g.fillStyle = '#e2e8f0'; g.beginPath(); g.arc(ax, ay, 10, 0, Math.PI * 2); g.fill();
-        g.fillStyle = `rgb(${c1})`; g.beginPath(); g.arc(ax + 5, ay - 3, 9, 0, Math.PI * 2); g.fill();
+        const Hl = g.createRadialGradient(ax, ay, 2, ax, ay, 30); Hl.addColorStop(0, 'rgba(220,235,255,0.35)'); Hl.addColorStop(1, 'rgba(220,235,255,0)');
+        g.fillStyle = Hl; g.beginPath(); g.arc(ax, ay, 30, 0, Math.PI * 2); g.fill();
+        const Ml = g.createRadialGradient(ax - 3, ay - 3, 1, ax, ay, 10); Ml.addColorStop(0, '#f8fbff'); Ml.addColorStop(1, '#b9c7d8');
+        g.fillStyle = Ml; g.beginPath(); g.arc(ax, ay, 9, 0, Math.PI * 2); g.fill();
+        g.fillStyle = 'rgba(120,140,165,0.4)'; g.beginPath(); g.arc(ax + 2.5, ay + 2, 2.2, 0, Math.PI * 2); g.fill();
+        g.beginPath(); g.arc(ax - 3, ay + 0.5, 1.4, 0, Math.PI * 2); g.fill();
       }
-      // Escala de altura
-      for (let z = 0; z <= ZM; z += 500) texto(g, `${z} m`, w - 6, yz(z), { tam: 9, alinear: 'right', color: 'rgba(255,255,255,0.55)' });
-      // Suelo con árboles y casas
-      g.fillStyle = '#2f6b3d'; g.fillRect(0, suelo, w, esc - suelo);
-      for (let k = 0; k < 9; k++) {
-        const x = (k + 0.5) * (w / 9);
-        if (k % 3 === 1) { g.fillStyle = '#e2e8f0'; g.fillRect(x - 7, suelo - 10, 14, 10); g.fillStyle = '#b45309'; g.beginPath(); g.moveTo(x - 9, suelo - 10); g.lineTo(x, suelo - 17); g.lineTo(x + 9, suelo - 10); g.fill(); }
-        else { g.fillStyle = '#14532d'; g.beginPath(); g.arc(x, suelo - 9, 7, 0, Math.PI * 2); g.fill(); g.fillStyle = '#713f12'; g.fillRect(x - 1.5, suelo - 4, 3, 4); }
+      // ===== Cordilleras a lado y lado del valle (perspectiva aérea) =====
+      const cord = (amp, fr, f0, col) => {
+        g.beginPath(); g.moveTo(0, suelo);
+        for (let x = 0; x <= w + 5; x += 5) { const borde = 0.25 + 0.75 * Math.abs(x / w - 0.5) * 2; g.lineTo(x, suelo - amp * borde * (0.6 + 0.4 * Math.sin(x / (w * fr) + f0)) * (0.7 + 0.3 * Math.sin(x / (w * fr * 0.37) + f0 * 2) ** 2)); }
+        g.lineTo(w, suelo); g.closePath(); g.fillStyle = col; g.fill();
+      };
+      cord((suelo - 48) * 0.62, 0.11, 1.3, `rgba(${mezcla([40, 60, 85], [120, 150, 178], luz)},0.8)`);
+      cord((suelo - 48) * 0.38, 0.07, 4.1, `rgba(${mezcla([20, 38, 46], [58, 104, 76], luz)},0.96)`);
+      // ===== Fondo del valle: pasto, río Cauca, árboles y casas de Cartago =====
+      const pasto = g.createLinearGradient(0, suelo, 0, esc);
+      pasto.addColorStop(0, `rgb(${mezcla([24, 52, 34], [78, 146, 72], luz)})`); pasto.addColorStop(1, `rgb(${mezcla([12, 28, 20], [40, 92, 48], luz)})`);
+      g.fillStyle = pasto; g.fillRect(0, suelo, w, esc - suelo);
+      g.strokeStyle = `rgba(${c2},0.85)`; g.lineWidth = 3; g.beginPath();
+      for (let x = 0; x <= w; x += 6) g.lineTo(x, suelo + 18 + Math.sin(x / 40) * 3);
+      g.stroke();
+      arbolesV.forEach((a) => {
+        const x = a.x * w, y = suelo + 8, r = clamp(w * 0.012, 4.5, 8) * a.s;
+        sombraSuelo(g, x + 3, y + 2, r * 1.3, 2.5, 0.35);
+        g.fillStyle = '#3a2a18'; g.fillRect(x - 1, y - r * 0.6, 2, r * 0.8);
+        const G = g.createRadialGradient(x - r * 0.4, y - r * 1.4, r * 0.1, x, y - r, r);
+        G.addColorStop(0, `rgb(${mezcla([40, 80, 50], [130, 200, 110], luz)})`); G.addColorStop(1, `rgb(${mezcla([10, 30, 18], [28, 84, 42], luz)})`);
+        g.fillStyle = G; g.beginPath(); g.arc(x, y - r, r, 0, Math.PI * 2); g.fill();
+      });
+      casas.forEach((c) => {
+        const x = c.x * w, hw = clamp(w * 0.013, 5, 9) * c.a, hc = hw * 1.25, y = suelo + 9;
+        sombraSuelo(g, x + 3, y + 1, hw * 1.5, 2.5, 0.4);
+        g.fillStyle = `rgb(${mezcla([58, 62, 76], [236, 228, 214], luz)})`; g.fillRect(x - hw, y - hc, hw * 2, hc);
+        g.fillStyle = `rgba(0,0,0,${0.18 + 0.1 * luz})`; g.fillRect(x + hw * 0.3, y - hc, hw * 0.7, hc);   // lado en sombra
+        g.fillStyle = `rgb(${mezcla([70, 30, 20], [184, 86, 42], luz)})`;
+        g.beginPath(); g.moveTo(x - hw - 2, y - hc); g.lineTo(x, y - hc - hw * 0.8); g.lineTo(x + hw + 2, y - hc); g.closePath(); g.fill();
+        g.fillStyle = luz < 0.3 ? `rgba(255,202,128,${0.95 - luz * 2.5})` : 'rgba(40,60,80,0.6)';
+        g.fillRect(x - hw * 0.45, y - hc * 0.7, hw * 0.6, hc * 0.38);
+      });
+      // Rocío que brilla en el pasto cuando el aire está casi saturado
+      if (HR > 88) {
+        const a = clamp((HR - 88) / 8, 0, 1);
+        brillo.forEach((b) => { g.fillStyle = `rgba(220,245,255,${a * (0.25 + 0.75 * Math.abs(Math.sin(t * 3 + b.f)))})`; g.fillRect(b.x * w, suelo + 22 + b.y * (esc - suelo - 25), 1.7, 1.7); });
       }
-      // Neblina si la base está muy baja
-      if (zb < 250) {
-        const a = 0.55 * (1 - zb / 250);
-        const nb = g.createLinearGradient(0, suelo - 40, 0, suelo);
-        nb.addColorStop(0, 'rgba(226,232,240,0)'); nb.addColorStop(1, `rgba(226,232,240,${a})`);
-        g.fillStyle = nb; g.fillRect(0, suelo - 40, w, 40);
-        texto(g, 'neblina y rocío', 10, suelo - 30, { tam: 11, sombra: true });
+      // Neblina de madrugada (bancos que se desplazan despacio)
+      if (zb < 320) {
+        const a = 0.75 * (1 - zb / 320);
+        nieblas.forEach((n) => {
+          n.x = (n.x + dt * n.v) % 1.3;
+          const x = (n.x - 0.15) * w, y = suelo - 4 - n.y * 24, R0 = w * 0.22 * n.s;
+          const R = g.createRadialGradient(x, y, 0, x, y, R0); R.addColorStop(0, `rgba(226,236,245,${a})`); R.addColorStop(1, 'rgba(226,236,245,0)');
+          g.save(); g.translate(x, y); g.scale(1, 0.22); g.translate(-x, -y); g.fillStyle = R; g.beginPath(); g.arc(x, y, R0, 0, Math.PI * 2); g.fill(); g.restore();
+        });
       }
-      // Base de nube y nube
-      const yb = yz(Math.min(zb, ZM));
-      g.setLineDash([4, 4]); g.strokeStyle = 'rgba(255,255,255,0.6)'; g.beginPath(); g.moveTo(0, yb); g.lineTo(w * 0.9, yb); g.stroke(); g.setLineDash([]);
-      texto(g, `base de nube ≈ ${num(zb, 0)} m`, 10, yb - 9, { tam: 11, peso: 700, sombra: true });
-      const xn = w * 0.55;
-      if (zb <= ZM) for (let k = 0; k < 3; k++) nube(g, xn - 40 + k * 40, yb - 12 - (k === 1 ? 10 : 0), 16 + (k === 1 ? 6 : 0), 0.92);
-      // Burbuja que sube y se condensa
-      fase = (fase + dt / 4) % 1;
-      const zp = Math.min(zb, ZM) * fase, yp = yz(zp);
-      const Tp = T - 9.8 * zp / 1000, Tdp = Td - 1.8 * zp / 1000;
-      g.fillStyle = 'rgba(251,146,60,0.25)'; g.strokeStyle = 'rgba(251,146,60,0.9)'; g.lineWidth = 2;
-      g.beginPath(); g.arc(xn, yp - 12, 12, 0, Math.PI * 2); g.fill(); g.stroke();
-      texto(g, `T ${num(Tp, 1)} °C · Td ${num(Tdp, 1)} °C`, xn + 18, yp - 12, { tam: 10.5, peso: 700, sombra: true, color: '#fed7aa' });
-      // ---- Gráfica del día (parte inferior) ----
-      const gx0 = 40, gx1 = w - 42, gy0 = esc + 14, gy1 = h - 22;
-      g.fillStyle = 'rgba(2,6,23,0.55)'; g.fillRect(0, esc, w, h - esc);
+      // ===== Base de la nube, cúmulos y burbuja de aire caliente que sube =====
+      const yb = yz(Math.min(zb, ZM)), xn = w * 0.6;
+      g.setLineDash([5, 5]); g.strokeStyle = 'rgba(232,241,248,0.55)'; g.lineWidth = 1;
+      g.beginPath(); g.moveTo(0, yb); g.lineTo(w, yb); g.stroke(); g.setLineDash([]);
+      const fP = fase; fase = (fase + dt / 4) % 1;
+      if (fase < fP) estela = [];
+      const zt = Math.min(zb, ZM) * fase, yp = yz(zt) - 12, xp = xn - 6 + Math.sin(fase * 9) * 4;
+      estela.push([xp, yp]); if (estela.length > 24) estela.shift();
+      estela.forEach(([x, y], k) => { g.fillStyle = `rgba(255,170,90,${0.28 * k / estela.length})`; g.beginPath(); g.arc(x, y, 1.5 + 5 * k / estela.length, 0, Math.PI * 2); g.fill(); });
+      const Bp = g.createRadialGradient(xp - 4, yp - 4, 1, xp, yp, 13);
+      Bp.addColorStop(0, 'rgba(255,232,195,0.95)'); Bp.addColorStop(0.6, 'rgba(255,160,80,0.55)'); Bp.addColorStop(1, 'rgba(255,140,60,0.12)');
+      g.fillStyle = Bp; g.beginPath(); g.arc(xp, yp, 12, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = 'rgba(255,202,128,0.9)'; g.lineWidth = 1.2; g.stroke();
+      if (zb > 250) {
+        const cre = clamp((zb - 200) / 900, 0.25, 1), sN = clamp(w * 0.03, 10, 18) * (0.7 + 0.5 * cre), al = 0.5 + 0.47 * luz;
+        nubeBella(g, xn - sN * 3.4, yb - sN * 0.2, sN * 0.62, al * 0.9, 0.25);
+        nubeBella(g, xn + sN * 3.2, yb - sN * 0.25, sN * 0.75, al * 0.9, 0.2);
+        nubeBella(g, xn, yb - sN * 0.3, sN, al, 0.12);
+      }
+      // ===== Rótulos de la escena (medidos) =====
+      chip(g, estrecho ? `🕒 ${horaTexto(hh)} · HR ${num(HR, 0)} %` : `🕒 ${horaTexto(hh)} · ${num(T, 1)} °C · HR ${num(HR, 0)} %`, 8, 16, { alinear: 'left', color: '#ffca80', w: w - 150 });
+      rotuloEsquema(g, w, 'modelo ilustrativo');
+      [500, 1000, 1500].forEach((z) => halo(g, `${num(z, 0)} m`, w - 6, yz(z), { tam: 9.5, color: 'rgba(232,241,248,0.75)', alinear: 'right', peso: 600 }));
+      halo(g, `base de la nube ≈ ${num(zb, 0)} m`, 8, yb - 10, { tam: 10.5, color: '#e8f1f8', w: w - 50 });
+      const tB = T - 9.8 * zt / 1000, tdB = Td - 1.8 * zt / 1000;
+      if (zb >= 250) halo(g, estrecho ? `${num(tB, 1)} / ${num(tdB, 1)} °C` : `burbuja ${num(tB, 1)} °C · su rocío ${num(tdB, 1)} °C`, xp + 18, yp, { tam: 10, color: '#ffd9b0', w: w - 58 });
+      if (zb < 250) halo(g, 'neblina y rocío', 8, esc - 7, { tam: 10.5, color: '#e8f1f8' });
+      // ===== Gráfica del día (abajo) =====
+      const gx0 = 40, gx1 = w - 42, gy0 = esc + 18, gy1 = h - 20;
+      const Pn = g.createLinearGradient(0, esc, 0, h); Pn.addColorStop(0, 'rgba(4,14,26,0.96)'); Pn.addColorStop(1, '#020912');
+      g.fillStyle = Pn; g.fillRect(0, esc, w, h - esc);
+      g.strokeStyle = 'rgba(118,237,219,0.4)'; g.lineWidth = 1; g.beginPath(); g.moveTo(0, esc + 0.5); g.lineTo(w, esc + 0.5); g.stroke();
       const X = (hr) => lerp(gx0, gx1, hr / 24), YT = (v) => lerp(gy1, gy0, (v - 15) / 20), YH = (v) => lerp(gy1, gy0, v / 100);
-      g.strokeStyle = 'rgba(148,163,184,0.15)'; g.lineWidth = 1;
+      g.strokeStyle = 'rgba(148,163,184,0.14)';
       for (let v = 15; v <= 35; v += 5) { g.beginPath(); g.moveTo(gx0, YT(v)); g.lineTo(gx1, YT(v)); g.stroke(); texto(g, `${v}°`, gx0 - 6, YT(v), { tam: 9, alinear: 'right', color: '#94a3b8' }); }
       for (let v = 0; v <= 100; v += 50) texto(g, `${v}%`, gx1 + 6, YH(v), { tam: 9, color: '#c4b5fd' });
       for (let hr = 0; hr <= 24; hr += 6) texto(g, `${hr} h`, X(hr), gy1 + 11, { tam: 9, alinear: 'center', color: '#94a3b8' });
+      // franja T − Td (cuanto más ancha, más seco el aire y más alta la base de la nube)
+      g.beginPath(); curva.forEach((p, i) => (i ? g.lineTo(X(p.h), YT(p.T)) : g.moveTo(X(p.h), YT(p.T))));
+      for (let i = curva.length - 1; i >= 0; i--) g.lineTo(X(curva[i].h), YT(curva[i].Td));
+      g.closePath(); g.fillStyle = 'rgba(167,139,250,0.16)'; g.fill();
       const linea = (campo, Y, color, guion) => {
-        g.strokeStyle = color; g.lineWidth = 2.2; g.setLineDash(guion || []);
-        g.beginPath(); curva.forEach((p, i) => (i ? g.lineTo(X(p.h), Y(p[campo])) : g.moveTo(X(p.h), Y(p[campo])))); g.stroke(); g.setLineDash([]);
+        g.save(); g.beginPath(); curva.forEach((p, i) => (i ? g.lineTo(X(p.h), Y(p[campo])) : g.moveTo(X(p.h), Y(p[campo]))));
+        if (!guion) { g.globalAlpha = 0.25; g.strokeStyle = color; g.lineWidth = 6; g.stroke(); g.globalAlpha = 1; }
+        g.strokeStyle = color; g.lineWidth = 2.2; g.setLineDash(guion || []); g.stroke(); g.restore();
       };
       linea('HR', YH, '#a78bfa', [5, 4]); linea('T', YT, '#fb923c'); linea('Td', YT, '#22d3ee');
-      g.strokeStyle = '#fde68a'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(X(hh), gy0); g.lineTo(X(hh), gy1); g.stroke();
-      [[T, YT, '#fb923c'], [Td, YT, '#22d3ee'], [F.hr(T, Td), YH, '#a78bfa']].forEach(([v, Y, c]) => { g.fillStyle = c; g.beginPath(); g.arc(X(hh), Y(v), 4.5, 0, Math.PI * 2); g.fill(); });
-      texto(g, '— T', gx0 + 4, gy0 + 2, { tam: 10, color: '#fb923c' });
-      texto(g, '— Td', gx0 + 40, gy0 + 2, { tam: 10, color: '#22d3ee' });
-      texto(g, '- - HR', gx0 + 84, gy0 + 2, { tam: 10, color: '#a78bfa' });
-      rotuloEsquema(g, w, 'modelo ilustrativo');
+      g.save(); g.shadowColor = '#ffca80'; g.shadowBlur = 6; g.strokeStyle = '#ffca80'; g.lineWidth = 1.5;
+      g.beginPath(); g.moveTo(X(hh), gy0); g.lineTo(X(hh), gy1); g.stroke(); g.restore();
+      [[T, YT, '#fb923c'], [Td, YT, '#22d3ee'], [HR, YH, '#a78bfa']].forEach(([v, Y, c]) => {
+        g.fillStyle = c; g.strokeStyle = '#020912'; g.lineWidth = 2; g.beginPath(); g.arc(X(hh), Y(v), 4.5, 0, Math.PI * 2); g.fill(); g.stroke();
+      });
+      let lx = gx0 + 4;
+      [['— T', '#fb923c'], ['— Td (rocío)', '#22d3ee'], ['- - HR', '#a78bfa']].concat(estrecho ? [] : [['▮ T − Td', '#c4b5fd']]).forEach(([s2, c]) => { lx += halo(g, s2, lx, esc + 9, { tam: 10, color: c }) + 12; });
+      vineta(g, w, esc, 0.3);
+      const est = `${horaTexto(hh)} · ${zb < 250 ? 'neblina y rocío' : `base de nube ≈ ${num(zb, 0)} m`}`;
+      if (est !== ultEst) { ultEst = est; sal('estado').textContent = est; }
     });
   }
 
@@ -1188,15 +1433,15 @@ const ModoEducativo = (() => {
         'La ZCIT pasa dos veces al año sobre Cartago: dos temporadas de lluvia.',
         'Abril es el mes más lluvioso de Cartago (IDEAM, normal 1991-2020).',
       ],
-      sim: `<div class="ed-lienzo-caja"><canvas class="ed-lienzo ed-alto" role="img" aria-label="Corte sur-norte por Colombia: la ZCIT se desplaza con los meses y pasa dos veces sobre Cartago"></canvas></div>
+      sim: `<div class="ed-lienzo-caja"><canvas class="ed-lienzo ed-alto" role="img" aria-label="Corte sur-norte de la Amazonía al mar Caribe: el Sol cenital, los alisios y la franja de tormentas de la ZCIT se desplazan con los meses y pasan dos veces sobre Cartago; abajo, la lluvia normal de cada mes en Cartago"></canvas></div>
         <div class="ed-controles">
+          ${barraSim('▶ Recorrer el año')}
           ${deslizador('ed-mes', '📅 Mes', 1, 12.95, 0.05, 4.5)}
-          <button type="button" class="ed-mini" data-ed="play">▶ Recorrer el año</button>
         </div>
         <div class="ed-lecturas">
           <div><small>ZCIT (aprox.)</small><b data-ed="lat">—</b></div>
           <div><small>Lluvia normal del mes</small><b data-ed="mm">—</b></div>
-          <div><small>En Cartago (dato)</small><b data-ed="estado">—</b></div>
+          <div><small>En Cartago (dato)</small><b data-ed="cartago">—</b></div>
         </div>
         <p class="ed-nota-sim">La franja de nubes es un esquema cualitativo de la posición de la ZCIT; la lluvia del mes es la normal 1991-2020 de Palmasola (IDEAM), comparada con su promedio mensual (≈ 122 mm).</p>`,
       despues: `<div class="ed-tarjeta ed-climo">
@@ -1263,83 +1508,156 @@ const ModoEducativo = (() => {
       if (i === mesPintado) return;                  // el resto solo cambia de un mes a otro
       mesPintado = i;
       sal('mm').textContent = `${num(LLUVIA_9120[i], 1)} mm`;
-      sal('estado').textContent = LLUVIA_9120[i] >= PROM_MES ? '🌧️ más lluvioso que el promedio' : '🌤️ menos lluvioso que el promedio';
+      sal('cartago').textContent = LLUVIA_9120[i] >= PROM_MES ? '🌧️ más lluvioso que el promedio' : '🌤️ menos lluvioso que el promedio';
       if (graf) { graf.data.datasets[0].backgroundColor = colores(i); graf.update('none'); }
     });
-    const bPlay = sal('play');
-    bPlay.onclick = () => { st.play = !st.play; bPlay.textContent = st.play ? '⏸ Pausar' : '▶ Recorrer el año'; };
+    const pintarPlay = botonPlay(sal('play'), st, '▶ Recorrer el año');
+    sal('reiniciar').onclick = () => { st.play = false; pintarPlay(); mesCtrl.fijar(4.5); };
 
+    // ---- Lienzo: corte sur–norte de la Amazonía al Caribe (esquema cualitativo; la lluvia del mes es dato) ----
     const rnd = azar(23);
-    const gotas = Array.from({ length: 90 }, () => ({ x: rnd(), y: rnd(), v: 0.6 + rnd() * 0.6 }));
-    const vapor = Array.from({ length: 70 }, () => ({ lat: -20 + rnd() * 45, f: rnd(), v: 0.08 + rnd() * 0.1 }));
-    const LAT0 = -20, LAT1 = 25;
+    const gotas = Array.from({ length: cant(80) }, () => ({ x: rnd(), y: rnd(), v: 0.7 + rnd() * 0.6 }));
+    const vapor = Array.from({ length: cant(60) }, () => ({ lat: -20 + rnd() * 45, f: rnd(), v: 0.1 + rnd() * 0.12 }));
+    const hadley = Array.from({ length: cant(56) }, () => ({ f: rnd(), lado: rnd() < 0.5 ? -1 : 1, d: 0.72 + rnd() * 0.45, v: 0.7 + rnd() * 0.6 }));
+    const polvo = Array.from({ length: 30 }, () => [rnd(), rnd() * 0.22, rnd()]);
+    const arboles = Array.from({ length: 46 }, () => ({ lat: -19.5 + rnd() * 20, s: 0.7 + rnd() * 0.6 }));
+    let rayo = 0, semRayo = 1, ultEst = '', pulso = 0;
+    const LAT0 = -20, LAT1 = 25, MAXMM = Math.max(...LLUVIA_9120);
     animarLienzo(cx, s.querySelector('.ed-sim canvas'), (g, w, h, t, dt) => {
       if (st.play) { let v = st.v + dt * 0.9; if (v >= 12.95) v = 1; mesCtrl.fijar(v); }
       const X = (lat) => lerp(20, w - 20, (lat - LAT0) / (LAT1 - LAT0));
-      const sueloY = h * 0.74, nubeY = h * 0.3;
-      const cielo = g.createLinearGradient(0, 0, 0, sueloY);
-      cielo.addColorStop(0, '#0f2742'); cielo.addColorStop(1, '#3b6f99');
-      g.fillStyle = cielo; g.fillRect(0, 0, w, sueloY);
-      // Sol cenital (declinación)
-      const dec = F.declinacion(st.v), xs = X(clamp(dec, LAT0 + 1, LAT1 - 1));
-      const halo = g.createRadialGradient(xs, 30, 2, xs, 30, 34);
-      halo.addColorStop(0, 'rgba(253,224,71,1)'); halo.addColorStop(0.4, 'rgba(253,224,71,0.4)'); halo.addColorStop(1, 'rgba(253,224,71,0)');
-      g.fillStyle = halo; g.beginPath(); g.arc(xs, 30, 34, 0, Math.PI * 2); g.fill();
-      texto(g, `Sol cenital ${num(Math.abs(dec), 0)}° ${dec >= 0 ? 'N' : 'S'}`, xs + 18, 30, { tam: 10, color: '#fde68a', sombra: true });
-      // Tierra: Suramérica al sur, Andes cerca de Cartago, mar Caribe al norte
+      const latDe = (x) => lerp(LAT0, LAT1, (x - 20) / (w - 40));
+      const top = 30, sueloY = Math.round(h * 0.72), estrecho = w < 520, alto = sueloY - top;
+      fondoNoche(g, w, h, t, polvo, [0.5, 0.05]);
+      const hz = g.createLinearGradient(0, top, 0, sueloY); hz.addColorStop(0, 'rgba(121,207,255,0)'); hz.addColorStop(1, 'rgba(121,207,255,0.22)');
+      g.fillStyle = hz; g.fillRect(0, 0, w, sueloY);
+      // Sol cenital con su haz
+      const dec = F.declinacion(st.v), xs = X(clamp(dec, LAT0 + 1, LAT1 - 1)), ys = 20;
+      const haz = g.createLinearGradient(0, ys, 0, sueloY); haz.addColorStop(0, 'rgba(255,202,128,0.16)'); haz.addColorStop(1, 'rgba(255,202,128,0)');
+      g.fillStyle = haz; g.beginPath(); g.moveTo(xs - 6, ys); g.lineTo(xs + 6, ys); g.lineTo(xs + 28, sueloY); g.lineTo(xs - 28, sueloY); g.closePath(); g.fill();
+      const sol = g.createRadialGradient(xs, ys, 1, xs, ys, 28); sol.addColorStop(0, 'rgba(255,248,222,1)'); sol.addColorStop(0.28, 'rgba(255,202,128,0.9)'); sol.addColorStop(1, 'rgba(255,202,128,0)');
+      g.fillStyle = sol; g.beginPath(); g.arc(xs, ys, 28, 0, Math.PI * 2); g.fill();
+      // Relieve: Amazonía al sur, Andes con el Nevado del Ruiz cerca de Cartago, mar Caribe al norte
       const tierra = (lat) => {
         if (lat > 11.5) return sueloY + 8;
-        let alt = 6;
-        if (lat > -5 && lat < 9) alt += 34 * Math.exp(-(((lat - 4.2) / 2.4) ** 2)) + 10 * Math.sin(lat * 2.3) ** 2;
-        return sueloY - alt;
+        let a = 6;
+        if (lat > -5 && lat < 9) a += 0.16 * alto * Math.exp(-(((lat - 4.2) / 2.4) ** 2)) + 8 * Math.sin(lat * 2.3) ** 2 + 0.06 * alto * Math.exp(-(((lat - 4.9) / 0.45) ** 2));
+        return sueloY - a;
       };
-      g.beginPath(); g.moveTo(0, h);
-      for (let x = 0; x <= w; x += 4) { const lat = lerp(LAT0, LAT1, (x - 20) / (w - 40)); g.lineTo(x, tierra(lat)); }
-      g.lineTo(w, h); g.closePath();
-      const verde = g.createLinearGradient(0, sueloY - 40, 0, h); verde.addColorStop(0, '#3f7a4b'); verde.addColorStop(1, '#1f3d28');
-      g.fillStyle = verde; g.fill();
-      g.fillStyle = '#1e5a8a'; g.fillRect(X(11.6), sueloY + 8, w - X(11.6), h - sueloY);
-      texto(g, 'mar Caribe', X(18), sueloY + 24, { tam: 10, alinear: 'center', color: '#bae6fd' });
-      // Evaporación: vapor que sube y converge hacia la ZCIT
+      // cordillera lejana (perspectiva aérea)
+      g.beginPath(); g.moveTo(X(-6), sueloY);
+      for (let x = X(-6); x <= X(11); x += 4) { const la = latDe(x); g.lineTo(x, sueloY - 4 - 0.22 * alto * Math.exp(-(((la - 3.5) / 3.2) ** 2)) - 6 * Math.sin(la * 3.1) ** 2); }
+      g.lineTo(X(11), sueloY); g.closePath(); g.fillStyle = 'rgba(110,140,165,0.42)'; g.fill();
+      // mar Caribe
+      const xm = X(11.6);
+      const marG = g.createLinearGradient(0, sueloY + 8, 0, h); marG.addColorStop(0, '#1d6fa3'); marG.addColorStop(1, '#06233d');
+      g.fillStyle = marG; g.fillRect(xm, sueloY + 8, w - xm, h - sueloY - 8);
+      g.strokeStyle = 'rgba(232,241,248,0.5)'; g.lineWidth = 1; g.beginPath();
+      for (let x = xm; x <= w; x += 4) g.lineTo(x, sueloY + 8 + Math.sin(x / 9 + t * 2));
+      g.stroke();
+      // tierra en corte: suelo café y pasto con luz desde arriba
+      const camino = () => { for (let x = 0; x <= xm + 2; x += 3) g.lineTo(x, tierra(latDe(x))); };
+      g.beginPath(); g.moveTo(0, h); camino(); g.lineTo(xm + 2, h); g.closePath();
+      const suelo = g.createLinearGradient(0, sueloY - 0.25 * alto, 0, h); suelo.addColorStop(0, '#5a4630'); suelo.addColorStop(1, '#17110b');
+      g.fillStyle = suelo; g.fill();
+      g.beginPath(); g.moveTo(0, tierra(LAT0)); camino();
+      g.strokeStyle = '#2f6b3a'; g.lineWidth = 7; g.lineJoin = 'round'; g.stroke();
+      g.strokeStyle = 'rgba(140,210,120,0.55)'; g.lineWidth = 1.5; g.stroke();
+      // nieve del Nevado del Ruiz
+      const xN = X(4.9), yN = tierra(4.9);
+      g.fillStyle = '#eef5fb'; g.beginPath(); g.moveTo(xN - 6, yN + 6); g.lineTo(xN, yN - 1); g.lineTo(xN + 6, yN + 6); g.lineTo(xN + 2, yN + 4); g.lineTo(xN - 2, yN + 7); g.closePath(); g.fill();
+      // selva amazónica: copas con luz desde arriba a la izquierda
+      arboles.forEach((a) => {
+        const x = X(a.lat), y = tierra(a.lat) - 3, r = clamp(w * 0.007, 2.6, 4.5) * a.s;
+        const G = g.createRadialGradient(x - r * 0.4, y - r * 0.5, r * 0.1, x, y, r);
+        G.addColorStop(0, '#7bc96f'); G.addColorStop(1, '#1f5a2c');
+        g.fillStyle = G; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+      });
+
+      // ===== Celdas de Hadley: alisios que convergen abajo y aire que diverge arriba =====
       const zc = F.zcit(st.v), xz = X(zc);
+      const Rh = w * 0.3, cyH = (top + 30 + sueloY - 22) / 2, ryH = (sueloY - 22 - top - 30) / 2;
+      g.lineCap = 'round';
+      const colaH = new Path2D(), cabH = new Path2D();
+      hadley.forEach((p) => {
+        p.f = (p.f + dt * 0.06 * p.v) % 1;
+        const P = (f) => { const ph = Math.PI / 2 + 2 * Math.PI * f, cc = xz + p.lado * Rh / 2; return [cc + p.lado * (Rh / 2) * p.d * Math.cos(ph), cyH + ryH * p.d * Math.sin(ph)]; };
+        const [x, y] = P(p.f), [x1, y1] = P(p.f - 0.018), [x0, y0] = P(p.f - 0.036);
+        if (x < 2 || x > w - 2) return;
+        colaH.moveTo(x0, y0); colaH.lineTo(x1, y1); cabH.moveTo(x1, y1); cabH.lineTo(x, y);
+      });
+      g.lineWidth = 1.3; g.strokeStyle = 'rgba(232,241,248,0.2)'; g.stroke(colaH);
+      g.lineWidth = 1.6; g.strokeStyle = 'rgba(232,241,248,0.6)'; g.stroke(cabH);
+      // ===== Vapor que se evapora y converge hacia la ZCIT =====
+      const nb = top + alto * 0.5, sN = clamp(w * 0.026, 9, 16), altoN = nb - top - 22;
+      // vapor: dos tandas (cerca del suelo, más visible; cerca de la nube, más tenue) en dos trazos
+      const vBajo = new Path2D(), vAlto = new Path2D();
       vapor.forEach((p) => {
-        p.f += dt * p.v; if (p.f > 1) { p.f = 0; p.lat = -20 + Math.random() * 45; }
-        const x = lerp(X(p.lat), xz, p.f ** 1.6), y = lerp(tierra(p.lat) - 4, nubeY + 10, p.f);
-        g.fillStyle = `rgba(186,230,253,${0.65 * (1 - p.f)})`; g.beginPath(); g.arc(x, y, 1.8, 0, Math.PI * 2); g.fill();
+        p.f += dt * p.v; if (p.f > 1) { p.f = 0; p.lat = -20 + rnd() * 45; }
+        const xA = X(p.lat), yA = tierra(p.lat) - 3, q = p.f, q2 = Math.max(0, q - 0.05), P2 = q < 0.5 ? vBajo : vAlto;
+        P2.moveTo(lerp(xA, xz, q2 ** 1.6), lerp(yA, nb + 6, q2)); P2.lineTo(lerp(xA, xz, q ** 1.6), lerp(yA, nb + 6, q));
       });
-      // Alisios convergentes cerca de la superficie
-      const ya = sueloY - 58;
-      for (let k = 0; k < 3; k++) {
-        const o = ((t * 28 + k * 45) % 120);
-        if (xz - 60 - o > 30) flecha(g, xz - 140 - o, ya, xz - 70 - o, ya, 'rgba(226,232,240,0.6)');
-        if (xz + 60 + o < w - 30) flecha(g, xz + 140 + o, ya, xz + 70 + o, ya, 'rgba(226,232,240,0.6)');
-      }
-      texto(g, 'alisios del SE →', Math.max(24, xz - 220), ya - 14, { tam: 10, color: '#e2e8f0' });
-      texto(g, '← alisios del NE', Math.min(w - 24, xz + 220), ya - 14, { tam: 10, color: '#e2e8f0', alinear: 'right' });
-      // ZCIT: nubes de tormenta y lluvia
+      g.lineWidth = 1.4; g.strokeStyle = 'rgba(118,237,219,0.5)'; g.stroke(vBajo);
+      g.strokeStyle = 'rgba(118,237,219,0.22)'; g.stroke(vAlto);
+      // ===== ZCIT: torre de tormenta, lluvia y rayos =====
+      g.lineWidth = 1.2; g.strokeStyle = 'rgba(160,210,255,0.65)'; g.beginPath();
       gotas.forEach((d) => {
-        d.y += dt * d.v * 1.4; if (d.y > 1) d.y = 0;
-        const x = xz + (d.x - 0.5) * 110, y0 = nubeY + 24, y = lerp(y0, tierra(lerp(LAT0, LAT1, (x - 20) / (w - 40))), d.y);
-        g.strokeStyle = 'rgba(147,197,253,0.75)'; g.lineWidth = 1.3; g.beginPath(); g.moveTo(x, y); g.lineTo(x - 2, y + 7); g.stroke();
+        d.y += dt * d.v * 1.4; if (d.y > 1) { d.y = 0; d.x = rnd(); }
+        const x = xz + (d.x - 0.5) * sN * 4.4, y = lerp(nb + sN * 0.4, tierra(latDe(x)), d.y);
+        g.moveTo(x, y); g.lineTo(x - 1.5, y + 8);
       });
-      for (let k = -2; k <= 2; k++) nube(g, xz + k * 24, nubeY - Math.abs(k) * -4 - (k === 0 ? 18 : 0), 18 - Math.abs(k) * 2, 0.9, '226,232,240');
-      nube(g, xz, nubeY - 44, 16, 0.85, '241,245,249');
-      texto(g, 'ZCIT', xz, nubeY - 74, { tam: 13, peso: 800, alinear: 'center', color: '#fde68a', sombra: true });
-      texto(g, 'condensación', xz + 48, nubeY - 40, { tam: 9.5, color: '#e0f2fe', sombra: true });
-      texto(g, 'precipitación', xz + 58, nubeY + 52, { tam: 9.5, color: '#bfdbfe', sombra: true });
-      texto(g, 'evaporación ↑', X(-14), sueloY - 18, { tam: 9.5, color: '#bae6fd', sombra: true });
-      // Escorrentía: el Cauca corre hacia el norte, al Caribe
-      g.strokeStyle = 'rgba(56,189,248,0.85)'; g.lineWidth = 2.5; g.setLineDash([8, 6]); g.lineDashOffset = -t * 20;
-      g.beginPath(); g.moveTo(X(4.75), sueloY + 14); g.lineTo(X(11.6), sueloY + 14); g.stroke(); g.setLineDash([]);
-      texto(g, 'escorrentía → Caribe', X(8.2), sueloY + 26, { tam: 9.5, alinear: 'center', color: '#7dd3fc' });
-      // Ejes y Cartago
-      for (let lat = -20; lat <= 25; lat += 5) texto(g, lat === 0 ? '0° ecuador' : `${Math.abs(lat)}° ${lat > 0 ? 'N' : 'S'}`, X(lat), h - 10, { tam: 9, alinear: 'center', color: '#94a3b8' });
-      const xc = X(4.75), yc = tierra(4.75);
-      g.fillStyle = '#fbbf24'; g.beginPath(); g.arc(xc, yc - 3, 5, 0, Math.PI * 2); g.fill();
-      texto(g, 'Cartago 4,7° N', xc, yc - 16, { tam: 10.5, peso: 800, alinear: 'center', sombra: true, color: '#fde68a' });
-      texto(g, 'S', 8, sueloY - 4, { tam: 11, peso: 800, color: '#94a3b8' });
-      texto(g, 'N', w - 14, sueloY - 4, { tam: 11, peso: 800, color: '#94a3b8' });
+      g.stroke();
+      nubeBella(g, xz - sN * 3.2, nb - sN * 0.2, sN * 0.6, 0.9, 0.35);
+      cumulonimbo(g, xz, nb, altoN, sN, 0.97);
+      rayo -= dt;
+      if (rayo <= 0 && rnd() < dt * 0.4) { rayo = 0.13; semRayo = 1 + Math.floor(rnd() * 999); }
+      if (rayo > 0) rayoDe(g, xz + sN * 0.4, nb + sN * 0.3, tierra(latDe(xz)) - 2, semRayo);
+      // ===== Escorrentía: el agua vuelve al Caribe por el Cauca y el Magdalena =====
+      g.save(); g.beginPath(); for (let la = 4.75; la <= 11.6; la += 0.25) { const x = X(la), y = tierra(la) + 7; if (la === 4.75) g.moveTo(x, y); else g.lineTo(x, y); }
+      g.strokeStyle = 'rgba(121,207,255,0.25)'; g.lineWidth = 5; g.stroke();
+      g.strokeStyle = 'rgba(121,207,255,0.95)'; g.lineWidth = 2; g.setLineDash([7, 6]); g.lineDashOffset = -t * 22; g.stroke(); g.restore();
+      // ===== Cartago =====
+      const xcA = X(4.75), ycA = tierra(4.75), cerca = Math.abs(zc - 4.75) < 3;
+      if (cerca) { pulso = (pulso + dt * 0.8) % 1; g.strokeStyle = `rgba(255,202,128,${1 - pulso})`; g.lineWidth = 2; g.beginPath(); g.arc(xcA, ycA - 4, 6 + pulso * 18, 0, Math.PI * 2); g.stroke(); }
+      g.save(); g.shadowColor = '#ffca80'; g.shadowBlur = 10; g.fillStyle = '#ffca80'; g.beginPath(); g.arc(xcA, ycA - 4, 4.5, 0, Math.PI * 2); g.fill(); g.restore();
+
+      // ===== Lluvia normal de Cartago (dato IDEAM) en una mini gráfica =====
+      const i = clamp(Math.floor(st.v) - 1, 0, 11);
+      const px = 8, py = sueloY + 4, pw = Math.min(estrecho ? 150 : 200, X(1) - 14), phh = h - 18 - py;
+      if (phh > 30 && pw > 90) {
+        g.save(); g.fillStyle = 'rgba(4,14,26,0.8)'; g.strokeStyle = 'rgba(118,237,219,0.35)'; g.lineWidth = 1;
+        g.beginPath(); if (g.roundRect) g.roundRect(px, py, pw, phh, 8); else g.rect(px, py, pw, phh); g.fill(); g.stroke(); g.restore();
+        halo(g, estrecho ? `${MESES_L[i]}: ${num(LLUVIA_9120[i], 0)} mm` : `Cartago, ${MESES_L[i]}: ${num(LLUVIA_9120[i], 1)} mm (IDEAM)`, px + 7, py + 9, { tam: 9.5, color: '#bfe3ff', w: px + pw });
+        const b0 = py + phh - 4, bh = phh - 22, bw = (pw - 12) / 12;
+        LLUVIA_9120.forEach((mm, k) => {
+          const x = px + 6 + k * bw, hh = bh * mm / MAXMM;
+          const G = g.createLinearGradient(0, b0 - hh, 0, b0);
+          G.addColorStop(0, k === i ? '#ffca80' : '#79cfff'); G.addColorStop(1, k === i ? 'rgba(255,202,128,0.35)' : 'rgba(121,207,255,0.22)');
+          g.fillStyle = G; g.fillRect(x + 1, b0 - hh, Math.max(1, bw - 2), hh);
+        });
+        const yp = b0 - bh * PROM_MES / MAXMM;
+        g.setLineDash([3, 3]); g.strokeStyle = 'rgba(232,241,248,0.55)'; g.lineWidth = 1; g.beginPath(); g.moveTo(px + 6, yp); g.lineTo(px + pw - 6, yp); g.stroke(); g.setLineDash([]);
+      }
+
+      // ===== Rótulos medidos =====
       rotuloEsquema(g, w);
+      halo(g, `Sol cenital ${num(Math.abs(dec), 0)}° ${dec >= 0 ? 'N' : 'S'}`, xs, ys + 24, { tam: 10, color: '#ffca80', alinear: 'center', w });
+      chip(g, 'ZCIT', xz + sN * 2.3, nb + 2, { alinear: 'left', color: '#ffca80', w });
+      halo(g, 'Cartago', xcA, ycA - 18, { tam: 10.5, peso: 800, color: '#ffca80', alinear: 'center', w });
+      halo(g, 'alisios del SE →', 8, sueloY - 34, { tam: 10, color: '#e8f1f8' });
+      if (!estrecho) {
+        halo(g, '← alisios del NE', w - 8, sueloY - 34, { tam: 10, color: '#e8f1f8', alinear: 'right', w });
+        halo(g, 'evaporación ↑', X(18), sueloY - 12, { tam: 10, color: '#76eddb', alinear: 'center', w });
+      }
+      halo(g, estrecho ? 'escorrentía' : 'escorrentía → Caribe', X(8.2), sueloY + 14, { tam: 9.5, color: '#79cfff', alinear: 'center', w });
+      halo(g, 'mar Caribe', X(18.5), sueloY + 44, { tam: 10, color: '#bfe3ff', alinear: 'center', w });
+      for (let lat = -20; lat <= 25; lat += estrecho ? 10 : 5) {
+        if (X(lat) < px + pw + 16 && lat < 2) continue;   // bajo la mini gráfica no se rotula
+        halo(g, lat === 0 ? '0° ecuador' : `${Math.abs(lat)}° ${lat > 0 ? 'N' : 'S'}`, X(lat), h - 7, { tam: 9, color: '#94a3b8', alinear: 'center', peso: 600, w });
+      }
+      vineta(g, w, h, 0.35);
+      const est = `${MESES_L[i]} · ZCIT ≈ ${Math.abs(Math.round(zc))}° ${zc >= 0 ? 'N' : 'S'}${cerca ? ' · ZCIT cerca de Cartago (esquema)' : ''}`;
+      if (est !== ultEst) { ultEst = est; sal('estado').textContent = est; }
     });
   }
 
@@ -1370,8 +1688,9 @@ const ModoEducativo = (() => {
         <p>En Colombia (IDEAM): <b>El Niño</b> → menos lluvia y más calor (sequías, incendios); <b>La Niña</b> → más lluvia, crecientes y deslizamientos.</p>`,
       formula: `<div class="ed-ecuacion">$$ \\mathrm{ONI}_k = \\frac{1}{3}\\sum_{j=k-1}^{k+1} \\Delta T_{\\text{mar},\\,j} $$</div>
         <ul class="ed-vars"><li>\\(\\Delta T_{\\text{mar},\\,j}\\): anomalía mensual de la temperatura superficial del mar en la región Niño 3.4, en \\(\\mathrm{°C}\\) (media móvil de 3 meses)</li><li>\\(\\mathrm{ONI} \\ge +0{,}5\\ \\mathrm{°C}\\) → El Niño · \\(\\mathrm{ONI} \\le -0{,}5\\ \\mathrm{°C}\\) → La Niña (umbral NOAA)</li><li>Se declara un episodio cuando se sostiene ≥ 5 temporadas seguidas.</li></ul>`,
-      sim: `<div class="ed-lienzo-caja"><canvas class="ed-lienzo ed-alto" role="img" aria-label="Corte del Pacífico ecuatorial: agua cálida, termoclina, alisios y nubes que cambian con el índice ONI"></canvas></div>
+      sim: `<div class="ed-lienzo-caja"><canvas class="ed-lienzo ed-alto" role="img" aria-label="Corte del Pacífico ecuatorial de Asia a Suramérica: agua cálida, termoclina, afloramiento de agua fría, alisios y circulación de Walker con nubes de tormenta, que cambian con el índice ONI"></canvas></div>
         <div class="ed-controles">
+          ${barraSim('▶ Recorrer un ciclo')}
           ${deslizador('ed-oni', '🌡️ ONI', -3, 3, 0.05, ultimo ? clamp(Math.round(ultimo.oni * 20) / 20, -3, 3) : 0)}
           <div class="ed-chips" role="group" aria-label="Fases"><button type="button" class="ed-chip" data-oni="-1.5">🔵 La Niña</button><button type="button" class="ed-chip" data-oni="0">⚪ Neutral</button><button type="button" class="ed-chip" data-oni="1.5">🔴 El Niño</button>${ultimo ? `<button type="button" class="ed-chip" data-oni="${ultimo.oni}">📡 Actual (${ultimo.temporada} ${ultimo.anio})</button>` : ''}</div>
         </div>
@@ -1413,7 +1732,7 @@ const ModoEducativo = (() => {
       { a: 'El Niño y La Niña empiezan en el océano Pacífico.', v: true, e: 'Son cambios en la temperatura del Pacífico ecuatorial y en los vientos alisios.' },
       { a: 'El Niño puede causar sismos.', v: false, e: 'No: es un fenómeno del océano y la atmósfera; los sismos vienen de las placas.' },
     ]);
-    const st = { oni: 0, vis: 0 };
+    const st = { oni: 0, vis: 0, play: false, ciclo: 0 };
 
     // Gráfica de los últimos 120 valores (≈10 años)
     const ult = serie.slice(-120);
@@ -1449,76 +1768,157 @@ const ModoEducativo = (() => {
     s.querySelectorAll('[data-oni]').forEach((b) => { b.onclick = () => ctrl.fijar(clamp(+b.dataset.oni, -3, 3)); });
     if (ultimo) ctrl.fijar(clamp(ultimo.oni, -3, 3));   // arranca en el valor real (el <input> lo redondearía al paso)
 
+    // ---- Lienzo: corte del Pacífico ecuatorial (esquema cualitativo) ----
     const rnd = azar(3);
-    const viento = Array.from({ length: 26 }, () => ({ x: rnd(), y: rnd(), v: 0.6 + rnd() * 0.5 }));
+    const walker = Array.from({ length: cant(64) }, () => ({ f: rnd(), v: 0.75 + rnd() * 0.5, d: 0.8 + rnd() * 0.4 }));
+    const tibia = Array.from({ length: cant(56) }, () => ({ x: rnd(), y: 0.08 + rnd() * 0.84, v: 0.5 + rnd() }));
+    const fria = Array.from({ length: cant(24) }, () => ({ f: rnd(), x: rnd(), v: 0.6 + rnd() * 0.6 }));
+    const gotasC = Array.from({ length: cant(46) }, () => ({ x: rnd(), y: rnd(), v: 0.7 + rnd() * 0.6 }));
+    const polvo = Array.from({ length: 36 }, () => [rnd(), rnd() * 0.3, rnd()]);
+    let rayo = 0, semRayo = 1, ultEst = '';
+    const pintarPlay = botonPlay(sal('play'), st, '▶ Recorrer un ciclo');
+    // Al arrancar, el ciclo continúa desde el valor actual del deslizador (sin saltos)
+    sal('play').addEventListener('click', () => { if (st.play) st.ciclo = Math.asin(clamp(st.oni / 2.2, -1, 1)); });
+    sal('reiniciar').onclick = () => { st.play = false; pintarPlay(); ctrl.fijar(ultimo ? clamp(ultimo.oni, -3, 3) : 0); };
     animarLienzo(cx, s.querySelector('.ed-sim canvas'), (g, w, h, t, dt) => {
-      st.vis = lerp(st.vis, st.oni, 1 - Math.exp(-dt * 3));
-      const o = st.vis, mar = h * 0.42, fondo = h - 18;
-      // Atmósfera
-      const cielo = g.createLinearGradient(0, 0, 0, mar);
-      cielo.addColorStop(0, '#0f213b'); cielo.addColorStop(1, '#2f5f86');
-      g.fillStyle = cielo; g.fillRect(0, 0, w, mar);
-      // Océano: temperatura superficial según la posición del borde de la piscina cálida
-      const borde = clamp(0.42 + 0.14 * o, 0.12, 0.95);
-      const sup = g.createLinearGradient(0, 0, w, 0);
-      sup.addColorStop(0, '#b91c1c'); sup.addColorStop(clamp(borde - 0.12, 0, 1), '#f97316');
-      sup.addColorStop(clamp(borde + 0.12, 0, 1), '#0ea5e9'); sup.addColorStop(1, o > 1 ? '#f59e0b' : '#1e40af');
-      g.fillStyle = sup; g.fillRect(0, mar, w, 18);
-      const prof = g.createLinearGradient(0, mar, 0, fondo);
-      prof.addColorStop(0, '#0c4a6e'); prof.addColorStop(1, '#020617');
-      g.fillStyle = prof; g.fillRect(0, mar + 18, w, fondo - mar - 18);
-      // Termoclina inclinada (profunda al oeste, somera al este); se aplana con El Niño
-      const dl = clamp(0.62 - 0.05 * o, 0.3, 0.85), de = clamp(0.22 + 0.13 * o, 0.12, 0.7);
-      const yT = (u) => mar + 18 + lerp(dl, de, u) * (fondo - mar - 18);
-      g.beginPath(); g.moveTo(0, mar + 18);
-      for (let x = 0; x <= w; x += 8) g.lineTo(x, yT(x / w) + Math.sin(x / 30 + t) * 2);
-      g.lineTo(w, mar + 18); g.closePath();
-      g.fillStyle = 'rgba(249,115,22,0.28)'; g.fill();
-      g.strokeStyle = 'rgba(253,186,116,0.9)'; g.lineWidth = 2; g.setLineDash([6, 4]);
-      g.beginPath(); for (let x = 0; x <= w; x += 8) (x ? g.lineTo(x, yT(x / w)) : g.moveTo(x, yT(0))); g.stroke(); g.setLineDash([]);
-      texto(g, 'termoclina', w * 0.08, yT(0.08) + 12, { tam: 10, color: '#fdba74' });
-      texto(g, 'agua cálida', w * 0.1, mar + 34, { tam: 11, peso: 700, color: '#fff', sombra: true });
-      texto(g, 'agua fría profunda', w * 0.5, fondo - 12, { tam: 10, color: '#7dd3fc', alinear: 'center' });
-      // Afloramiento de agua fría frente a Suramérica (se debilita con El Niño)
-      const af = clamp(1 - 0.45 * o, 0, 1.6);
-      if (af > 0.15) for (let k = 0; k < 3; k++) {
-        const y = lerp(fondo - 20, mar + 22, ((t * 0.4 * af + k / 3) % 1));
-        flecha(g, w - 46 - k * 14, y + 16, w - 46 - k * 14, y, `rgba(125,211,252,${0.7 * Math.min(1, af)})`, 2, 6);
-      }
-      // Convección (nubes y lluvia) sobre la piscina cálida
-      const xc = clamp(0.22 + 0.2 * o, 0.1, 0.92) * w;
-      for (let k = -2; k <= 2; k++) nube(g, xc + k * 22, mar * 0.36 - (k === 0 ? 10 : 0), 15, 0.88, '226,232,240');
-      for (let k = 0; k < 14; k++) {
-        const x = xc - 50 + ((k * 37) % 100), y = mar * 0.45 + ((t * 70 + k * 23) % (mar * 0.5));
-        g.strokeStyle = 'rgba(147,197,253,0.7)'; g.beginPath(); g.moveTo(x, y); g.lineTo(x - 2, y + 7); g.stroke();
-      }
-      flecha(g, xc, mar - 8, xc, mar * 0.22, 'rgba(254,243,199,0.55)', 3, 9);
-      // Alisios (este → oeste); se debilitan con El Niño y se refuerzan con La Niña
-      const fuerza = clamp(1 - 0.38 * o, -0.25, 2);
-      viento.forEach((p) => {
-        p.x -= dt * 0.12 * p.v * fuerza; if (p.x < 0) p.x += 1; if (p.x > 1) p.x -= 1;
-        const x = p.x * w, y = mar - 14 - p.y * mar * 0.18, l = 22 * Math.abs(fuerza);
-        if (l > 3) flecha(g, x + (fuerza > 0 ? l : -l) / 2, y, x - (fuerza > 0 ? l : -l) / 2, y, 'rgba(226,232,240,0.6)', 1.6, 5);
+      if (st.play) { st.ciclo += dt * 0.25; ctrl.fijar(Math.round(2.2 * Math.sin(st.ciclo) * 20) / 20); }
+      st.vis = seguir(st.vis, st.oni, dt, 3);
+      const o = st.vis, n = clamp(o / 2.5, -1, 1);
+      const top = 34, mar = Math.round(h * 0.47), fondo = h - 4;
+      const xo0 = w * 0.07, xo1 = w * 0.9, ancho = xo1 - xo0;
+      const estrecho = w < 520;
+      fondoNoche(g, w, h, t, polvo, [0.3, 0.15]);
+      // Brillo cálido del horizonte sobre la piscina de agua caliente
+      const xc = w * clamp(0.25 + 0.3 * n, 0.2, 0.58);   // donde sube el aire (convección)
+      const xd = w * 0.84;                                  // donde baja (Pacífico oriental)
+      const hz = g.createRadialGradient(xc, mar, 0, xc, mar, w * 0.42);
+      hz.addColorStop(0, 'rgba(255,160,90,0.30)'); hz.addColorStop(1, 'rgba(255,160,90,0)');
+      g.fillStyle = hz; g.fillRect(0, 0, w, mar);
+
+      // ===== Océano =====
+      const tilt = 7 * (1 - 0.9 * n);   // el nivel del mar es más alto al oeste (exagerado)
+      const yS = (x) => mar - tilt * (0.5 - (x - xo0) / ancho) + Math.sin(x / 18 + t * 1.6) * 1.2;
+      const dl = 0.6 - 0.08 * n, de = clamp(0.2 + 0.3 * n, 0.07, 0.55);
+      const yT = (x) => mar + lerp(dl, de, clamp((x - xo0) / ancho, 0, 1) ** 1.3) * (fondo - mar) + Math.sin(x / 40 + t * 0.8) * 1.5;
+      const trazo = (f, x0, x1, paso) => { for (let x = x0; paso > 0 ? x <= x1 + 0.1 : x >= x1 - 0.1; x += paso) g.lineTo(x, f(x)); };
+      // agua fría profunda
+      g.beginPath(); g.moveTo(xo0, fondo); trazo(yS, xo0, xo1, 6); g.lineTo(xo1, fondo); g.closePath();
+      const prof = g.createLinearGradient(0, mar, 0, fondo); prof.addColorStop(0, '#0d4a78'); prof.addColorStop(1, '#03101f');
+      g.fillStyle = prof; g.fill();
+      // capa cálida (de la superficie a la termoclina); su borde se corre al este con El Niño
+      const borde = clamp(0.42 + 0.32 * n, 0.12, 0.95);
+      g.save();
+      g.beginPath(); g.moveTo(xo0, yS(xo0)); trazo(yS, xo0, xo1, 6); trazo(yT, xo1, xo0, -6); g.closePath();
+      const cal = g.createLinearGradient(xo0, 0, xo1, 0);
+      cal.addColorStop(0, '#ff5a36'); cal.addColorStop(clamp(borde - 0.16, 0.01, 0.97), '#ffa04a');
+      cal.addColorStop(clamp(borde + 0.06, 0.02, 0.98), '#2fb7c4'); cal.addColorStop(1, '#1d6fa3');
+      g.fillStyle = cal; g.fill(); g.clip();
+      const vv = g.createLinearGradient(0, mar - 12, 0, mar + (fondo - mar) * 0.6);
+      vv.addColorStop(0, 'rgba(255,255,255,0.22)'); vv.addColorStop(1, 'rgba(2,9,18,0.38)');
+      g.fillStyle = vv; g.fillRect(xo0, mar - 20, ancho, fondo - mar + 20);
+      // corrientes de agua tibia: al oeste en años normales, al este con El Niño
+      const vx = -0.05 * (1 - 1.5 * n);
+      g.lineCap = 'round'; g.lineWidth = 1.3; g.strokeStyle = 'rgba(255,240,210,0.38)'; g.beginPath();
+      tibia.forEach((p) => {
+        p.x += dt * vx * p.v; if (p.x < 0) p.x += 1; if (p.x > 1) p.x -= 1;
+        const x = lerp(xo0, xo1, p.x), y = lerp(yS(x) + 3, yT(x) - 3, p.y), L = clamp(vx * p.v * ancho * 0.5, -26, 26);
+        g.moveTo(x - L, y); g.lineTo(x, y);
       });
-      texto(g, fuerza > 0.15 ? `alisios ${fuerza > 1.25 ? 'reforzados' : fuerza < 0.6 ? 'débiles' : ''} ←` : 'alisios casi detenidos', w * 0.5, mar - 46, { tam: 10.5, alinear: 'center', color: '#e2e8f0', sombra: true });
-      // Costas y Colombia
-      g.fillStyle = '#3f6b45'; g.fillRect(0, mar - 16, 26, 34); g.fillRect(w - 26, mar - 26, 26, 44);
-      texto(g, 'Asia · Oceanía', 6, mar - 26, { tam: 10, color: '#d1fae5' });
-      texto(g, 'Colombia', w - 6, mar - 36, { tam: 10.5, peso: 800, alinear: 'right', color: '#d1fae5' });
-      const xcol = w - 44, ycol = mar * 0.28;
+      g.stroke();
+      g.restore();
+      // afloramiento de agua fría frente a Suramérica (se debilita con El Niño)
+      const af = clamp(1 - 0.85 * n, 0.05, 1.8);
+      g.lineCap = 'round'; g.lineWidth = 1.7;
+      g.strokeStyle = `rgba(118,237,219,${0.6 * Math.min(1, af)})`; g.beginPath();
+      fria.forEach((p) => {
+        p.f += dt * 0.18 * p.v * af; if (p.f > 1) { p.f = 0; p.x = rnd(); }
+        const x = xo1 - 8 - p.x * ancho * 0.13 - p.f * ancho * 0.05, y = lerp(fondo - 8, yS(x) + 4, p.f);
+        if (p.f > 0.04 && p.f < 0.96) { g.moveTo(x + 3, y + 13); g.lineTo(x, y); }
+      });
+      g.stroke();
+      // termoclina luminosa y brillo de la superficie
+      // termoclina luminosa: halo ancho translúcido + línea fina (sin shadowBlur)
+      g.beginPath(); g.moveTo(xo0, yT(xo0)); trazo(yT, xo0, xo1, 6);
+      g.strokeStyle = 'rgba(255,202,128,0.22)'; g.lineWidth = 6; g.stroke();
+      g.strokeStyle = 'rgba(255,202,128,0.95)'; g.lineWidth = 1.8; g.stroke();
+      g.strokeStyle = 'rgba(232,241,248,0.6)'; g.lineWidth = 1.2;
+      g.beginPath(); g.moveTo(xo0, yS(xo0)); trazo(yS, xo0, xo1, 6); g.stroke();
+
+      // ===== Tierras: islas de Asia–Oceanía (oeste) y Andes de Suramérica (este) =====
+      const roca = (x0, x1) => { const R = g.createLinearGradient(0, mar, 0, fondo); R.addColorStop(0, '#3d3a33'); R.addColorStop(1, '#121212'); g.fillStyle = R; g.fillRect(x0, mar - 2, x1 - x0, fondo - mar + 6); };
+      roca(0, xo0); roca(xo1, w);
+      g.beginPath(); g.moveTo(0, mar + 2);
+      for (let x = 0; x <= xo0 + 4; x += 3) g.lineTo(x, mar - 8 - 7 * Math.sin(x / 9) ** 2);
+      g.lineTo(xo0 + 4, mar + 2); g.closePath();
+      const verdeO = g.createLinearGradient(0, mar - 20, 0, mar + 2); verdeO.addColorStop(0, '#59a862'); verdeO.addColorStop(1, '#1d4a2b');
+      g.fillStyle = verdeO; g.fill();
+      palma(g, xo0 * 0.45, mar - 10, clamp(w * 0.03, 10, 18));
+      const xa = w * 0.955, ya = mar - (mar - top) * 0.55;
+      g.beginPath(); g.moveTo(xo1 - 2, mar + 2); g.lineTo(xo1 + (xa - xo1) * 0.3, mar - 8);
+      g.lineTo(xa - 6, ya + 9); g.lineTo(xa, ya); g.lineTo(xa + 6, ya + 7); g.lineTo(w, ya + 22); g.lineTo(w, mar + 2); g.closePath();
+      const andes = g.createLinearGradient(xo1, ya, w, mar); andes.addColorStop(0, '#7b8a66'); andes.addColorStop(0.5, '#3f5c3b'); andes.addColorStop(1, '#1d3524');
+      g.fillStyle = andes; g.fill();
+      g.fillStyle = '#eef5fb'; g.beginPath(); g.moveTo(xa - 5, ya + 8); g.lineTo(xa, ya); g.lineTo(xa + 5, ya + 6); g.lineTo(xa + 2, ya + 9); g.lineTo(xa - 1, ya + 6); g.closePath(); g.fill();
+
+      // ===== Atmósfera: circulación de Walker (partículas con estela) =====
+      const k = clamp(1 - 0.75 * n, 0.12, 1.9);
+      const cxw = (xc + xd) / 2, rx = (xd - xc) / 2, cy = top + (mar - top) * 0.52, ry = (mar - top) * 0.36;
+      const Pw = (f, d) => { const ph = Math.PI / 2 + 2 * Math.PI * f; return [cxw + rx * d * Math.cos(ph), cy + ry * d * Math.sin(ph)]; };
+      // estela: cola tenue y cabeza brillante, cada una en un solo trazo
+      const cola = [], cabeza = [];
+      walker.forEach((p) => {
+        p.f = (p.f + dt * 0.07 * p.v * k) % 1;
+        const l = 0.035 * Math.min(1.4, k);
+        cola.push(Pw(p.f - l, p.d), Pw(p.f - l / 2, p.d)); cabeza.push(Pw(p.f - l / 2, p.d), Pw(p.f, p.d));
+      });
+      const trazar = (pts, c, an) => { g.strokeStyle = c; g.lineWidth = an; g.beginPath(); for (let q = 0; q < pts.length; q += 2) { g.moveTo(pts[q][0], pts[q][1]); g.lineTo(pts[q + 1][0], pts[q + 1][1]); } g.stroke(); };
+      trazar(cola, `rgba(232,241,248,${0.12 + 0.18 * Math.min(1, k)})`, 1.4);
+      trazar(cabeza, `rgba(232,241,248,${0.3 + 0.45 * Math.min(1, k)})`, 1.7);
+      // Convección: cumulonimbo sobre el agua más caliente, con lluvia y rayos
+      const sN = clamp(w * 0.028, 9, 17), yb = top + (mar - top) * 0.6, altoN = (mar - top) * 0.42;
+      g.lineWidth = 1.2; g.strokeStyle = 'rgba(160,210,255,0.6)'; g.beginPath();
+      gotasC.forEach((d) => {
+        d.y += dt * d.v * 1.3; if (d.y > 1) { d.y = 0; d.x = rnd(); }
+        const x = xc + (d.x - 0.5) * sN * 3, y = lerp(yb + sN * 0.4, yS(x), d.y);
+        g.moveTo(x, y); g.lineTo(x - 1.5, y + 7);
+      });
+      g.stroke();
+      cumulonimbo(g, xc, yb, altoN, sN, 0.97);
+      rayo -= dt;
+      if (rayo <= 0 && rnd() < dt * 0.35) { rayo = 0.14; semRayo = 1 + Math.floor(rnd() * 999); }
+      if (rayo > 0) rayoDe(g, xc + sN * 0.3, yb + sN * 0.3, mar - 2, semRayo);
+
+      // ===== Colombia: efecto típico (esquema) =====
+      const xi = w * 0.935, yi = Math.max(top + 4, ya - 30);
       if (o >= 0.5) {
-        const halo = g.createRadialGradient(xcol, ycol, 2, xcol, ycol, 26);
-        halo.addColorStop(0, 'rgba(253,224,71,1)'); halo.addColorStop(1, 'rgba(253,224,71,0)');
-        g.fillStyle = halo; g.beginPath(); g.arc(xcol, ycol, 26, 0, Math.PI * 2); g.fill();
-        texto(g, 'seco', xcol, ycol + 30, { tam: 10, alinear: 'center', color: '#fde68a' });
+        const sol = g.createRadialGradient(xi, yi, 2, xi, yi, 26);
+        sol.addColorStop(0, 'rgba(255,236,170,1)'); sol.addColorStop(0.35, 'rgba(255,202,128,0.75)'); sol.addColorStop(1, 'rgba(255,202,128,0)');
+        g.fillStyle = sol; g.beginPath(); g.arc(xi, yi, 26, 0, Math.PI * 2); g.fill();
+        g.strokeStyle = 'rgba(255,202,128,0.7)'; g.lineWidth = 1.5;
+        for (let a = 0; a < 8; a++) { const an = a * Math.PI / 4 + t * 0.4; g.beginPath(); g.moveTo(xi + Math.cos(an) * 12, yi + Math.sin(an) * 12); g.lineTo(xi + Math.cos(an) * 18, yi + Math.sin(an) * 18); g.stroke(); }
       } else if (o <= -0.5) {
-        nube(g, xcol, ycol, 12, 0.9, '148,163,184');
-        for (let k = 0; k < 6; k++) { const y = ycol + 12 + ((t * 60 + k * 11) % 26); g.strokeStyle = 'rgba(147,197,253,0.85)'; g.beginPath(); g.moveTo(xcol - 12 + k * 5, y); g.lineTo(xcol - 14 + k * 5, y + 6); g.stroke(); }
-        texto(g, 'lluvioso', xcol, ycol + 48, { tam: 10, alinear: 'center', color: '#bfdbfe' });
-      }
-      texto(g, 'OESTE', 32, 14, { tam: 10, color: '#94a3b8', peso: 800 });
-      texto(g, 'Pacífico ecuatorial', w * 0.5, 14, { tam: 11, color: '#cbd5e1', alinear: 'center', peso: 700 });
+        g.lineWidth = 1.2;
+        for (let q = 0; q < 7; q++) { const y = yi + 6 + ((t * 55 + q * 9) % 22); g.strokeStyle = 'rgba(160,210,255,0.8)'; g.beginPath(); g.moveTo(xi - 12 + q * 4, y); g.lineTo(xi - 13.5 + q * 4, y + 6); g.stroke(); }
+        nubeBella(g, xi, yi, 9, 1, 0.8);
+      } else nubeBella(g, xi, yi, 8, 0.9, 0.1);
+
+      // ===== Rótulos medidos =====
+      const c = clasificar(o), colF = o >= 0.5 ? '#ff9f7a' : o <= -0.5 ? '#79cfff' : '#e8f1f8';
+      chip(g, `${c.fase}${c.intensidad && !estrecho ? ` (${c.intensidad})` : ''} · ONI ${sig(o, 2)} °C`, 8, 16, { alinear: 'left', color: colF, w });
       rotuloEsquema(g, w);
+      if (!estrecho) halo(g, 'circulación de Walker', cxw, top + 2, { tam: 10.5, color: '#bfe3ff', alinear: 'center', w });
+      const tA = k > 1.25 ? 'alisios fuertes' : k < 0.55 ? 'alisios débiles' : 'alisios';
+      halo(g, `← ${tA}`, cxw + rx * 0.25, cy + ry - 12, { tam: 10.5, color: '#e8f1f8', alinear: 'center', w });
+      halo(g, 'agua cálida', xo0 + 6, mar + 16, { tam: 10.5, color: '#fff3e0' });
+      halo(g, 'termoclina', xo0 + 6, yT(xo0) + 13, { tam: 10, color: '#ffca80' });
+      halo(g, 'agua fría profunda', (xo0 + xo1) / 2, fondo - 11, { tam: 10, color: '#9fd8ff', alinear: 'center', w });
+      if (af > 0.35) halo(g, estrecho ? 'sube agua fría' : 'afloramiento: sube agua fría', xo1 - 6, fondo - 30, { tam: 10, color: '#76eddb', alinear: 'right', w });
+      halo(g, estrecho ? 'Asia' : 'Asia · Oceanía', 4, mar - 32, { tam: 10, color: '#d1fae5' });
+      halo(g, `Colombia${o >= 0.5 ? ' · seco' : o <= -0.5 ? ' · lluvioso' : ''}`, w - 4, yi + 22, { tam: 10, peso: 800, color: '#d1fae5', alinear: 'right', w });
+      vineta(g, w, h, 0.4);
+      // Estado (solo cambia el DOM cuando cambia el texto)
+      const est = `${c.fase} · ${tA}${af > 0.35 ? ' · aflora agua fría' : ''}`;
+      if (est !== ultEst) { ultEst = est; sal('estado').textContent = est; }
     });
   }
 
@@ -1669,10 +2069,9 @@ const ModoEducativo = (() => {
       const kmPx = Math.min((w - 2 * m) / Math.max(st.x, 20), (arriba - sup - 16) / Math.max(st.z, 10));
       const fx = m, fy = sup + st.z * kmPx, ex = fx, sx = fx + st.x * kmPx;
       // Corte del terreno: cielo nocturno, estratos con luz desde arriba y textura de roca
+      capaFija(g, w, h, 'estratos', (g) => {
       const cieloS = g.createLinearGradient(0, 0, 0, sup); cieloS.addColorStop(0, '#081929'); cieloS.addColorStop(1, '#17334a');
       g.fillStyle = cieloS; g.fillRect(0, 0, w, sup);
-      const est = st.play ? `▶ t = ${num(tau, 1)} s` : `⏸ en pausa · t = ${num(tau, 1)} s`;
-      if (est !== st.ultEst) { sal('estado').textContent = est; st.ultEst = est; }
       const capas = [['#7a5a33', '#5f4427'], ['#5a4127', '#47331f'], ['#46301d', '#382617'], ['#33231a', '#241812']];
       capas.forEach(([c0, c1], i) => {
         const y0 = lerp(sup, arriba, i / capas.length), y1 = lerp(sup, arriba, (i + 1) / capas.length);
@@ -1685,11 +2084,14 @@ const ModoEducativo = (() => {
       for (let i = 0; i < 70; i++) { const x = (i * 97.3) % w, y = sup + ((i * 53.7) % (arriba - sup)); g.fillRect(x, y, 2, 1.4); }
       const pasto = g.createLinearGradient(0, sup - 5, 0, sup + 2); pasto.addColorStop(0, '#5fae6b'); pasto.addColorStop(1, '#2f6b3d');
       g.fillStyle = pasto; g.fillRect(0, sup - 5, w, 6);
+      });
+      const est = st.play ? `▶ t = ${num(tau, 1)} s` : `⏸ en pausa · t = ${num(tau, 1)} s`;
+      if (est !== st.ultEst) { sal('estado').textContent = est; st.ultEst = est; }
       // Frentes de onda con brillo (solo bajo la superficie)
       g.save(); g.beginPath(); g.rect(0, sup, w, arriba - sup); g.clip();
       const frente = (r, color, ancho, brillo) => {
         if (r <= 0) return;
-        g.save(); g.shadowColor = brillo; g.shadowBlur = 12; g.strokeStyle = color; g.lineWidth = ancho;
+        g.save(); g.strokeStyle = color; g.lineWidth = ancho;   // el brillo lo da el trazo ancho translúcido (sin shadowBlur: rendimiento)
         g.beginPath(); g.arc(fx, fy, r * kmPx, 0, Math.PI * 2); g.stroke(); g.restore();
       };
       frente(VP * tau, 'rgba(121,207,255,0.95)', 2.5, 'rgba(121,207,255,0.9)'); frente(VP * tau - 4, 'rgba(121,207,255,0.25)', 7, 'transparent');
@@ -1887,7 +2289,7 @@ const ModoEducativo = (() => {
       </div>
       <div class="ed-reto-lista"></div>
       <div class="ed-final" data-ed="final" aria-live="polite" hidden></div>`;
-    cuerpo.appendChild(s);
+    colocar(cuerpo, s);
     const sal = (k) => s.querySelector(`[data-ed="${k}"]`);
     let puntos = 0, respondidas = 0;
     const mostrarMejor = () => { const m = leerMejor(); sal('mejor').textContent = m == null ? '—' : `${m} / ${RETO.length}`; };
@@ -1972,7 +2374,7 @@ const ModoEducativo = (() => {
           <p class="ed-nota-sim">Los dibujos de la ZCIT, del Pacífico y del día típico son <b>esquemas cualitativos</b> o <b>modelos ilustrativos</b>: sirven para entender, no para pronosticar.</p>
         </details>
       </div>`;
-    cuerpo.appendChild(s);
+    colocar(cuerpo, s);
   }
 
   /* ==========================================================================
@@ -2060,7 +2462,7 @@ const ModoEducativo = (() => {
     const st = { h: 14, play: false, ang: 0, veleta: 0, b: 0 };
     const rnd = azar(29);
     const polvo = Array.from({ length: 50 }, () => [rnd(), rnd() * 0.45, rnd()]);
-    const parts = Array.from({ length: 90 }, () => ({ lado: rnd() < 0.5 ? -1 : 1, s: rnd(), capa: rnd() < 0.72 ? 0 : 1, v: 0.6 + rnd() * 0.6, tr: [] }));
+    const parts = Array.from({ length: cant(90) }, () => ({ lado: rnd() < 0.5 ? -1 : 1, s: rnd(), capa: rnd() < 0.72 ? 0 : 1, v: 0.6 + rnd() * 0.6, tr: [] }));
     const cumbres = [0.12, 0.9];
     /** Brisa (esquema): + de día (sube la ladera), − de noche (baja); máxima hacia las 3 p. m. */
     const brisa = (h) => Math.sin((2 * Math.PI * (h - 9)) / 24);
@@ -2119,6 +2521,8 @@ const ModoEducativo = (() => {
       if (nebl > 0) { const n = g.createLinearGradient(0, base - 50, 0, base); n.addColorStop(0, 'rgba(226,232,240,0)'); n.addColorStop(1, `rgba(226,232,240,${0.5 * nebl})`); g.fillStyle = n; g.fillRect(w * 0.25, base - 50, w * 0.5, 50); }
 
       // Partículas de aire con estela: capa pegada a la ladera y flujo de retorno arriba
+      // Estelas agrupadas por antigüedad: 9 trazos por capa en vez de cientos (rendimiento)
+      const capasT = [Array.from({ length: 9 }, () => new Path2D()), Array.from({ length: 9 }, () => new Path2D())];
       parts.forEach((p) => {
         const dir = p.capa === 0 ? 1 : -0.6;
         p.s += dt * 0.09 * p.v * v * dir;
@@ -2126,9 +2530,10 @@ const ModoEducativo = (() => {
         const x = p.lado < 0 ? lerp(w * 0.4, w * 0.06, p.s) : lerp(w * 0.5, w * 0.94, p.s);
         const y = p.capa === 0 ? Y(x) - 10 - 6 * Math.sin(p.v * 9) : Y(x) - 60 - p.s * 20 - 14 * p.v;
         p.tr.unshift([x, y]); if (p.tr.length > 9) p.tr.pop();
-        const col = v > 0 ? '255,202,128' : '121,207,255';
-        p.tr.forEach(([tx, ty], k) => { g.fillStyle = `rgba(${col},${(p.capa ? 0.35 : 0.85) * Math.min(1, Math.abs(v) * 1.6) * (1 - k / 9)})`; g.beginPath(); g.arc(tx, ty, (p.capa ? 1.4 : 2) * (1 - k / 12), 0, Math.PI * 2); g.fill(); });
+        p.tr.forEach(([tx, ty], k) => { const r0 = (p.capa ? 1.4 : 2) * (1 - k / 12); capasT[p.capa][k].moveTo(tx + r0, ty); capasT[p.capa][k].arc(tx, ty, r0, 0, Math.PI * 2); });
       });
+      const colT = v > 0 ? '255,202,128' : '121,207,255';
+      capasT.forEach((arr, capa) => arr.forEach((P2, k) => { g.fillStyle = `rgba(${colT},${(capa ? 0.35 : 0.85) * Math.min(1, Math.abs(v) * 1.6) * (1 - k / 9)})`; g.fill(P2); }));
       // Cúmulos sobre las cumbres en la tarde
       const cum = clamp((v - 0.3) / 0.7, 0, 1);
       if (cum > 0.02) cumbres.forEach((q) => { const x = q * w, y = Y(x) - 70; nube(g, x, y - 10 * cum, 10 + 14 * cum, 0.85 * cum, '241,245,249'); });
@@ -2429,7 +2834,7 @@ const ModoEducativo = (() => {
     const rnd = azar(41);
     const polvo = Array.from({ length: 40 }, () => [rnd(), rnd() * 0.25, rnd()]);
     let ondas = [], gotas = [], humo = [];
-    const conv = Array.from({ length: 60 }, () => ({ a: rnd() * Math.PI * 2, r: 0.3 + rnd() * 0.7, c: rnd() < 0.5 ? 0 : 1, v: 0.5 + rnd() * 0.5 }));
+    const conv = Array.from({ length: cant(60) }, () => ({ a: rnd() * Math.PI * 2, r: 0.3 + rnd() * 0.7, c: rnd() < 0.5 ? 0 : 1, v: 0.5 + rnd() * 0.5 }));
     botonPlay(sal('play'), st, '▶ Reproducir');
     let ultEstado = '';
     sal('reiniciar').onclick = () => { st.tension = 0; st.nsis = 0; ondas = []; gotas = []; humo = []; sal('nsis').textContent = '0'; sal('foco').textContent = '—'; };
@@ -2669,20 +3074,61 @@ const ModoEducativo = (() => {
     { id: 'fuentes', titulo: 'Fuentes', largo: 'Glosario y fuentes', d: 'Para saber más', icono: '📚', f: seccionFuentes },
   ];
 
+  /*
+   * MONTAJE PEREZOSO (rendimiento): al abrir el modo solo se construyen Inicio y la primera
+   * sección; las demás son marcadores livianos que se montan al acercarse (IntersectionObserver,
+   * margen de 600 px) o justo antes de saltar a ellas desde el índice. Así abrir el cuaderno
+   * no bloquea la aplicación.
+   */
   function render(cuerpo, cx) {
     cuerpo.classList.add('ed-cuaderno');
     delegar(cuerpo);
+    const montadas = new Set();
     SECCIONES.forEach((x) => {
+      const ph = document.createElement('section');
+      ph.id = `educativo-${x.id}`; ph.className = 'ed-sec ed-pend'; ph.setAttribute('aria-busy', 'true');
+      ph.innerHTML = `<p class="ed-pend-txt">${x.icono} ${x.largo || x.titulo}: preparando la sección…</p>`;
+      cuerpo.appendChild(ph);
+    });
+    const raiz = cuerpo.closest('.em-cuerpo');
+    let io = null;
+    const montar = (x) => {
+      if (!x || montadas.has(x.id)) return;
+      montadas.add(x.id);
+      const ph = [...cuerpo.children].find((n) => n.id === `educativo-${x.id}`);
+      if (ph && io) io.unobserve(ph);
       try { x.f(cuerpo, cx); }
       catch (e) {
         console.error(`[modo-educativo] sección ${x.id}:`, e);
         let sec = cuerpo.querySelector(`#educativo-${x.id}`);
         if (!sec) { sec = document.createElement('section'); sec.id = `educativo-${x.id}`; sec.className = 'ed-sec'; cuerpo.appendChild(sec); }
+        sec.classList.remove('ed-pend'); sec.removeAttribute('aria-busy');
         const p = document.createElement('p'); p.className = 'ed-error';
         p.textContent = `No se pudo mostrar esta sección (${x.titulo}): ${e.message}`;
         sec.appendChild(p);
       }
-    });
+      const sec = cuerpo.querySelector(`#educativo-${x.id}`);
+      if (sec && montadas.size > 2) { try { (cx.tex || (typeof Modos !== 'undefined' && Modos.tex))?.(sec); } catch { /* sin KaTeX: texto plano */ } }
+    };
+    const porId = (id) => SECCIONES.find((q) => `educativo-${q.id}` === id || q.id === id);
+    SECCIONES.slice(0, 2).forEach(montar);
+    if (typeof IntersectionObserver === 'undefined') { SECCIONES.forEach(montar); return; }
+    io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) montar(porId(e.target.id)); }), { root: raiz || null, rootMargin: '600px 0px' });
+    cuerpo.querySelectorAll(':scope > .ed-pend').forEach((ph) => io.observe(ph));
+    // Índice del modo y tarjetas de Inicio: monta el destino antes del desplazamiento y, al terminar, corrige la posición
+    // (las secciones intermedias pueden montarse durante el viaje y cambiar de alto).
+    document.addEventListener('click', (e) => {
+      const b = e.target.closest?.('#espacioModo[data-modo="educativo"] .em-indice button[data-ir], .ed-cuaderno .ed-ind[data-ir]');
+      if (!b) return;
+      const x = porId(b.dataset.ir);
+      montar(x);
+      const dest = x && document.getElementById(`educativo-${x.id}`);
+      if (!dest || !raiz) return;
+      let hecho = false;
+      const ajustar = () => { if (hecho) return; hecho = true; const d = dest.getBoundingClientRect().top - raiz.getBoundingClientRect().top; if (Math.abs(d) > 24) raiz.scrollBy({ top: d, behavior: 'instant' }); };
+      raiz.addEventListener('scrollend', ajustar, { once: true });
+      setTimeout(ajustar, 1400);   // navegadores sin «scrollend»
+    }, true);
   }
 
   if (typeof Modos !== 'undefined') {
