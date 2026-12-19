@@ -1,0 +1,40 @@
+/* ============================================================================
+   Espacio de trabajo de los modos Educativo, Científico y Docente (js/modos.js)
+   ============================================================================ */
+.espacio-modo { position: fixed; top: 86px; left: 12px; right: 12px; bottom: 12px; z-index: 7; display: flex; flex-direction: column; overflow: hidden; background: rgba(9, 17, 26, 0.94); }
+.espacio-modo[hidden] { display: none; }
+.em-cab { display: flex; align-items: center; gap: 14px; padding: 10px 14px; border-bottom: 1px solid var(--borde); flex: none; }
+.em-titulo { display: flex; align-items: center; gap: 10px; flex: none; max-width: 32%; }
+.em-ico { font-size: 28px; }
+.em-titulo h2 { margin: 0; font-size: 17px; line-height: 1.2; }
+.em-titulo p { margin: 0; font-size: 11.5px; color: var(--suave); }
+.em-indice { flex: 1; min-width: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: thin; padding: 2px; }
+.em-indice button { flex: none; border: 1px solid var(--borde); background: rgba(255, 255, 255, 0.04); color: var(--texto); border-radius: 99px; padding: 6px 11px; font-size: 12px; cursor: pointer; white-space: nowrap; transition: 0.2s; }
+.em-indice button:hover { border-color: rgba(45, 212, 191, 0.5); }
+.em-indice button.activo { background: rgba(45, 212, 191, 0.18); border-color: var(--acento); color: #fff; }
+.em-acciones { display: flex; gap: 6px; flex: none; }
+.em-cuerpo { flex: 1; overflow-y: auto; scroll-behavior: smooth; padding: 18px clamp(12px, 3vw, 40px) 60px; }
+.em-contenido { max-width: 1180px; margin: 0 auto; }
+.em-contenido[hidden] { display: none; }
+/* Nada se monta encima de nada: los hijos de rejillas y filas pueden encogerse,
+   las ecuaciones en bloque se quedan dentro de su caja (js/modos.js las reduce)
+   y los medios no desbordan su columna. */
+.em-contenido :is([class*="grid"], [class*="rejilla"], [class*="fila"], [class*="cols"], [class*="col-"]) > * { min-width: 0; }
+.em-contenido .katex-display { max-width: 100%; overflow-x: auto; overflow-y: hidden; padding: 4px 2px; scrollbar-width: thin; }
+.em-contenido .katex { white-space: nowrap; }
+.em-contenido :is(img, svg, video, table) { max-width: 100%; }
+.em-pildora { position: fixed; left: 50%; bottom: 60px; transform: translateX(-50%); z-index: 7; border: 1px solid rgba(45, 212, 191, 0.6); background: rgba(10, 20, 32, 0.94); color: #fff; border-radius: 99px; padding: 9px 16px; font-size: 13px; cursor: pointer; box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55); backdrop-filter: blur(6px); }
+.em-pildora[hidden] { display: none; }
+body.con-modo .indicadores, body.con-modo .ind.suelta { visibility: hidden; }
+@media (max-width: 900px) {
+  .espacio-modo { top: 118px; left: 6px; right: 6px; bottom: 6px; }
+  .em-cab { flex-wrap: wrap; gap: 8px; }
+  .em-titulo { max-width: none; flex: 1; }
+  .em-indice { order: 3; flex-basis: 100%; }
+  .em-indice button span { display: none; }
+}
+@media (max-width: 560px) {
+  .em-titulo p, .em-acciones [data-em="min"] span { display: none; }
+  .em-titulo h2 { font-size: 15.5px; }
+  .em-ico { font-size: 22px; }
+}

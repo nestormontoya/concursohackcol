@@ -162,7 +162,8 @@ const App = (() => {
   function sincronizarFiltros() {
     const F = Mapa.filtro;
     $('rngMag').value = F.magMin; $('outMag').textContent = Geo.fmtNum(F.magMin, 1);
-    const hasta = Math.min(F.anioHasta, new Date().getFullYear());
+    // 2100 = «sin límite»: el deslizador muestra el año actual; un año elegido (hasta 2050) se respeta.
+    const hasta = F.anioHasta > 2050 ? new Date().getFullYear() : F.anioHasta;
     $('rngAnio').value = hasta; $('outAnio').textContent = hasta;
     indicadorSismos();
   }
@@ -170,6 +171,38 @@ const App = (() => {
   function indicadorSismos() {
     const n = Mapa.sismosFiltrados().length;
     $('indSismos').querySelector('b').textContent = n.toLocaleString('es-CO');
+    notaFuturo();
+  }
+
+  /*
+   * Años futuros del filtro (hasta 2050). Después del año actual NO hay registros:
+   * los sismos no se pueden predecir. Lo que sí se puede decir es estadístico:
+   * con la tasa media observada desde 1970 (λ = sismos / años, con la misma
+   * magnitud mínima y el mismo radio), el número esperado en t años es λ·t y la
+   * probabilidad de al menos uno es 1 − e^(−λt) (modelo de Poisson: supone que
+   * los sismos ocurren al azar y de forma independiente con tasa constante).
+   */
+  function notaFuturo() {
+    const nota = $('notaFuturo'); if (!nota) return;
+    const hoy = new Date(), anioHoy = hoy.getFullYear(), hasta = +$('rngAnio').value;
+    const pct = ((anioHoy - 1970) / (2050 - 1970)) * 100;   // marca «hoy» en la escala
+    $('marcaHoy').style.left = `${pct}%`;
+    $('rngAnio').style.setProperty('--hoy', `${pct}%`);
+    if (hasta <= anioHoy) { nota.hidden = true; return; }
+    const F = Mapa.filtro;
+    const catalogo = Datos.estado.sismos?.features || [];
+    const n = catalogo.filter((f) => f.properties.mag >= F.magMin && f.properties.dist_km <= F.radioKm).length;
+    const anios = (hoy - new Date(Date.UTC(1970, 0, 1))) / (365.25 * 864e5);   // años de catálogo (≈ 57)
+    const lambda = n / anios;                                                  // sismos por año
+    const t = hasta - anioHoy;                                                 // de enero de ${anioHoy + 1} a diciembre de «hasta»
+    const esperados = lambda * t, p = 1 - Math.exp(-esperados);
+    const mag = Geo.fmtNum(F.magMin, 1);
+    nota.hidden = false;
+    nota.innerHTML = `🔮 <b>${anioHoy + 1}–${hasta}: aún no hay registros.</b> Los sismos no se pueden predecir.
+      <span>Estadística: desde 1970 hubo ${n.toLocaleString('es-CO')} sismos M ≥ ${mag} a ${F.radioKm} km
+      (≈ ${Geo.fmtNum(lambda, 1)} por año). Con esa tasa se esperarían <b>≈ ${Math.round(esperados).toLocaleString('es-CO')}</b> en ${t} ${t === 1 ? 'año' : 'años'};
+      probabilidad de al menos uno: <b>${p > 0.995 ? '> 99' : Geo.fmtNum(p * 100, 0)} %</b>.</span>
+      <small>Modelo de Poisson con tasa constante · catálogo USGS · no es un pronóstico.</small>`;
   }
 
   function conectar() {
@@ -195,6 +228,8 @@ const App = (() => {
       modoActual = b.dataset.modo;
       document.querySelectorAll('.modo').forEach((x) => x.classList.toggle('activo', x === b));
       sugerencias();
+      // Educativo, Científico y Docente abren su espacio de trabajo; Ciudadano vuelve al mapa.
+      if (modoActual === 'ciudadano') Modos.cerrar(); else Modos.abrir(modoActual);
       toast(`Modo ${b.textContent.trim()}: VIVA IA adapta sus respuestas.`);
     });
     document.querySelectorAll('.plegar').forEach((b) => b.onclick = () => $(b.dataset.plegar).classList.toggle('plegado'));
@@ -285,7 +320,7 @@ const App = (() => {
       Datos.sismosEnVivo().then((n) => { if (n) { Mapa.map.getSource('sismos').setData(E.sismos); indicadorSismos(); toast(`USGS en vivo: ${n} sismo(s) nuevo(s) desde la descarga.`); } }).catch(() => {});
       Datos.clima().then((c) => {
         Paneles.clima('Cartago');
-        Ciencia.actualizarDatos();
+        Ciencia.actualizarDatos(); Modos.datosActualizados();
         const k = c.Cartago;
         if (k) {
           const i = k.daily.time.indexOf(Datos.hoyISO());
@@ -295,7 +330,7 @@ const App = (() => {
       }).catch(() => { $('indClima').querySelector('small').textContent = 'Open-Meteo sin conexión'; });
       Datos.rio().then((r) => {
         Paneles.rio();
-        Ciencia.actualizarDatos();
+        Ciencia.actualizarDatos(); Modos.datosActualizados();
         const i = r.daily.time.indexOf(Datos.hoyISO());
         $('indRio').querySelector('b').textContent = `${Geo.fmtNum(r.daily.river_discharge[i >= 0 ? i : 0], 0)} m³/s`;
         $('indRio').querySelector('small').textContent = 'río principal cerca de Cartago · GloFAS';
