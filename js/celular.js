@@ -28,7 +28,8 @@ const Celular = (() => {
     const iPadOS = navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
     const so = /android/i.test(ua) ? 'android' : (/iphone|ipad|ipod/i.test(ua) || iPadOS) ? 'ios'
       : /windows/i.test(ua) ? 'windows' : /mac os/i.test(ua) ? 'mac' : /linux|cros/i.test(ua) ? 'linux' : 'otro';
-    const dedo = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 1;
+    // Un portátil con pantalla táctil usa sobre todo el touchpad (puntero fino): sigue siendo PC.
+    const dedo = matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 1 && (so === 'android' || so === 'ios'));
     const corto = Math.min(screen.width || innerWidth, screen.height || innerHeight);
     const uaMovil = /mobi|iphone|ipod|android.+mobile/i.test(ua) || navigator.userAgentData?.mobile === true;
     let equipo;
