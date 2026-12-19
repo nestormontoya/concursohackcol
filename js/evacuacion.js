@@ -734,24 +734,103 @@ const Evacuacion = (() => {
     mapa().getSource('precision')?.setData({ type: 'Feature', geometry: Geo.circulo(p, r, 48), properties: {} });
   }
 
-  /** Pide la ubicación real una vez (botón 📡 Mi ubicación). */
+  /* ---- Sensores del celular durante la guía (acelerómetro y brújula) ----
+     Acelerómetro: cuenta pasos (picos de |a| con gravedad, filtrados) y dice si la persona
+     camina o está quieta. Brújula: orienta el mapa hacia donde mira el celular cuando el GPS
+     no da rumbo (al estar quieto o caminando despacio). Nada se guarda ni se envía. */
+  const sens = { pasos: 0, ultimoPaso: 0, filtro: 9.81, arriba: false, rumbo: null, chip: null, mov: null, ori: null, ultimoGiro: 0 };
+  async function pedirSensoresIOS() {
+    // iPhone exige pedir permiso a los sensores dentro del toque del usuario.
+    try { if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') await DeviceMotionEvent.requestPermission(); } catch { /* sin permiso */ }
+    try { if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') await DeviceOrientationEvent.requestPermission(); } catch { /* sin permiso */ }
+  }
+  function chipSensores() {
+    if (!sens.chip) { sens.chip = document.createElement('div'); sens.chip.className = 'ev-sensores'; sens.chip.setAttribute('role', 'status'); document.body.appendChild(sens.chip); }
+    const quieto = Date.now() - sens.ultimoPaso > 4000;
+    const gps = Number.isFinite(estado.precision_m) ? `📡 ± ${Math.round(estado.precision_m)} m` : '📡 …';
+    const mov = sens.mov ? `${quieto ? '🧍 Quieto' : '🚶 Caminando'} · ${sens.pasos} pasos` : '🚶 sin acelerómetro';
+    const bru = sens.rumbo != null ? `🧭 ${Math.round(sens.rumbo)}°` : '';
+    sens.chip.textContent = [gps, mov, bru].filter(Boolean).join(' · ');
+  }
+  function alMovimiento(e) {
+    const g = e.accelerationIncludingGravity; if (!g || g.x == null) return;
+    const m = Math.hypot(g.x, g.y, g.z);
+    sens.filtro = sens.filtro * 0.9 + m * 0.1;           // nivel medio (≈ 9,81 m/s²)
+    const d = m - sens.filtro, ahora = Date.now();
+    if (!sens.arriba && d > 1.2 && ahora - sens.ultimoPaso > 280) { sens.arriba = true; sens.pasos++; sens.ultimoPaso = ahora; if (sens.pasos % 5 === 0) chipSensores(); }
+    else if (sens.arriba && d < 0) sens.arriba = false;
+  }
+  function alOrientar(e) {
+    let r = null;
+    if (Number.isFinite(e.webkitCompassHeading)) r = e.webkitCompassHeading;           // iPhone
+    else if ((e.absolute || e.type === 'deviceorientationabsolute') && Number.isFinite(e.alpha)) r = (360 - e.alpha) % 360; // Android
+    if (r == null) return;
+    sens.rumbo = r;
+    const ahora = Date.now();
+    if (ahora - sens.ultimoGiro > 400) { sens.ultimoGiro = ahora; chipSensores(); }
+  }
+  function iniciarSensores() {
+    sens.pasos = 0; sens.ultimoPaso = 0; sens.rumbo = null;
+    if ('DeviceMotionEvent' in window) { sens.mov = alMovimiento; window.addEventListener('devicemotion', alMovimiento); }
+    const evOri = 'ondeviceorientationabsolute' in window ? 'deviceorientationabsolute' : 'deviceorientation';
+    sens.ori = evOri; window.addEventListener(evOri, alOrientar);
+    chipSensores();
+  }
+  function detenerSensores() {
+    if (sens.mov) window.removeEventListener('devicemotion', sens.mov);
+    if (sens.ori) window.removeEventListener(sens.ori, alOrientar);
+    sens.mov = null; sens.ori = null;
+    sens.chip?.remove(); sens.chip = null;
+  }
+
+  const PRECISION_BUENA_M = 20;   // se deja de afinar al llegar a ± 20 m
+  const AFINAR_MAX_MS = 12000;    // o a los 12 s, con la mejor lectura obtenida
+
+  /** Pide la ubicación REAL del GPS (botón 📡 Mi ubicación). No usa puntos fijos: escucha
+   *  el GPS hasta 12 s y se queda con la lectura más precisa (la primera suele venir del
+   *  Wi‑Fi o de la red, con cientos de metros de error). */
   function usarMiUbicacion() {
     if (!navigator.geolocation) { App.toast('Este navegador no permite obtener la ubicación.'); return Promise.resolve(false); }
-    App.toast('📡 Buscando tu ubicación…', 2500);
-    return new Promise((ok) => navigator.geolocation.getCurrentPosition(
-      (pos) => {
+    if (!window.isSecureContext) { App.toast('🔒 El GPS solo funciona si la app se abre con https (por ejemplo, el enlace de GitHub Pages o profenestor.com) o instalada. Mientras tanto, toca el mapa para elegir tu punto.', 8000); return Promise.resolve(false); }
+    pedirSensoresIOS();
+    return new Promise(async (ok) => {
+      try {
+        const st = await navigator.permissions?.query({ name: 'geolocation' });
+        if (st?.state === 'denied') { App.toast('📵 La ubicación está bloqueada para esta página. Toca el candado 🔒 junto a la dirección → Permisos → Ubicación → Permitir, y activa el GPS del celular.', 9000); ok(false); return; }
+      } catch { /* el navegador no informa el permiso */ }
+      App.toast('📡 Buscando tu ubicación con el GPS… (al aire libre es más preciso)', 3000);
+      let mejor = null, fin = false, id = null, tope = null, n = 0;
+      const t0 = Date.now();
+      const aplicar = (pos) => {
         const p = [pos.coords.longitude, pos.coords.latitude];
         estado.precision_m = pos.coords.accuracy;
         fijarOrigen(p, 'Mi ubicación', { gps: true });
         dibujarYo(p, pos.coords.accuracy);
         const lejos = Geo.distanciaKm(p, Datos.CARTAGO);
         if (lejos > CONFIG.RADIO_MUNICIPIO_KM) App.toast(`Estás a ${Geo.fmtNum(lejos, 0)} km de Cartago. Los sitios seguros de la app son de Cartago: elige un destino en el mapa o una institución.`, 7000);
-        mapa().flyTo({ center: p, zoom: 15.5, pitch: 50 });
-        ok(true);
-      },
-      (e) => { App.toast(ERRORES_GPS[e.code] || 'No se pudo obtener tu ubicación.', 6000); ok(false); },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 },
-    ));
+        else if (pos.coords.accuracy > 100) App.toast(`📡 Ubicación aproximada (± ${Math.round(pos.coords.accuracy)} m): activa el GPS del celular («Ubicación precisa») y vuelve a tocar 📡 para afinarla.`, 7000);
+        else App.toast(`📡 Tu ubicación real: ± ${Math.round(pos.coords.accuracy)} m.`, 3500);
+        mapa().flyTo({ center: p, zoom: pos.coords.accuracy > 300 ? 14 : 16.5, pitch: 50 });
+      };
+      const terminar = () => {
+        if (fin) return; fin = true;
+        if (id != null) navigator.geolocation.clearWatch(id);
+        clearTimeout(tope);
+        if (mejor) { aplicar(mejor); ok(true); } else { App.toast(ERRORES_GPS[3], 6000); ok(false); }
+      };
+      id = navigator.geolocation.watchPosition((pos) => {
+        if (fin) return;
+        n++;
+        if (!mejor || pos.coords.accuracy < mejor.coords.accuracy) mejor = pos;
+        dibujarYo([mejor.coords.longitude, mejor.coords.latitude], mejor.coords.accuracy);
+        if (mejor.coords.accuracy <= PRECISION_BUENA_M || (n >= 3 && Date.now() - t0 > 5000 && mejor.coords.accuracy <= 50)) terminar();
+      }, (e) => {
+        if (mejor) { terminar(); return; }
+        fin = true; if (id != null) navigator.geolocation.clearWatch(id); clearTimeout(tope);
+        App.toast(ERRORES_GPS[e.code] || 'No se pudo obtener tu ubicación.', 7000); ok(false);
+      }, { enableHighAccuracy: true, timeout: AFINAR_MAX_MS, maximumAge: 0 });
+      tope = setTimeout(terminar, AFINAR_MAX_MS);
+    });
   }
 
   /** Guía en vivo: sigue la posición real, da indicaciones y recalcula si te sales de la ruta. */
@@ -762,13 +841,18 @@ const Evacuacion = (() => {
     detenerGuia();
     estado.caminante?.remove(); estado.caminante = null;
     avisarMovil('guia');
+    if (!window.isSecureContext) { App.toast('🔒 La guía en vivo necesita https (enlace de GitHub Pages o profenestor.com) o la app instalada.', 8000); return; }
+    pedirSensoresIOS();
+    iniciarSensores();
     banner('<div class="eg-flecha">📡</div><div class="eg-texto"><b>Buscando tu posición…</b><small>Permite el acceso a la ubicación y camina con cuidado.</small></div><button data-detener aria-label="Detener">✕</button>');
     estado.guia.watchId = navigator.geolocation.watchPosition(async (pos) => {
       const p = [pos.coords.longitude, pos.coords.latitude];
+      estado.precision_m = pos.coords.accuracy;
       dibujarYo(p, pos.coords.accuracy);
+      chipSensores();
       const g = actualizarGuia(p, { enVivo: true });
       if (!g) return;
-      mapa().easeTo({ center: p, zoom: 17, pitch: 55, bearing: Number.isFinite(pos.coords.heading) ? pos.coords.heading : mapa().getBearing(), duration: 800 });
+      mapa().easeTo({ center: p, zoom: 17, pitch: 55, bearing: (Number.isFinite(pos.coords.heading) && (pos.coords.speed || 0) > 0.8) ? pos.coords.heading : (sens.rumbo ?? mapa().getBearing()), duration: 800 });
       if (g.restante_m < CONFIG.LLEGADA_M) { detenerGuia(); llegada(estado.resultado); return; }
       const ahora = Date.now();
       if (g.distancia_m > CONFIG.FUERA_DE_RUTA_M && pos.coords.accuracy < 60 && !estado.guia.recalculando && ahora - estado.guia.ultimoRecalculo > CONFIG.RECALCULO_MIN_MS) {
@@ -786,6 +870,7 @@ const Evacuacion = (() => {
   }
 
   function detenerGuia() {
+    detenerSensores();
     if (estado.guia.watchId != null) { navigator.geolocation.clearWatch(estado.guia.watchId); avisarMovil('fin-guia'); }
     estado.guia.watchId = null;
   }

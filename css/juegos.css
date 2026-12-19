@@ -632,3 +632,32 @@
   .jg-bb { min-width: 44px; min-height: 44px; }
 }
 .jg-disp > b { flex: none; white-space: nowrap; }  /* la cifra nunca se parte en dos renglones */
+
+/* ===== Auditoría de juegos (dic. 2026): plegar/mostrar, voz, respuesta correcta y tarjeta de resultado ===== */
+.jg-preg-cab .jg-bb-voz { margin-left: auto; }
+.jg-preg-cab .jg-bb-voz + .jg-bb-plegar { margin-left: 0; }
+.jg-bb-plegar { width: auto; padding: 0 10px; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.jg-barra-mostrar { display: inline-block; margin-left: 8px; padding: 2px 10px; border-radius: 99px; background: #fbbf24; color: #1c1404; font-weight: 800; }
+.jg-retro-correcta { margin: 8px 0 0; font-size: 15px; }
+.jg-diploma-capa { overflow-y: auto; place-items: start center; }
+.jg-diploma-caja { max-height: none; }
+.jg-resumen { width: 100%; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; background: #0d1824; color: #e2e8f0; border: 2px solid var(--des, #2dd4bf); border-radius: 18px; padding: 14px 18px; box-shadow: 0 14px 40px rgba(0, 0, 0, 0.45); }
+.jg-resumen-nota { display: grid; place-items: center; min-width: 110px; padding: 8px 14px; border-radius: 16px; background: color-mix(in srgb, var(--des, #2dd4bf) 22%, transparent); }
+.jg-resumen-nota b { font-size: 46px; line-height: 1; color: var(--des, #2dd4bf); }
+.jg-resumen-nota small { font-size: 13px; opacity: 0.85; }
+.jg-resumen-datos { flex: 1 1 260px; min-width: 0; }
+.jg-resumen-des { font-size: 19px; font-weight: 700; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.jg-estrellas { color: #fbbf24; font-size: 24px; letter-spacing: 2px; }
+.jg-resumen ul { list-style: none; margin: 8px 0 4px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 15px; }
+.jg-resumen-rep { margin: 4px 0 0; font-size: 14px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.jg-record { font-style: normal; color: #fbbf24; font-weight: 800; }
+:root[data-tema="claro"] .jg-resumen { background: #ffffff; color: #0f172a; }
+:root[data-tema="claro"] .jg-resumen-nota b { color: #0f172a; }
+@media (max-width: 520px) {
+  .jg-resumen { padding: 10px 12px; gap: 10px; }
+  .jg-resumen-nota { min-width: 84px; }
+  .jg-resumen-nota b { font-size: 36px; }
+  .jg-bb-plegar { padding: 0 8px; }
+}
+@media print { body.jg-imprimiendo .jg-resumen { display: none !important; } }
+@media (max-width: 520px) { .jg-preg-barra small { display: none; } .jg-preg-barra { padding: 9px 14px; } }

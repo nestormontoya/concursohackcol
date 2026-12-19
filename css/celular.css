@@ -129,3 +129,11 @@
 [data-tema="contraste"] .cel-opcion h3 { color: #ffff00; }
 [data-tema="contraste"] .cel-instalar { background: #000; border: 2px solid #ffff00; }
 [data-tema="contraste"] .cel-accion { background: #ffff00; color: #000; }
+
+/* Guía de evacuación en vivo: lectura de los sensores (GPS, acelerómetro y brújula). */
+.ev-sensores { position: fixed; left: 50%; bottom: calc(72px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 950;
+  max-width: calc(100vw - 24px); padding: 7px 14px; border-radius: 999px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  background: rgba(9, 27, 44, .94); color: #e8fbf7; border: 1px solid rgba(118, 237, 219, .6); font: 600 13px/1.2 system-ui, sans-serif;
+  box-shadow: 0 6px 18px rgba(0,0,0,.35); pointer-events: none; }
+[data-tema="claro"] .ev-sensores { background: #fff; color: #10202c; border-color: #0b7a6c; }
+[data-tema="contraste"] .ev-sensores { background: #000; color: #fff; border: 2px solid #ffff00; }

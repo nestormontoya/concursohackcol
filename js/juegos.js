@@ -34,7 +34,7 @@ const Juegos = (() => {
   const CLAVE_PREF = 'cv360.juegos.pref';
   const MAX_PARTIDAS = 300;
   const LETRAS = ['A', 'B', 'C', 'D'];
-  const NIVELES = { 1: 'Básico', 2: 'Medio', 3: 'Avanzado', mixto: 'Mixto' };
+  const NIVELES = { 1: 'Fácil', 2: 'Medio', 3: 'Difícil', mixto: 'Mixto' };
   const COMPETENCIAS = { uso: 'Uso comprensivo del conocimiento', explicacion: 'Explicación de fenómenos', indagacion: 'Indagación' };
   const COMP_CORTA = { uso: 'Uso', explicacion: 'Explicación', indagacion: 'Indagación' };
   const EQUIPOS_BASE = [
@@ -929,7 +929,8 @@ const Juegos = (() => {
           ${eq}
           <span class="jg-preg-num">${opts.numero ? `Pregunta ${opts.numero}${opts.total ? ' de ' + opts.total : ''}` : esc(opts.titulo || '')}</span>
           ${opts.puntos ? `<span class="jg-preg-pts">💎 ${opts.puntos} pts</span>` : ''}
-          <button type="button" class="jg-bb" data-p="col" title="Colapsar para ver el tablero (Esc)" aria-label="Colapsar la pregunta">▁</button>
+          <button type="button" class="jg-bb jg-bb-voz" data-p="voz" title="Leer la pregunta en voz alta" aria-label="Leer la pregunta en voz alta">🗣️</button>
+          <button type="button" class="jg-bb jg-bb-plegar" data-p="col" title="Plegar para ver el tablero (Esc)" aria-label="Plegar la pregunta">▾ Plegar</button>
         </header>
         <div class="jg-preg-cuerpo">
           ${tiempo > 0 ? `<div class="jg-reloj" aria-live="off"><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="19" class="jg-reloj-fondo"/><circle cx="22" cy="22" r="19" class="jg-reloj-arco"/></svg><b>${tiempo}</b></div>` : ''}
@@ -949,7 +950,8 @@ const Juegos = (() => {
         <footer class="jg-preg-pie" hidden><button type="button" class="btn jg-btn-grande" data-p="seguir">Continuar ⏎</button></footer>`;
       const barra = nodo('button', 'jg-preg-barra');
       barra.type = 'button';
-      barra.innerHTML = `📋 <b>${opts.numero ? `Pregunta ${opts.numero}` : 'Pregunta'}</b> en curso · toca aquí o pulsa <kbd>Esc</kbd> para volver`;
+      barra.innerHTML = `📋 <b>${opts.numero ? `Pregunta ${opts.numero}` : 'Pregunta'}</b> en curso <span class="jg-barra-mostrar">▴ Mostrar</span> <small>(o <kbd>Esc</kbd>)</small>`;
+      barra.setAttribute('aria-label', 'Mostrar la pregunta');
       barra.hidden = true;
       capa.append(caja);
       document.body.append(capa, barra);
@@ -986,7 +988,8 @@ const Juegos = (() => {
         retro.hidden = false;
         retro.className = `jg-retro ${acierto ? 'bien' : 'mal'}`;
         retro.innerHTML = `
-          <div class="jg-retro-tit">${acierto ? `✅ ¡Correcto!${opts.puntos ? ` <b>+${opts.puntos}</b>` : ''}` : i == null ? `⏰ ¡Se acabó el tiempo! La correcta era la <b>${LETRAS[p.correcta]}</b>` : `❌ No es esa. La correcta es la <b>${LETRAS[p.correcta]}</b>`}</div>
+          <div class="jg-retro-tit">${acierto ? `✅ ¡Correcto!${opts.puntos ? ` <b>+${opts.puntos}</b>` : ''}` : i == null ? `⏰ ¡Se acabó el tiempo! La correcta era la <b>${LETRAS[p.correcta]}</b>` : `❌ Incorrecto. La correcta es la <b>${LETRAS[p.correcta]}</b>`}</div>
+          ${acierto ? '' : `<p class="jg-retro-correcta">✔️ Respuesta correcta: <b>${LETRAS[p.correcta]}.</b> ${esc(p.opciones[p.correcta])}</p>`}
           ${p.explicacion ? `<p class="jg-retro-exp">📘 ${esc(p.explicacion)}</p>` : ''}`;
         tex(retro);
         caja.querySelector('.jg-preg-pie').hidden = false;
@@ -997,7 +1000,18 @@ const Juegos = (() => {
         cerrar();
         resolve({ acierto: elegida === p.correcta, elegida, segundos: Math.round((performance.now() - t0) / 100) / 10, comodines: usados });
       }
-      function cerrar() { pararReloj(); capa.remove(); barra.remove(); if (E.pregunta === reg) E.pregunta = null; }
+      function cerrar() { pararReloj(); callar(); capa.remove(); barra.remove(); if (E.pregunta === reg) E.pregunta = null; }
+      function callar() { try { if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel(); } catch (e) { /* sin voz */ } }
+      function leer() {
+        if (typeof speechSynthesis === 'undefined' || typeof SpeechSynthesisUtterance === 'undefined') { toast('🗣️ Este navegador no puede leer en voz alta'); return; }
+        if (speechSynthesis.speaking) { callar(); return; }
+        const limpio = (x) => String(x || '').replace(/\\\(|\\\)|\$\$/g, ' ').replace(/\\[a-zA-Z]+/g, ' ').replace(/[{}^_]/g, ' ');
+        const u = new SpeechSynthesisUtterance(`${limpio(p.enunciado)}. ${p.opciones.map((o, k) => `${LETRAS[k]}: ${limpio(o)}`).join('. ')}.`);
+        u.lang = 'es-CO'; u.rate = 0.95;
+        const v = speechSynthesis.getVoices().find((x) => /^es[-_]CO/i.test(x.lang)) || speechSynthesis.getVoices().find((x) => /^es/i.test(x.lang));
+        if (v) u.voice = v;
+        speechSynthesis.speak(u);
+      }
       function abortar() { cerrar(); resolve({ acierto: false, elegida: null, segundos: 0, comodines: usados, abortada: true }); }
       function usarComodin(c) {
         if (respondida || !(disp[c] > 0)) return;
@@ -1020,6 +1034,7 @@ const Juegos = (() => {
       ops.forEach((b) => (b.onclick = (ev) => { if (ev.detail === 0 && performance.now() < armada) return; elegir(Number(b.dataset.i)); }));
       caja.querySelectorAll('.jg-comodin').forEach((b) => (b.onclick = () => usarComodin(b.dataset.c)));
       caja.querySelector('[data-p="col"]').onclick = () => colapsar(true);
+      caja.querySelector('[data-p="voz"]').onclick = () => leer();
       caja.querySelector('[data-p="seguir"]').onclick = (ev) => { if (ev.detail === 0 && performance.now() < armada) return; continuar(); };
       barra.onclick = () => colapsar(false);
 
@@ -1102,7 +1117,7 @@ const Juegos = (() => {
      10. PANTALLA DE CONFIGURACIÓN (común a todos los juegos)
      ========================================================================== */
   const CANTIDADES = [5, 10, 15, 20, 30, 40, 50];
-  const NIVEL_BTNS = [[1, '🌱', 'Básico'], [2, '🌿', 'Medio'], [3, '🌳', 'Avanzado'], ['mixto', '🎲', 'Mixto']];
+  const NIVEL_BTNS = [[1, '🌱', 'Fácil'], [2, '🌿', 'Medio'], [3, '🌳', 'Difícil'], ['mixto', '🎲', 'Mixto']];
 
   /** Cuántos elementos hay para esa configuración (preguntas o palabras). */
   function disponibles(def, cfg) {
@@ -1322,6 +1337,7 @@ const Juegos = (() => {
       juego: r.juego || corrida.def.id,
       jugador: String(r.jugador || corrida.cfg.jugador || 'Jugador').slice(0, 40),
       aciertos, total, nota,
+      nivel: corrida.cfg?.nivel ?? 'mixto',
       puntaje: Math.round(Number(r.puntaje) || 0),
       duracion_s: Math.round(r.duracion_s ?? (Date.now() - corrida.inicio) / 1000),
       porTema: r.porTema || {}, porCompetencia: r.porCompetencia || {},
@@ -1468,11 +1484,14 @@ const Juegos = (() => {
     capa.setAttribute('role', 'dialog'); capa.setAttribute('aria-modal', 'true'); capa.setAttribute('aria-label', 'Diploma de calificación');
     capa.innerHTML = `
       <div class="jg-diploma-caja">
+        ${resumenFinal(partida)}
         <div class="jg-diploma-hoja">${svgDiploma(partida, def)}</div>
         <div class="jg-diploma-btns">
+          ${cfg ? '<button type="button" class="btn" data-d="otra">🔁 Jugar otra vez</button>' : ''}
+          ${cfg && def?.config?.nivel !== false ? '<button type="button" class="btn-fantasma" data-d="nivel">🎚️ Cambiar dificultad</button>' : ''}
           <button type="button" class="btn-fantasma" data-d="imprimir">🖨️ Imprimir</button>
           <button type="button" class="btn-fantasma" data-d="png">🖼️ Descargar PNG</button>
-          ${cfg ? '<button type="button" class="btn" data-d="otra">🔁 Jugar de nuevo</button>' : ''}
+          <button type="button" class="btn-fantasma" data-d="volver">⬅️ Volver a los juegos</button>
           <button type="button" class="btn-fantasma" data-d="cerrar">✕ Cerrar</button>
         </div>
       </div>`;
@@ -1488,11 +1507,40 @@ const Juegos = (() => {
     capa.querySelector('[data-d="imprimir"]').onclick = () => imprimirDiploma();
     capa.querySelector('[data-d="png"]').onclick = () => descargarPNG(partida, def);
     capa.querySelector('[data-d="otra"]')?.addEventListener('click', () => { cerrarDiploma(); iniciar(def, cfg); });
+    capa.querySelector('[data-d="nivel"]')?.addEventListener('click', () => { cerrarDiploma(); pantallaConfig(def); });
+    capa.querySelector('[data-d="volver"]').onclick = () => { cerrarDiploma(); cerrarVentana(true); };
     capa.addEventListener('click', (e) => { if (e.target === capa) cerrarDiploma(); });
-    capa.querySelector('[data-d="cerrar"]').focus();
+    (capa.querySelector('[data-d="otra"]') || capa.querySelector('[data-d="cerrar"]')).focus({ preventScroll: true });
+    capa.scrollTop = 0;
     toast(`${des.emoji} Nota ${coma(partida.nota)} · desempeño ${des.nivel}`, 3200);
   }
   function cerrarDiploma() { if (E.diploma) { E.diploma.remove(); E.diploma = null; } }
+
+  /** Tarjeta de resultado: aciertos, puntaje, nota 0–5, desempeño, estrellas, tiempo, récord y temas a repasar. */
+  function resumenFinal(partida) {
+    const des = desempeno(partida.nota);
+    const estrellas = { Superior: 3, Alto: 2, Básico: 1, Bajo: 0 }[des.nivel] ?? 0;
+    const mismas = partidas().filter((x) => x.juego === partida.juego && String(x.nivel ?? 'mixto') === String(partida.nivel ?? 'mixto') && x.fecha !== partida.fecha);
+    const previo = mismas.reduce((m, x) => Math.max(m, Number(x.puntaje) || 0), 0);
+    const record = partida.puntaje > 0 && partida.puntaje > previo;
+    const repasar = Object.entries(partida.porTema || {})
+      .filter(([, v]) => v && v.total > 0 && v.aciertos / v.total < 0.6)
+      .map(([t]) => { const i = temaInfo(t); return `<span class="jg-chip-tema">${i.icono} ${esc(i.nombre)}</span>`; });
+    return `<section class="jg-resumen" aria-label="Resultado de la partida" style="--des:${des.color}">
+      <div class="jg-resumen-nota"><b>${coma(partida.nota)}</b><small>de 5,0</small></div>
+      <div class="jg-resumen-datos">
+        <div class="jg-resumen-des">${des.emoji} Desempeño <b>${des.nivel}</b>
+          <span class="jg-estrellas" role="img" aria-label="${estrellas} de 3 estrellas">${'★'.repeat(estrellas)}${'☆'.repeat(3 - estrellas)}</span></div>
+        <ul>
+          <li>✅ Aciertos <b>${partida.aciertos} / ${partida.total}</b></li>
+          <li>💎 Puntaje <b>${partida.puntaje}</b>${record ? ' <em class="jg-record">🏅 ¡Nuevo récord!</em>' : previo ? ` <small>(récord ${previo})</small>` : ''}</li>
+          <li>🎚️ Dificultad <b>${NIVELES[partida.nivel] || 'Mixto'}</b></li>
+          <li>⏱️ Tiempo <b>${reloj(partida.duracion_s || 0)}</b></li>
+        </ul>
+        <p class="jg-resumen-rep">${repasar.length ? `📚 Temas para repasar: ${repasar.join(' ')}` : partida.total ? '🎯 ¡Ningún tema por debajo del 60 %!' : ''}</p>
+      </div>
+    </section>`;
+  }
 
   function imprimirDiploma() {
     document.body.classList.add('jg-imprimiendo');
@@ -1609,6 +1657,8 @@ const Juegos = (() => {
 
   async function abrir(id) {
     if (!(await puedeAbandonar())) return;
+    // El examen tipo ICFES ahora vive en js/examen-icfes.js (configurable, seis tipos de pregunta y diploma).
+    if (id === 'examen' && typeof ExamenICFES !== 'undefined') { cerrarModales(); cerrarDiploma(); ExamenICFES.abrir(); return; }
     const def = registro.find((d) => d.id === id);
     if (!def) { if (id === 'estadisticas') { E.corrida = null; return estadisticas(); } toast(`No encuentro el juego «${id}»`); return; }
     cerrarModales(); cerrarDiploma();
