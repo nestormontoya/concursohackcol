@@ -432,3 +432,9 @@ body.simulando-evac .indicadores { opacity: 0; visibility: hidden; pointer-event
 #evacDestMio { width: 100%; margin: 2px 0 4px; }
 @media (max-width: 600px) { .perfil-fila, .perfil-form, #pfNuevoLugar { grid-template-columns: 1fr; } .perfil-form .perfil-ancho, #pfNuevoLugar .perfil-ancho { grid-column: auto; } }
 .pf-txt .pf-chip { align-self: flex-start; }
+/* Auto detallado: escala propia (el SVG ya es más grande) y luces de freno encendidas al detenerse. */
+.vehiculo-evac.carro svg { transform: scale(1.3); }
+.vehiculo-evac.carro .stop { transition: fill 0.15s; }
+.vehiculo-evac.carro.detenido svg { animation: none; }
+.vehiculo-evac.carro.detenido .stop { fill: #ff2d2d; filter: drop-shadow(0 0 3px #ff0000); }
+.vehiculo-evac.carro .haz { opacity: 0.55; }
