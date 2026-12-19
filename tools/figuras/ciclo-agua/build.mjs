@@ -14,6 +14,7 @@ const { kitScript } = await import(pathToFileURL(join(SKILL, "scripts", "inline-
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "..", "..", "..");
 const M = await import(pathToFileURL(join(HERE, "model.mjs")).href);
+const MAT = await import(pathToFileURL(join(HERE, "..", "materiales.mjs")).href);
 const MODEL_SRC = readFileSync(join(HERE, "model.mjs"), "utf8").replace(/^export /gm, "");
 const theme = process.argv.includes("--light") ? "light" : "dark";
 
@@ -53,8 +54,7 @@ const P = k.fitProjection(
 const view = k.towardViewer(P);
 const DIAL_FROM = Math.atan2(view[0], -view[1]) + (2 * Math.PI - SWEEP) / 2;
 const at = (p) => k.iso(p, P);
-const S = (paths, style) => k.solidSvg(paths, style);
-const L = (d, style) => k.lineSvg(d, style);
+const { S, L } = MAT.conMaterial(k); // S(paths, { tone, mat }) y L(d, { tone, mat }): piezas con color de material
 const Dt = (points, style) => k.dotsSvg(points, style);
 const byDepth = (points) => [...points].sort((a, b) => k.depthOf([a[0], a[1], 0], P) - k.depthOf([b[0], b[1], 0], P));
 const up = (x, y, z) => G.frameOf([x, y, z], [0, 0, 1], [1, 0, 0], [0, 1, 0]);
@@ -79,18 +79,18 @@ const tickArc = (cx, cy, r, z, half) => {
 function bench() {
   const out = [`<path class="iso-halo" d="${k.haloOf(PLATE, -15, 10, P)}"/>`];
   for (const [x, y] of byDepth(k.corners(PLATE, 20))) {
-    out.push(S(k.cylinder(x, y, 7, -15, 1.6, P, 28), { tone: "lo" }));
-    out.push(S(k.cylinder(x, y, 5.4, -13.4, 3.4, P, 28), { tone: "mid" }));
+    out.push(S(k.cylinder(x, y, 7, -15, 1.6, P, 28), { mat: "caucho", tone: "lo" }));
+    out.push(S(k.cylinder(x, y, 5.4, -13.4, 3.4, P, 28), { mat: "caucho", tone: "mid" }));
   }
-  out.push(S(k.slabOf(PLATE, -10, 10, P, 8, 1.6), { tone: "mid", inner: L(k.sideSeam(PLATE, -4, P, 8), { tone: "faint" }) }));
-  out.push(L(k.planOutline(k.insetPlan(PLATE, 5), 0, P), { tone: "lo" }));
+  out.push(S(k.slabOf(PLATE, -10, 10, P, 8, 1.6), { mat: "madera", tone: "mid", inner: L(k.sideSeam(PLATE, -4, P, 8), { mat: "madera", tone: "faint" }) }));
+  out.push(L(k.planOutline(k.insetPlan(PLATE, 5), 0, P), { mat: "madera", tone: "lo" }));
   const screws = k.corners(PLATE, 10);
-  out.push(L(screws.map(([x, y]) => k.ring(x, y, 2.2, 0, P, 16)).join(""), { tone: "lo" }));
+  out.push(L(screws.map(([x, y]) => k.ring(x, y, 2.2, 0, P, 16)).join(""), { mat: "laton", tone: "lo" }));
   out.push(Dt(screws.map(([x, y]) => at([x, y, 0])), { size: 0.5 }));
   const label = { x: 60, y: 48, w: 48, d: 13, r: 1.2 };
-  out.push(S(k.slabOf(label, 0, 0.8, P, 4), { tone: "lo", crease: "none" }));
-  out.push(L(k.planOutline(k.insetPlan(label, 1.6), 0.8, P, 4), { tone: "faint" }));
-  [[6, 36, 4], [6, 28, 6.8], [6, 40, 9.6]].forEach(([a, b, yy]) => out.push(L(k.lineOnTop([label.x + a, label.y + yy], [label.x + b, label.y + yy], 0.8, P), { tone: "lo", free: true })));
+  out.push(S(k.slabOf(label, 0, 0.8, P, 4), { mat: "laton", tone: "lo", crease: "none" }));
+  out.push(L(k.planOutline(k.insetPlan(label, 1.6), 0.8, P, 4), { mat: "laton", tone: "faint" }));
+  [[6, 36, 4], [6, 28, 6.8], [6, 40, 9.6]].forEach(([a, b, yy]) => out.push(L(k.lineOnTop([label.x + a, label.y + yy], [label.x + b, label.y + yy], 0.8, P), { mat: "laton", tone: "lo", free: true })));
   out.push(Dt([at([label.x + 2.4, label.y + 6.5, 0.8]), at([label.x + label.w - 2.4, label.y + 6.5, 0.8])], { size: 0.4 }));
   // cable del regulador a la lámpara, tendido sobre la base
   out.push(k.wireSvg(at([DIAL[0] - 14, DIAL[1] - 1, 0]), at([POST[0] + 6, POST[1] + 9, 0]), { via: [at([-96, 50, 0]), at([-150, 48, 0]), at([-150, 16, 0])], tone: "lo", size: 1 }));
@@ -99,9 +99,9 @@ function bench() {
 
 function lampBack() {
   const out = [];
-  out.push(S(k.cylinder(POST[0], POST[1], 11, 0, 3, P, 44, 0.5), { tone: "lo" }));
+  out.push(S(k.cylinder(POST[0], POST[1], 11, 0, 3, P, 44, 0.5), { mat: "baquelita", tone: "lo" }));
   out.push(Dt([0, 1, 2, 3].map((i) => [POST[0] + 8 * Math.cos(i * 1.571 + 0.78), POST[1] + 8 * Math.sin(i * 1.571 + 0.78)]).map(([x, y]) => at([x, y, 3])), { size: 0.45 }));
-  out.push(S(k.cylinder(POST[0], POST[1], 2.6, 3, ARM_Z - 3, P, 24), { tone: "mid", crease: "none", inner: L([50, 100, 140].map((z) => k.sideArc(POST[0], POST[1], 2.6, z, P, 14)).join(""), { tone: "faint" }) }));
+  out.push(S(k.cylinder(POST[0], POST[1], 2.6, 3, ARM_Z - 3, P, 24), { mat: "cromo", tone: "mid", crease: "none", inner: L([50, 100, 140].map((z) => k.sideArc(POST[0], POST[1], 2.6, z, P, 14)).join(""), { mat: "cromo", tone: "faint" }) }));
   return out.join("");
 }
 
@@ -109,8 +109,8 @@ function dial() {
   const [x, y] = DIAL;
   const out = [];
   const box = { x: x - 17, y: y - 13, w: 34, d: 26, r: 2 };
-  out.push(S(k.slabOf(box, 0, 2.2, P, 4, 0.4), { tone: "mid" }));
-  out.push(S(k.cylinder(x, y, DIAL_R + 1.5, 2.2, DIAL_Z - 2.2 + 0.6, P, 48), { tone: "lo" }));
+  out.push(S(k.slabOf(box, 0, 2.2, P, 4, 0.4), { mat: "baquelita", tone: "mid" }));
+  out.push(S(k.cylinder(x, y, DIAL_R + 1.5, 2.2, DIAL_Z - 2.2 + 0.6, P, 48), { mat: "papel", tone: "lo" }));
   const minor = [];
   const major = [];
   for (let T = M.T_MIN; T <= M.T_MAX; T += 5) {
@@ -119,24 +119,24 @@ function dial() {
     const r0 = DIAL_R - (big ? 2.6 : 1.3);
     (big ? major : minor).push(k.lineOnTop([x + Math.sin(a) * r0, y - Math.cos(a) * r0], [x + Math.sin(a) * DIAL_R, y - Math.cos(a) * DIAL_R], DIAL_Z + 0.6, P));
   }
-  out.push(L(minor.join(""), { tone: "lo" }), L(major.join(""), { tone: "mid" }));
-  out.push(S(k.cylinder(x, y, 5, DIAL_Z + 0.6, 4, P, 32), { tone: "hi" }));
-  out.push(L(k.knurl(x, y, 5, DIAL_Z + 0.6, DIAL_Z + 4.6, 30, P), { tone: "lo" }));
+  out.push(L(minor.join(""), { mat: "papel", tone: "lo" }), L(major.join(""), { mat: "papel", tone: "mid" }));
+  out.push(S(k.cylinder(x, y, 5, DIAL_Z + 0.6, 4, P, 32), { mat: "laton", tone: "hi" }));
+  out.push(L(k.knurl(x, y, 5, DIAL_Z + 0.6, DIAL_Z + 4.6, 30, P), { mat: "laton", tone: "lo" }));
   out.push(S(k.cylinder(box.x + 6, box.y + box.d - 5, 1.8, 2.2, 1.2, P, 16), { tone: "hi", lit: true }));
   return out.join("");
 }
 
 function inside() {
   const out = [];
-  out.push(S(k.slabOf(k.insetPlan(GLASS, -2), 0, GLASS_Z[0], P, 3), { tone: "lo" }));
+  out.push(S(k.slabOf(k.insetPlan(GLASS, -2), 0, GLASS_Z[0], P, 3), { mat: "basalto", tone: "lo" }));
   // bandeja con agua
-  for (const [x, y] of byDepth(k.corners(TRAY, 5))) out.push(S(k.cylinder(x, y, 2.4, GLASS_Z[0], TRAY_Z[0] - GLASS_Z[0], P, 16), { tone: "mid", crease: "none" }));
-  out.push(S(k.slabOf(TRAY, TRAY_Z[0], TRAY_Z[1] - TRAY_Z[0], P, 3, 0.5), { tone: "mid" }));
+  for (const [x, y] of byDepth(k.corners(TRAY, 5))) out.push(S(k.cylinder(x, y, 2.4, GLASS_Z[0], TRAY_Z[0] - GLASS_Z[0], P, 16), { mat: "acero", tone: "mid", crease: "none" }));
+  out.push(S(k.slabOf(TRAY, TRAY_Z[0], TRAY_Z[1] - TRAY_Z[0], P, 3, 0.5), { mat: "acero", tone: "mid" }));
   out.push(`<path data-part="water" class="wc-water" d=""/>`);
-  out.push(L(k.planOutline(k.insetPlan(TRAY, 2.2), TRAY_Z[1], P, 3), { tone: "lo" }));
+  out.push(L(k.planOutline(k.insetPlan(TRAY, 2.2), TRAY_Z[1], P, 3), { mat: "acero", tone: "lo" }));
   // pluviómetro: pie, agua (viva), tubo de vidrio graduado y embudo
   const [gx, gy] = GAUGE;
-  out.push(S(k.cylinder(gx, gy, 11, GLASS_Z[0], 3.5, P, 44, 0.5), { tone: "mid" }));
+  out.push(S(k.cylinder(gx, gy, 11, GLASS_Z[0], 3.5, P, 44, 0.5), { mat: "acero", tone: "mid" }));
   out.push(`<g data-part="gwater"></g>`);
   out.push(`<g class="wc-glass">${S(k.cylinder(gx, gy, M.TUBE_R, TUBE_Z[0], TUBE_Z[1] - TUBE_Z[0], P, 40), { tone: "mid", crease: "none" })}</g>`);
   const minor = [];
@@ -152,7 +152,7 @@ function inside() {
   out.push(L(G.circleOf(F, FUNNEL_Z[1] - FUNNEL_Z[0], M.FUNNEL_R - 0.8, P, 56), { tone: "lo" }));
   // dedo frío que baja de la tapa: el vapor se condensa en él y gotea
   const C = up(gx, gy, FINGER.z0);
-  out.push(S(G.solidOf([[0, 0.8], [3.5, FINGER.r * 0.8, 1], [5, FINGER.r], [FINGER.z1 - FINGER.z0, FINGER.r]], C, P), { tone: "hi", inner: L(G.arcOf(C, 9, FINGER.r, P) + G.arcOf(C, 15, FINGER.r, P), { tone: "faint" }) }));
+  out.push(S(G.solidOf([[0, 0.8], [3.5, FINGER.r * 0.8, 1], [5, FINGER.r], [FINGER.z1 - FINGER.z0, FINGER.r]], C, P), { mat: "frio", tone: "hi", inner: L(G.arcOf(C, 9, FINGER.r, P) + G.arcOf(C, 15, FINGER.r, P), { mat: "frio", tone: "faint" }) }));
   out.push(`<g data-part="vapor"></g><g data-part="drops"></g>`);
   return out.join("");
 }
@@ -169,13 +169,13 @@ function glass() {
   out.push(L(k.rise([GLASS.x + 30, GLASS.y + GLASS.d, 0], z0 + 6, z1 - 6, P) + k.rise([GLASS.x + 36, GLASS.y + GLASS.d, 0], z0 + 20, z1 - 20, P), { tone: "faint", free: true }));
   // tapa metálica fría (mitad derecha) con vaso de hielo
   const [gx, gy] = GAUGE;
-  out.push(S(k.cylinder(gx, gy, 16, GLASS_Z[1], 1.6, P, 56, 0.4), { tone: "lo" }));
+  out.push(S(k.cylinder(gx, gy, 16, GLASS_Z[1], 1.6, P, 56, 0.4), { mat: "frio", tone: "lo" }));
   out.push(Dt([0, 1, 2, 3, 4, 5].map((i) => [gx + 14.8 * Math.cos(i * 1.047 + 0.5), gy + 14.8 * Math.sin(i * 1.047 + 0.5)]).filter(([x, y]) => (x - gx) * view[0] + (y - gy) * view[1] > -4).map(([x, y]) => at([x, y, GLASS_Z[1] + 1.6])), { size: 0.4 }));
-  out.push(S(k.cylinder(gx, gy, 14, CUP_Z[0], CUP_Z[1] - CUP_Z[0], P, 48, 0.6), { tone: "mid", inner: L(k.sideArc(gx, gy, 14, CUP_Z[0] + 4, P, 30), { tone: "faint" }) }));
+  out.push(S(k.cylinder(gx, gy, 14, CUP_Z[0], CUP_Z[1] - CUP_Z[0], P, 48, 0.6), { mat: "acero", tone: "mid", inner: L(k.sideArc(gx, gy, 14, CUP_Z[0] + 4, P, 30), { mat: "acero", tone: "faint" }) }));
   out.push(L(k.ring(gx, gy, 12.6, CUP_Z[1], P, 48), { tone: "lo" }));
   for (const [dx, dy, h] of byDepth([[-5, -4, 3], [3, -5, 2.4], [-2, 4, 3.6], [5, 3, 2]]).map((p) => p)) {
     const cube = { x: gx + dx - 3, y: gy + dy - 3, w: 6, d: 6, r: 0.8 };
-    out.push(S(k.slabOf(cube, CUP_Z[1] - 3, h + 3, P, 2, 0.5), { tone: "hi" }));
+    out.push(S(k.slabOf(cube, CUP_Z[1] - 3, h + 3, P, 2, 0.5), { mat: "hielo", tone: "hi" }));
   }
   return out.join("");
 }
@@ -183,7 +183,7 @@ function glass() {
 function lampFront() {
   const out = [];
   const arm = { x: POST[0] - 4, y: -2.5, w: LAMP[0] - POST[0] + 8, d: 5, r: 2 };
-  out.push(S(k.slabOf(arm, ARM_Z, 4, P, 4, 0.5), { tone: "mid" }));
+  out.push(S(k.slabOf(arm, ARM_Z, 4, P, 4, 0.5), { mat: "acero", tone: "mid" }));
   out.push(Dt([at([POST[0], 0, ARM_Z + 4]), at([LAMP[0], 0, ARM_Z + 4])], { size: 0.5 }));
   // haz de luz (se aviva con la temperatura)
   const rim = [];
@@ -195,9 +195,9 @@ function lampFront() {
   }
   out.push(`<path data-part="beam" class="wc-beam" d="${k.pathOf(hull([...rim, ...pool]), true)}"/>`);
   out.push(`<path data-part="pool" class="wc-beam" d="${k.pathOf(pool, true)}"/>`);
-  out.push(S(k.cylinder(LAMP[0], 0, 2, SHADE_Z[1], ARM_Z - SHADE_Z[1], P, 16), { tone: "mid", crease: "none" }));
+  out.push(S(k.cylinder(LAMP[0], 0, 2, SHADE_Z[1], ARM_Z - SHADE_Z[1], P, 16), { mat: "cromo", tone: "mid", crease: "none" }));
   const F = up(LAMP[0], 0, SHADE_Z[0]);
-  out.push(S(G.lathe([[0, 13.4], [0, 14], [10, 7, 1], [SHADE_Z[1] - SHADE_Z[0], 4.2], [SHADE_Z[1] - SHADE_Z[0], 0]], F, P), { tone: "mid", inner: L(G.arcOf(F, 2, 13.1, P, { slope: -0.75 }), { tone: "faint" }) }));
+  out.push(S(G.lathe([[0, 13.4], [0, 14], [10, 7, 1], [SHADE_Z[1] - SHADE_Z[0], 4.2], [SHADE_Z[1] - SHADE_Z[0], 0]], F, P), { mat: "lampara", tone: "mid", inner: L(G.arcOf(F, 2, 13.1, P, { slope: -0.75 }), { mat: "lampara", tone: "faint" }) }));
   out.push(S(G.sphereOf([LAMP[0], 0, SHADE_Z[0] - 1.5], 4.6, P), { tone: "hi", lit: true, className: "wc-bulb" }));
   return out.join("");
 }
@@ -220,7 +220,7 @@ const svg = k.figureSvg({
     inside(),
     glass(),
     dial(),
-    `<path data-part="pointer" class="iso-line" data-tone="lit" data-free="end" d="${pointerAt(T0)}" style="stroke-width:1.1"/>`,
+    `<path data-part="pointer" class="iso-line m-papel" data-tone="lit" data-free="end" d="${pointerAt(T0)}" style="stroke-width:1.1"/>`,
     lampFront(),
   ],
 });
@@ -246,16 +246,19 @@ const EXTRA_CSS = `
 .iso-plate{padding:46px 16px 44px}
 .iso-stage{outline:none;border-radius:6px;touch-action:pan-y;cursor:ew-resize}
 .iso-stage:focus-visible{box-shadow:0 0 0 2px var(--anatomy-blue)}
-.iso{--wc-water:#6b9bff;--wc-glass:#9fc0ff;--wc-warm:#ffcf7a}
-.iso[data-theme="light"]{--wc-water:#3e63dd;--wc-glass:#7f9fdc;--wc-warm:#f0a030}
-.wc-water{fill:var(--wc-water);opacity:.45}
-.wc-glass .iso-fill{fill:none!important}.wc-glass .iso-shade,.wc-glass .iso-top{fill:var(--wc-glass)!important;opacity:.045}
-.wc-glass .iso-edge{stroke:var(--anatomy-mid)}
-.wc-gwater .iso-fill,.wc-gwater .iso-shade,.wc-gwater .iso-top{fill:var(--wc-water)!important;opacity:.55}
+.iso{--wc-water:#2f9cff;--wc-glass:#8fd8ff;--wc-glass-edge:hsl(196 55% 68%);--wc-warm:#ffc46b;--wc-vapor:#e4f5ff}
+.iso[data-theme="light"]{--wc-water:#2272d6;--wc-glass:#5aa9d8;--wc-glass-edge:hsl(204 50% 42%);--wc-warm:#f09a20;--wc-vapor:#6fa9d6}
+.wc-water{fill:var(--wc-water);opacity:.62}
+.wc-glass .iso-fill{fill:none!important}.wc-glass .iso-shade,.wc-glass .iso-top{fill:var(--wc-glass)!important;opacity:.085}
+.wc-glass .iso-edge{stroke:var(--wc-glass-edge)}
+.wc-gwater .iso-fill,.wc-gwater .iso-shade,.wc-gwater .iso-top{fill:var(--wc-water)!important;opacity:.7}
 .wc-beam{fill:var(--wc-warm);opacity:0;mix-blend-mode:screen;pointer-events:none}
 .iso[data-theme="light"] .wc-beam{mix-blend-mode:multiply}
 .wc-bulb .iso-shade,.wc-bulb .iso-fill{fill:var(--wc-warm)!important}
-.wc-vapor circle{fill:var(--anatomy-hi)}
+.iso .wc-bulb{--anatomy-lit:#fff0cc;--anatomy-lit-top:#ffeec4;--anatomy-lit-shade:#ffc46b}
+.iso[data-theme="light"] .wc-bulb{--anatomy-lit:#a85d00;--anatomy-lit-top:#ffe3a6;--anatomy-lit-shade:#f09a20}
+.wc-vapor circle{fill:var(--wc-vapor)}
+.iso .iso-swatch[data-mark="lit"] path{stroke:var(--wc-warm)}
 .wc-drops circle{fill:var(--wc-water)}
 .wc-panel{display:grid;grid-template-columns:1fr auto;gap:10px 16px;align-items:center;margin:12px 0 4px;color:var(--anatomy-text);font-size:14px}
 .wc-slider{display:grid;gap:4px}
@@ -410,7 +413,7 @@ const body = k
   .replace("<figcaption", `${CONTROLS}<figcaption`);
 
 let html = k.pageHtml({ title: "Banco del ciclo del agua · Cartago Viva 360", theme, body, script: kitScript() + live, width: 1060 });
-html = html.replace('<html lang="en">', '<html lang="es"><!-- Figura generada con el kit isométrico de la habilidad «anatomy» (Copyright (c) 2026 Ryan, licencia MIT; el código del kit va incrustado en este archivo). -->').replace("</style>", `${EXTRA_CSS}</style>`);
+html = html.replace('<html lang="en">', '<html lang="es"><!-- Figura generada con el kit isométrico de la habilidad «anatomy» (Copyright (c) 2026 Ryan, licencia MIT; el código del kit va incrustado en este archivo). -->').replace("</style>", `${EXTRA_CSS}${MAT.materialCss()}</style>`);
 const outDir = join(ROOT, "figuras");
 mkdirSync(outDir, { recursive: true });
 const name = theme === "light" ? "ciclo-agua-claro.html" : "ciclo-agua.html";

@@ -14,6 +14,7 @@ const { kitScript } = await import(pathToFileURL(join(SKILL, "scripts", "inline-
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "..", "..", "..");
 const M = await import(pathToFileURL(join(HERE, "model.mjs")).href);
+const MAT = await import(pathToFileURL(join(HERE, "..", "materiales.mjs")).href);
 const MODEL_SRC = readFileSync(join(HERE, "model.mjs"), "utf8").replace(/^export /gm, "");
 const theme = process.argv.includes("--light") ? "light" : "dark";
 
@@ -57,8 +58,7 @@ const P = k.fitProjection(
 const view = k.towardViewer(P);
 const DIAL_FROM = Math.atan2(view[0], -view[1]) + (2 * Math.PI - SWEEP) / 2; // el hueco de la escala mira al lector
 const at = (p) => k.iso(p, P);
-const S = (paths, style) => k.solidSvg(paths, style);
-const L = (d, style) => k.lineSvg(d, style);
+const { S, L } = MAT.conMaterial(k); // S(paths, { tone, mat }) y L(d, { tone, mat }): piezas con color de material
 const D = (points, style) => k.dotsSvg(points, style);
 const byDepth = (points) => [...points].sort((a, b) => k.depthOf([a[0], a[1], 0], P) - k.depthOf([b[0], b[1], 0], P));
 const alongY = (x, z) => G.frameOf([x, 0, z], [0, 1, 0], [1, 0, 0], [0, 0, 1]);
@@ -67,27 +67,27 @@ const alongY = (x, z) => G.frameOf([x, 0, z], [0, 1, 0], [1, 0, 0], [0, 0, 1]);
 function plate() {
   const out = [`<path class="iso-halo" d="${k.haloOf(PLATE, -PLATE_H - FOOT_H, PLATE_H, P)}"/>`];
   for (const [x, y] of byDepth(k.corners(PLATE, 18))) {
-    out.push(S(k.cylinder(x, y, 7, -PLATE_H - FOOT_H, 1.6, P, 28), { tone: "lo" }));
-    out.push(S(k.cylinder(x, y, 5.4, -PLATE_H - FOOT_H + 1.6, FOOT_H - 1.6, P, 28), { tone: "mid" }));
+    out.push(S(k.cylinder(x, y, 7, -PLATE_H - FOOT_H, 1.6, P, 28), { mat: "baquelita", tone: "lo" }));
+    out.push(S(k.cylinder(x, y, 5.4, -PLATE_H - FOOT_H + 1.6, FOOT_H - 1.6, P, 28), { mat: "baquelita", tone: "mid" }));
   }
-  out.push(S(k.slabOf(PLATE, -PLATE_H, PLATE_H, P, 8, 1.6), { tone: "mid", inner: L(k.sideSeam(PLATE, -4, P, 8), { tone: "faint" }) }));
-  out.push(L(k.planOutline(k.insetPlan(PLATE, 5), 0, P), { tone: "lo" }));
+  out.push(S(k.slabOf(PLATE, -PLATE_H, PLATE_H, P, 8, 1.6), { mat: "madera", tone: "mid", inner: L(k.sideSeam(PLATE, -4, P, 8), { mat: "madera", tone: "faint" }) }));
+  out.push(L(k.planOutline(k.insetPlan(PLATE, 5), 0, P), { mat: "madera", tone: "lo" }));
   const screws = k.corners(PLATE, 10);
-  out.push(L(screws.map(([x, y]) => k.ring(x, y, 2.2, 0, P, 16)).join(""), { tone: "lo" }));
+  out.push(L(screws.map(([x, y]) => k.ring(x, y, 2.2, 0, P, 16)).join(""), { mat: "laton", tone: "lo" }));
   out.push(D(screws.map(([x, y]) => at([x, y, 0])), { size: 0.5 }));
   // regleta de la base (decorativa, mm del banco)
   const strip = { x: -128, y: PLATE.y + PLATE.d - 13, w: 150, d: 6, r: 1 };
-  out.push(S(k.slabOf(strip, 0, 0.6, P, 3), { tone: "lo", crease: "none" }));
+  out.push(S(k.slabOf(strip, 0, 0.6, P, 3), { mat: "laton", tone: "lo", crease: "none" }));
   const ticks = k.topTicks(strip.x + 4, strip.x + strip.w - 4, 4, 5, strip.y + 0.6, 0.6, [1.8, 3.4], P);
-  out.push(L(ticks.minor, { tone: "lo" }), L(ticks.major, { tone: "mid" }));
+  out.push(L(ticks.minor, { mat: "laton", tone: "lo" }), L(ticks.major, { mat: "laton", tone: "mid" }));
   out.push(D([at([strip.x + 2, strip.y + 3, 0.6]), at([strip.x + strip.w - 2, strip.y + 3, 0.6])], { size: 0.45 }));
   // placa de identificación
   const label = { x: 92, y: PLATE.y + PLATE.d - 22, w: 40, d: 13, r: 1.2 };
-  out.push(S(k.slabOf(label, 0, 0.8, P, 4), { tone: "lo", crease: "none" }));
-  out.push(L(k.planOutline(k.insetPlan(label, 1.6), 0.8, P, 4), { tone: "faint" }));
-  out.push(L(k.lineOnTop([label.x + 5, label.y + 4], [label.x + 30, label.y + 4], 0.8, P), { tone: "lo", free: true }));
-  out.push(L(k.lineOnTop([label.x + 5, label.y + 6.8], [label.x + 24, label.y + 6.8], 0.8, P), { tone: "lo", free: true }));
-  out.push(L(k.lineOnTop([label.x + 5, label.y + 9.6], [label.x + 33, label.y + 9.6], 0.8, P), { tone: "lo", free: true }));
+  out.push(S(k.slabOf(label, 0, 0.8, P, 4), { mat: "laton", tone: "lo", crease: "none" }));
+  out.push(L(k.planOutline(k.insetPlan(label, 1.6), 0.8, P, 4), { mat: "laton", tone: "faint" }));
+  out.push(L(k.lineOnTop([label.x + 5, label.y + 4], [label.x + 30, label.y + 4], 0.8, P), { mat: "laton", tone: "lo", free: true }));
+  out.push(L(k.lineOnTop([label.x + 5, label.y + 6.8], [label.x + 24, label.y + 6.8], 0.8, P), { mat: "laton", tone: "lo", free: true }));
+  out.push(L(k.lineOnTop([label.x + 5, label.y + 9.6], [label.x + 33, label.y + 9.6], 0.8, P), { mat: "laton", tone: "lo", free: true }));
   out.push(D([at([label.x + 2.4, label.y + 6.5, 0.8]), at([label.x + label.w - 2.4, label.y + 6.5, 0.8])], { size: 0.4 }));
   return out.join("");
 }
@@ -95,28 +95,28 @@ function plate() {
 function column() {
   const [x, y] = COL;
   const out = [];
-  out.push(S(k.cylinder(x, y, 10, 0, 2.4, P, 40, 0.5), { tone: "lo" }));
+  out.push(S(k.cylinder(x, y, 10, 0, 2.4, P, 40, 0.5), { mat: "acero", tone: "lo" }));
   out.push(D([0, 1, 2, 3, 4, 5].map((i) => [x + 7.6 * Math.cos(i * 1.047 + 0.3), y + 7.6 * Math.sin(i * 1.047 + 0.3)]).filter(([px, py]) => (px - x) * view[0] + (py - y) * view[1] > -3).map(([px, py]) => at([px, py, 2.4])), { size: 0.45 }));
-  out.push(S(k.cylinder(x, y, 6.2, 2.4, 6, P, 32), { tone: "mid" }));
-  out.push(S(k.cylinder(x, y, 4.5, 8.4, COL_TOP - 8.4, P, 32), { tone: "mid", crease: "none", inner: L([40, 75, 100].map((z) => k.sideArc(x, y, 4.5, z, P, 18)).join(""), { tone: "faint" }) }));
+  out.push(S(k.cylinder(x, y, 6.2, 2.4, 6, P, 32), { mat: "acero", tone: "mid" }));
+  out.push(S(k.cylinder(x, y, 4.5, 8.4, COL_TOP - 8.4, P, 32), { mat: "cromo", tone: "mid", crease: "none", inner: L([40, 75, 100].map((z) => k.sideArc(x, y, 4.5, z, P, 18)).join(""), { mat: "cromo", tone: "faint" }) }));
   const clamp = { x: x - 7, y: y - 7, w: 14, d: 14, r: 2.5 };
-  out.push(S(k.slabOf(clamp, COL_TOP, 12, P, 4, 0.6), { tone: "mid" }));
-  out.push(S(k.cylinder(x, y, 3.6, COL_TOP + 12, 2, P, 24), { tone: "mid" }));
+  out.push(S(k.slabOf(clamp, COL_TOP, 12, P, 4, 0.6), { mat: "acero", tone: "mid" }));
+  out.push(S(k.cylinder(x, y, 3.6, COL_TOP + 12, 2, P, 24), { mat: "acero", tone: "mid" }));
   const thumb = [x - 1, clamp.y + clamp.d + 3];
-  out.push(S(k.slabOf({ x: thumb[0] - 1.4, y: clamp.y + clamp.d, w: 2.8, d: 3, r: 0.8 }, COL_TOP + 4, 4, P, 2), { tone: "mid", crease: "none" }));
-  out.push(S(k.cylinder(thumb[0], thumb[1] + 1.4, 2.6, COL_TOP + 3, 6, P, 20), { tone: "mid" }));
-  out.push(L(k.knurl(thumb[0], thumb[1] + 1.4, 2.6, COL_TOP + 3, COL_TOP + 9, 18, P), { tone: "lo" }));
+  out.push(S(k.slabOf({ x: thumb[0] - 1.4, y: clamp.y + clamp.d, w: 2.8, d: 3, r: 0.8 }, COL_TOP + 4, 4, P, 2), { mat: "laton", tone: "mid", crease: "none" }));
+  out.push(S(k.cylinder(thumb[0], thumb[1] + 1.4, 2.6, COL_TOP + 3, 6, P, 20), { mat: "laton", tone: "mid" }));
+  out.push(L(k.knurl(thumb[0], thumb[1] + 1.4, 2.6, COL_TOP + 3, COL_TOP + 9, 18, P), { mat: "laton", tone: "lo" }));
   return out.join("");
 }
 
 function arm() {
   const out = [];
   const beam = { x: COL[0] + 7, y: -3, w: MASS[0] - COL[0] - 7 + 8, d: 6, r: 2 };
-  out.push(S(k.slabOf(beam, ARM_Z, 5, P, 4, 0.5), { tone: "mid" }));
+  out.push(S(k.slabOf(beam, ARM_Z, 5, P, 4, 0.5), { mat: "acero", tone: "mid" }));
   out.push(D([at([beam.x + 4, 0, ARM_Z + 5]), at([beam.x + beam.w - 4, 0, ARM_Z + 5])], { size: 0.45 }));
   // gancho y tuerca de suspensión
-  out.push(S(k.cylinder(MASS[0], 0, 2.6, HOOK_Z + 2, ARM_Z - HOOK_Z - 2, P, 20), { tone: "mid" }));
-  out.push(S(k.cylinder(MASS[0], 0, 1.6, HOOK_Z, 2, P, 16), { tone: "hi" }));
+  out.push(S(k.cylinder(MASS[0], 0, 2.6, HOOK_Z + 2, ARM_Z - HOOK_Z - 2, P, 20), { mat: "acero", tone: "mid" }));
+  out.push(S(k.cylinder(MASS[0], 0, 1.6, HOOK_Z, 2, P, 16), { mat: "laton", tone: "hi" }));
   out.push(D([at([MASS[0], 0, HOOK_Z])], { size: 0.7, tone: "hi" }));
   return out.join("");
 }
@@ -124,50 +124,50 @@ function arm() {
 function pot() {
   const [x, y] = MASS;
   const out = [];
-  out.push(S(k.cylinder(x, y, POT_R + 2.5, 0, 2, P, 48, 0.4), { tone: "lo" }));
+  out.push(S(k.cylinder(x, y, POT_R + 2.5, 0, 2, P, 48, 0.4), { mat: "acero", tone: "lo" }));
   out.push(D([0, 1, 2, 3, 4, 5, 6, 7].map((i) => [x + (POT_R + 1.3) * Math.cos(i * 0.785 + 0.4), y + (POT_R + 1.3) * Math.sin(i * 0.785 + 0.4)]).filter(([px, py]) => (px - x) * view[0] + (py - y) * view[1] > -6).map(([px, py]) => at([px, py, 2])), { size: 0.4 }));
-  out.push(S(k.cylinder(x, y, POT_R, 2, POT_H - 2, P, 56, 0.6), { tone: "mid", inner: L(k.sideArc(x, y, POT_R, 9, P, 30), { tone: "faint" }) }));
-  out.push(L(k.ring(x, y, POT_R - 1.6, POT_H, P, 56), { tone: "lo" }));
-  out.push(L(k.ring(x, y, POT_R - 5, POT_H, P, 48), { tone: "faint" }));
+  out.push(S(k.cylinder(x, y, POT_R, 2, POT_H - 2, P, 56, 0.6), { mat: "acero", tone: "mid", inner: L(k.sideArc(x, y, POT_R, 9, P, 30), { mat: "acero", tone: "faint" }) }));
+  out.push(L(k.ring(x, y, POT_R - 1.6, POT_H, P, 56), { mat: "acero", tone: "lo" }));
+  out.push(L(k.ring(x, y, POT_R - 5, POT_H, P, 48), { mat: "acero", tone: "faint" }));
   return out.join("");
 }
 
 function massGroup() {
   const [x, y] = MASS;
   const out = [];
-  out.push(S(k.cylinder(x, y, 1.5, POT_H, MASS_Z[0] - POT_H, P, 16), { tone: "mid", crease: "none" }));
-  out.push(S(k.cylinder(x, y, MASS_R, MASS_Z[0], MASS_Z[1] - MASS_Z[0], P, 56, 0.8), { tone: "hi", crease: "lo", inner: L([MASS_Z[0] + 5, MASS_Z[1] - 5].map((z) => k.sideArc(x, y, MASS_R, z, P, 30)).join(""), { tone: "faint" }) }));
-  out.push(L(k.ring(x, y, MASS_R - 3, MASS_Z[1], P, 40), { tone: "lo" }));
+  out.push(S(k.cylinder(x, y, 1.5, POT_H, MASS_Z[0] - POT_H, P, 16), { mat: "cromo", tone: "mid", crease: "none" }));
+  out.push(S(k.cylinder(x, y, MASS_R, MASS_Z[0], MASS_Z[1] - MASS_Z[0], P, 56, 0.8), { mat: "laton", tone: "hi", crease: "lo", inner: L([MASS_Z[0] + 5, MASS_Z[1] - 5].map((z) => k.sideArc(x, y, MASS_R, z, P, 30)).join(""), { mat: "laton", tone: "faint" }) }));
+  out.push(L(k.ring(x, y, MASS_R - 3, MASS_Z[1], P, 40), { mat: "laton", tone: "lo" }));
   out.push(D([0, 1, 2, 3].map((i) => [x + (MASS_R - 6) * Math.cos(i * 1.571 + 0.78), y + (MASS_R - 6) * Math.sin(i * 1.571 + 0.78)]).map(([px, py]) => at([px, py, MASS_Z[1]])), { size: 0.45 }));
-  out.push(S(k.cylinder(x, y, 2.4, MASS_Z[1], 2.4, P, 20), { tone: "mid" }));
+  out.push(S(k.cylinder(x, y, 2.4, MASS_Z[1], 2.4, P, 20), { mat: "cromo", tone: "mid" }));
   out.push(D([at([x, y, MASS_Z[1] + 2.4])], { size: 0.7, tone: "hi" }));
   // brazo (boom) hasta la plumilla
   const boom = { x: x + MASS_R - 3, y: -1.6, w: PEN_X - (x + MASS_R - 3) + 1, d: 3.2, r: 1 };
-  out.push(S(k.slabOf(boom, 40, 3, P, 3, 0.4), { tone: "hi", crease: "lo" }));
+  out.push(S(k.slabOf(boom, 40, 3, P, 3, 0.4), { mat: "cromo", tone: "hi", crease: "lo" }));
   out.push(D([at([boom.x + 5, 0, 43]), at([boom.x + boom.w - 8, 0, 43])], { size: 0.4 }));
   // plumilla: punta (lit) y portaplumilla con depósito de tinta
   out.push(S(k.cylinder(PEN_X, 0, 1.1, PAPER_Z, 39.2 - PAPER_Z, P, 16), { tone: "hi", lit: true }));
   const holder = { x: PEN_X - 3, y: -3, w: 6, d: 6, r: 1.2 };
-  out.push(S(k.slabOf(holder, 39, 6, P, 3, 0.4), { tone: "mid" }));
+  out.push(S(k.slabOf(holder, 39, 6, P, 3, 0.4), { mat: "acero", tone: "mid" }));
   out.push(S(k.cylinder(PEN_X, 0, 2.1, 45, 3.2, P, 20), { tone: "hi", lit: true }));
-  out.push(L(k.ring(PEN_X, 0, 1, 48.2, P, 12), { tone: "lo" }));
+  out.push(L(k.ring(PEN_X, 0, 1, 48.2, P, 12), { mat: "acero", tone: "lo" }));
   return out.join("");
 }
 
 function bed() {
   const out = [`<path class="iso-halo" d="${k.haloOf(k.insetPlan(BED, 4), 0, 0.1, P)}" style="filter:blur(5px)"/>`];
-  for (const [x, y] of byDepth(k.corners(BED, 6))) out.push(S(k.cylinder(x, y, 3, 0, BED_Z[0], P, 20), { tone: "mid", crease: "none" }));
+  for (const [x, y] of byDepth(k.corners(BED, 6))) out.push(S(k.cylinder(x, y, 3, 0, BED_Z[0], P, 20), { mat: "baquelita", tone: "mid", crease: "none" }));
   // rodillo de alimentación con sus soportes (atrás y adelante)
   const RF = alongY(ROLL.x, PAPER_Z - ROLL.r);
-  out.push(S(k.slabOf({ x: ROLL.x - 3, y: -27, w: 6, d: 3, r: 0.8 }, 0, PAPER_Z - ROLL.r + 2, P, 3, 0.3), { tone: "mid" }));
-  out.push(S(G.disc(-24, 24, ROLL.r, RF, P), { tone: "hi", inner: L(G.arcOf(RF, -19, ROLL.r, P) + G.arcOf(RF, 19, ROLL.r, P), { tone: "faint" }) }));
-  out.push(S(G.disc(24, 27, 2, RF, P), { tone: "mid" }));
-  out.push(S(k.slabOf({ x: ROLL.x - 3, y: 24, w: 6, d: 3, r: 0.8 }, 0, PAPER_Z - ROLL.r + 2, P, 3, 0.3), { tone: "mid" }));
-  out.push(S(G.disc(27, 28.4, 3, RF, P), { tone: "mid" }));
-  out.push(S(k.slabOf(BED, BED_Z[0], BED_Z[1] - BED_Z[0], P, 3, 0.6), { tone: "mid", inner: L(k.sideSeam(BED, BED_Z[0] + 3, P, 3), { tone: "faint" }) }));
+  out.push(S(k.slabOf({ x: ROLL.x - 3, y: -27, w: 6, d: 3, r: 0.8 }, 0, PAPER_Z - ROLL.r + 2, P, 3, 0.3), { mat: "acero", tone: "mid" }));
+  out.push(S(G.disc(-24, 24, ROLL.r, RF, P), { mat: "caucho", tone: "hi", inner: L(G.arcOf(RF, -19, ROLL.r, P) + G.arcOf(RF, 19, ROLL.r, P), { mat: "caucho", tone: "faint" }) }));
+  out.push(S(G.disc(24, 27, 2, RF, P), { mat: "acero", tone: "mid" }));
+  out.push(S(k.slabOf({ x: ROLL.x - 3, y: 24, w: 6, d: 3, r: 0.8 }, 0, PAPER_Z - ROLL.r + 2, P, 3, 0.3), { mat: "acero", tone: "mid" }));
+  out.push(S(G.disc(27, 28.4, 3, RF, P), { mat: "acero", tone: "mid" }));
+  out.push(S(k.slabOf(BED, BED_Z[0], BED_Z[1] - BED_Z[0], P, 3, 0.6), { mat: "baquelita", tone: "mid", inner: L(k.sideSeam(BED, BED_Z[0] + 3, P, 3), { mat: "baquelita", tone: "faint" }) }));
   out.push(D([[BED.x + 3, BED.y + 3], [BED.x + BED.w - 3, BED.y + 3], [BED.x + 3, BED.y + BED.d - 3], [BED.x + BED.w - 3, BED.y + BED.d - 3]].map(([x, y]) => at([x, y, BED_Z[1]])), { size: 0.45 }));
   // regla de tiempo fija: 0 s en la plumilla, una marca cada 5 s de papel
-  out.push(S(k.slabOf(RULER, BED_Z[1], 0.6, P, 3), { tone: "lo", crease: "none" }));
+  out.push(S(k.slabOf(RULER, BED_Z[1], 0.6, P, 3), { mat: "laton", tone: "lo", crease: "none" }));
   const top = BED_Z[1] + 0.6;
   const minor = [];
   const major = [];
@@ -176,41 +176,41 @@ function bed() {
     const big = s % 10 === 0;
     (big ? major : minor).push(k.lineOnTop([x, RULER.y + 0.01], [x, RULER.y + (big ? 3.6 : 2)], top, P));
   }
-  out.push(L(minor.join(""), { tone: "lo" }), L(major.join(""), { tone: "mid" }));
-  out.push(L(k.lineOnTop([PEN_X, RULER.y + 0.01], [PEN_X, RULER.y + RULER.d - 0.01], top, P), { tone: "hi" }));
+  out.push(L(minor.join(""), { mat: "laton", tone: "lo" }), L(major.join(""), { mat: "laton", tone: "mid" }));
+  out.push(L(k.lineOnTop([PEN_X, RULER.y + 0.01], [PEN_X, RULER.y + RULER.d - 0.01], top, P), { mat: "laton", tone: "hi" }));
   return out.join("");
 }
 
 function drumBack() {
   const F = alongY(DRUM.x, DRUM.z);
   const out = [];
-  out.push(S(k.slabOf({ x: DRUM.x - 7, y: -34, w: 14, d: 5, r: 1 }, 0, DRUM.z + 4, P, 3, 0.4), { tone: "mid" }));
-  out.push(S(G.disc(-29, -27.5, 4.6, F, P), { tone: "mid" }));
-  out.push(S(G.disc(-27.5, -DRUM.half - 1.2, 2, F, P), { tone: "mid" }));
-  out.push(S(G.disc(-DRUM.half - 1.2, -DRUM.half, DRUM.r + 1.5, F, P), { tone: "mid" }));
-  out.push(S(G.disc(-DRUM.half, DRUM.half, DRUM.r, F, P), { tone: "hi", inner: L(G.arcOf(F, -DRUM.half + 0.05, DRUM.r, P) + G.arcOf(F, DRUM.half - 0.05, DRUM.r, P), { tone: "lo" }) }));
+  out.push(S(k.slabOf({ x: DRUM.x - 7, y: -34, w: 14, d: 5, r: 1 }, 0, DRUM.z + 4, P, 3, 0.4), { mat: "acero", tone: "mid" }));
+  out.push(S(G.disc(-29, -27.5, 4.6, F, P), { mat: "acero", tone: "mid" }));
+  out.push(S(G.disc(-27.5, -DRUM.half - 1.2, 2, F, P), { mat: "cromo", tone: "mid" }));
+  out.push(S(G.disc(-DRUM.half - 1.2, -DRUM.half, DRUM.r + 1.5, F, P), { mat: "acero", tone: "mid" }));
+  out.push(S(G.disc(-DRUM.half, DRUM.half, DRUM.r, F, P), { mat: "papel", tone: "hi", inner: L(G.arcOf(F, -DRUM.half + 0.05, DRUM.r, P) + G.arcOf(F, DRUM.half - 0.05, DRUM.r, P), { mat: "papel", tone: "lo" }) }));
   return out.join("");
 }
 
 function drumFront() {
   const F = alongY(DRUM.x, DRUM.z);
   const out = [];
-  out.push(S(G.disc(DRUM.half, DRUM.half + 1.2, DRUM.r + 1.5, F, P), { tone: "mid" }));
+  out.push(S(G.disc(DRUM.half, DRUM.half + 1.2, DRUM.r + 1.5, F, P), { mat: "acero", tone: "mid" }));
   out.push(D(G.dotsOf(F, DRUM.half + 1.2, DRUM.r - 2, 8, P, { all: true }), { size: 0.45 }));
-  out.push(S(G.disc(DRUM.half + 1.2, 29, 2, F, P), { tone: "mid" }));
+  out.push(S(G.disc(DRUM.half + 1.2, 29, 2, F, P), { mat: "cromo", tone: "mid" }));
   out.push(S(k.slabOf({ x: DRUM.x - 7, y: 29, w: 14, d: 5, r: 1 }, 0, DRUM.z + 4, P, 3, 0.4), { tone: "mid" }));
-  out.push(S(G.disc(34, 35.5, 4.6, F, P), { tone: "mid" }));
-  out.push(S(G.disc(35.5, 38, 2, F, P), { tone: "mid" }));
+  out.push(S(G.disc(34, 35.5, 4.6, F, P), { mat: "acero", tone: "mid" }));
+  out.push(S(G.disc(35.5, 38, 2, F, P), { mat: "cromo", tone: "mid" }));
   // engrane de arrastre del reloj
-  out.push(S(G.disc(38, 41, 10, F, P), { tone: "mid", inner: k.fadedSvg(G.ribsOf(F, 38, 41, 10, 48, P, { fade: [0.1, 0.55] }), { tone: "lo" }) }));
-  out.push(L(G.circleOf(F, 41, 6.5, P, 40), { tone: "faint" }));
-  out.push(S(G.disc(41, 43, 2.6, F, P), { tone: "hi" }));
+  out.push(S(G.disc(38, 41, 10, F, P), { mat: "laton", tone: "mid", inner: k.fadedSvg(G.ribsOf(F, 38, 41, 10, 48, P, { fade: [0.1, 0.55] }), { mat: "laton", tone: "lo" }) }));
+  out.push(L(G.circleOf(F, 41, 6.5, P, 40), { mat: "laton", tone: "faint" }));
+  out.push(S(G.disc(41, 43, 2.6, F, P), { mat: "laton", tone: "hi" }));
   // caja del motor de reloj con piñón
   const box = { x: DRUM.x - 10, y: 43, w: 20, d: 14, r: 1.6 };
   const PF = alongY(DRUM.x, DRUM.z - 10 - 3.6); // piñón tangente al engrane
-  out.push(S(G.disc(39, 43, 3.6, PF, P), { tone: "mid", inner: k.fadedSvg(G.ribsOf(PF, 39, 43, 3.6, 16, P, { fade: [0.1, 0.55] }), { tone: "lo" }) }));
-  out.push(S(k.slabOf(box, 0, 9, P, 4, 0.6), { tone: "mid", inner: L(k.sideSeam(box, 3, P, 4), { tone: "faint" }) }));
-  out.push(L(k.planOutline(k.insetPlan(box, 2.4), 9, P, 4), { tone: "faint" }));
+  out.push(S(G.disc(39, 43, 3.6, PF, P), { mat: "laton", tone: "mid", inner: k.fadedSvg(G.ribsOf(PF, 39, 43, 3.6, 16, P, { fade: [0.1, 0.55] }), { mat: "laton", tone: "lo" }) }));
+  out.push(S(k.slabOf(box, 0, 9, P, 4, 0.6), { mat: "baquelita", tone: "mid", inner: L(k.sideSeam(box, 3, P, 4), { mat: "baquelita", tone: "faint" }) }));
+  out.push(L(k.planOutline(k.insetPlan(box, 2.4), 9, P, 4), { mat: "baquelita", tone: "faint" }));
   out.push(D(k.corners(box, 1.6).map(([x, y]) => at([x, y, 9])), { size: 0.4 }));
   out.push(S(k.cylinder(box.x + 6, box.y + 7, 2.2, 9, 1.6, P, 20), { tone: "hi", lit: true }));
   return out.join("");
@@ -218,15 +218,15 @@ function drumFront() {
 
 function paper() {
   const out = [];
-  out.push(S(k.slabOf(PAPER, PAPER_Z - 0.4, 0.4, P, 2), { tone: "hi", flat: true, crease: "none" }));
-  out.push(L(k.lineOnTop([PAPER.x, 0], [PAPER.x + PAPER.w, 0], PAPER_Z, P), { tone: "faint" }));
+  out.push(S(k.slabOf(PAPER, PAPER_Z - 0.4, 0.4, P, 2), { mat: "papel", tone: "hi", flat: true, crease: "none" }));
+  out.push(L(k.lineOnTop([PAPER.x, 0], [PAPER.x + PAPER.w, 0], PAPER_Z, P), { mat: "papel", tone: "faint" }));
   return out.join("");
 }
 
 function dial() {
   const [x, y] = DIAL;
   const out = [];
-  out.push(S(k.cylinder(x, y, DIAL_R + 2, 0, DIAL_Z, P, 56, 0.6), { tone: "mid" }));
+  out.push(S(k.cylinder(x, y, DIAL_R + 2, 0, DIAL_Z, P, 56, 0.6), { mat: "papel", tone: "mid" }));
   const minor = [];
   const major = [];
   for (let d = M.D_MIN; d <= M.D_MAX; d += 10) {
@@ -235,10 +235,10 @@ function dial() {
     const r0 = DIAL_R - (big ? 2.8 : 1.3);
     (big ? major : minor).push(k.lineOnTop([x + Math.sin(a) * r0, y - Math.cos(a) * r0], [x + Math.sin(a) * DIAL_R, y - Math.cos(a) * DIAL_R], DIAL_Z, P));
   }
-  out.push(L(minor.join(""), { tone: "lo" }), L(major.join(""), { tone: "mid" }));
-  out.push(L(k.ring(x, y, DIAL_R + 0.01, DIAL_Z, P, 64), { tone: "faint" }));
-  out.push(S(k.cylinder(x, y, 5, DIAL_Z, 4, P, 32), { tone: "hi" }));
-  out.push(L(k.knurl(x, y, 5, DIAL_Z, DIAL_Z + 4, 30, P), { tone: "lo" }));
+  out.push(L(minor.join(""), { mat: "papel", tone: "lo" }), L(major.join(""), { mat: "papel", tone: "mid" }));
+  out.push(L(k.ring(x, y, DIAL_R + 0.01, DIAL_Z, P, 64), { mat: "papel", tone: "faint" }));
+  out.push(S(k.cylinder(x, y, 5, DIAL_Z, 4, P, 32), { mat: "laton", tone: "hi" }));
+  out.push(L(k.knurl(x, y, 5, DIAL_Z, DIAL_Z + 4, 30, P), { mat: "laton", tone: "lo" }));
   return out.join("");
 }
 
@@ -260,19 +260,19 @@ const svg = k.figureSvg({
     pot(),
     bed(),
     drumBack(),
-    `<g data-part="drumlines"></g>`,
+    `<g data-part="drumlines" class="m-papel"></g>`,
     paper(),
-    `<path data-part="clock" class="iso-line" data-tone="mid" data-free="end" d=""/>`,
-    `<path data-part="clock0" class="iso-line" data-tone="hi" data-free="end" d=""/>`,
-    `<path data-part="onsetP" class="iso-line" data-tone="blue" data-free="end" d="" style="stroke-width:1"/>`,
-    `<path data-part="onsetS" class="iso-line" data-tone="red" data-free="end" d="" style="stroke-width:1"/>`,
-    `<path data-part="trace" class="iso-line" data-tone="hi" data-free="start" d="" style="stroke-width:1"/>`,
+    `<path data-part="clock" class="iso-line m-papel" data-tone="mid" data-free="end" d=""/>`,
+    `<path data-part="clock0" class="iso-line m-papel" data-tone="hi" data-free="end" d=""/>`,
+    `<path data-part="onsetP" class="iso-line m-papel" data-tone="blue" data-free="end" d="" style="stroke-width:1"/>`,
+    `<path data-part="onsetS" class="iso-line m-papel" data-tone="red" data-free="end" d="" style="stroke-width:1"/>`,
+    `<path data-part="trace" class="iso-line m-papel" data-tone="hi" data-free="start" d="" style="stroke-width:1"/>`,
     drumFront(),
     `<g data-part="mass">${massGroup()}</g>`,
     `<path data-part="wire" class="iso-line" data-tone="mid" d="" style="stroke-width:.9"/>`,
     arm(),
     dial(),
-    `<path data-part="pointer" class="iso-line" data-tone="lit" data-free="end" d="${pointerAt(D0)}" style="stroke-width:1.1"/>`,
+    `<path data-part="pointer" class="iso-line m-papel" data-tone="lit" data-free="end" d="${pointerAt(D0)}" style="stroke-width:1.1"/>`,
     `<circle data-part="hub" cx="${at([DIAL[0], DIAL[1], DIAL_Z + 4])[0].toFixed(1)}" cy="${at([DIAL[0], DIAL[1], DIAL_Z + 4])[1].toFixed(1)}" r="0.9" class="iso-wire-end"/>`,
   ],
 });
@@ -459,7 +459,7 @@ const body =
   }).replace("<figcaption", `${CONTROLS}<figcaption`);
 
 let html = k.pageHtml({ title: "Sismógrafo de tambor · Cartago Viva 360", theme, body, script: kitScript() + live, width: 1060 });
-html = html.replace('<html lang="en">', '<html lang="es"><!-- Figura generada con el kit isométrico de la habilidad «anatomy» (Copyright (c) 2026 Ryan, licencia MIT; el código del kit va incrustado en este archivo). -->').replace("</style>", `${EXTRA_CSS}</style>`);
+html = html.replace('<html lang="en">', '<html lang="es"><!-- Figura generada con el kit isométrico de la habilidad «anatomy» (Copyright (c) 2026 Ryan, licencia MIT; el código del kit va incrustado en este archivo). -->').replace("</style>", `${EXTRA_CSS}${MAT.materialCss()}</style>`);
 const outDir = join(ROOT, "figuras");
 mkdirSync(outDir, { recursive: true });
 const name = theme === "light" ? "sismografo-claro.html" : "sismografo.html";

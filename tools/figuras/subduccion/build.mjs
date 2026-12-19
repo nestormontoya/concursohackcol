@@ -14,6 +14,7 @@ const { kitScript } = await import(pathToFileURL(join(SKILL, "scripts", "inline-
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "..", "..", "..");
 const M = await import(pathToFileURL(join(HERE, "model.mjs")).href);
+const MAT = await import(pathToFileURL(join(HERE, "..", "materiales.mjs")).href);
 const MODEL_SRC = readFileSync(join(HERE, "model.mjs"), "utf8").replace(/^export /gm, "");
 const theme = process.argv.includes("--light") ? "light" : "dark";
 
@@ -130,8 +131,7 @@ const P = k.fitProjection(
 );
 const view = k.towardViewer(P);
 const at = (p) => k.iso(p, P);
-const S = (paths, style) => k.solidSvg(paths, style);
-const L = (d, style) => k.lineSvg(d, style);
+const { S, L } = MAT.conMaterial(k); // S(paths, { tone, mat }) y L(d, { tone, mat }): piezas con color de material
 const Dt = (points, style) => k.dotsSvg(points, style);
 const front = (x, z) => at([x, DY, z]);
 const poly = (pts, closed = true) => k.pathOf(pts.map(([x, z]) => front(x, z)), closed);
@@ -141,21 +141,21 @@ const byDepth = (points) => [...points].sort((a, b) => k.depthOf([a[0], a[1], 0]
 function bench() {
   const out = [`<path class="iso-halo" d="${k.haloOf(PLATE, -14, 10, P)}"/>`];
   for (const [x, y] of byDepth(k.corners(PLATE, 20))) {
-    out.push(S(k.cylinder(x, y, 7, -14, 1.6, P, 28), { tone: "lo" }));
-    out.push(S(k.cylinder(x, y, 5.4, -12.4, 2.4, P, 28), { tone: "mid" }));
+    out.push(S(k.cylinder(x, y, 7, -14, 1.6, P, 28), { mat: "caucho", tone: "lo" }));
+    out.push(S(k.cylinder(x, y, 5.4, -12.4, 2.4, P, 28), { mat: "caucho", tone: "mid" }));
   }
-  out.push(S(k.slabOf(PLATE, -10, 10, P, 8, 1.6), { tone: "mid", inner: L(k.sideSeam(PLATE, -4, P, 8), { tone: "faint" }) }));
-  out.push(L(k.planOutline(k.insetPlan(PLATE, 5), 0, P), { tone: "lo" }));
+  out.push(S(k.slabOf(PLATE, -10, 10, P, 8, 1.6), { mat: "madera", tone: "mid", inner: L(k.sideSeam(PLATE, -4, P, 8), { mat: "madera", tone: "faint" }) }));
+  out.push(L(k.planOutline(k.insetPlan(PLATE, 5), 0, P), { mat: "madera", tone: "lo" }));
   const screws = k.corners(PLATE, 10);
-  out.push(L(screws.map(([x, y]) => k.ring(x, y, 2.2, 0, P, 16)).join(""), { tone: "lo" }));
+  out.push(L(screws.map(([x, y]) => k.ring(x, y, 2.2, 0, P, 16)).join(""), { mat: "laton", tone: "lo" }));
   out.push(Dt(screws.map(([x, y]) => at([x, y, 0])), { size: 0.5 }));
   const label = { x: 120, y: 98, w: 52, d: 15, r: 1.2 };
-  out.push(S(k.slabOf(label, 0, 0.8, P, 4), { tone: "lo", crease: "none" }));
-  out.push(L(k.planOutline(k.insetPlan(label, 1.6), 0.8, P, 4), { tone: "faint" }));
-  [[6, 40, 4.5], [6, 30, 7.5], [6, 44, 10.5]].forEach(([a, b, yy]) => out.push(L(k.lineOnTop([label.x + a, label.y + yy], [label.x + b, label.y + yy], 0.8, P), { tone: "lo", free: true })));
+  out.push(S(k.slabOf(label, 0, 0.8, P, 4), { mat: "laton", tone: "lo", crease: "none" }));
+  out.push(L(k.planOutline(k.insetPlan(label, 1.6), 0.8, P, 4), { mat: "laton", tone: "faint" }));
+  [[6, 40, 4.5], [6, 30, 7.5], [6, 44, 10.5]].forEach(([a, b, yy]) => out.push(L(k.lineOnTop([label.x + a, label.y + yy], [label.x + b, label.y + yy], 0.8, P), { mat: "laton", tone: "lo", free: true })));
   out.push(Dt([at([label.x + 2.6, label.y + 7.5, 0.8]), at([label.x + label.w - 2.6, label.y + 7.5, 0.8])], { size: 0.4 }));
   out.push(`<path class="iso-halo" d="${k.haloOf(k.insetPlan(PLINTH, 6), 0, 0.1, P)}" style="filter:blur(6px)"/>`);
-  out.push(S(k.slabOf(PLINTH, 0, ZB, P, 3, 0.8), { tone: "mid" }));
+  out.push(S(k.slabOf(PLINTH, 0, ZB, P, 3, 0.8), { mat: "baquelita", tone: "mid" }));
   out.push(Dt(k.corners(PLINTH, 3.5).map(([x, y]) => at([x, y, ZB])), { size: 0.45 }));
   return out.join("");
 }
@@ -166,7 +166,7 @@ function rightFace() {
   const R = (y, z) => at([X1, y, z]);
   const face = (z0, z1, cls) => `<path class="${cls}" d="${k.pathOf([R(-DY, z0), R(DY, z0), R(DY, z1), R(-DY, z1)], true)}"/>`;
   const out = [];
-  out.push(face(ZB, litho(X1), "sb-asth"), face(litho(X1), moho(X1), "sb-lith"), face(moho(X1), zTop, "sb-crust"));
+  out.push(face(ZB, litho(X1), "sb-asth sb-asth-r"), face(litho(X1), moho(X1), "sb-lith"), face(moho(X1), zTop, "sb-crust"));
   out.push(L(k.pathOf([R(-DY, moho(X1)), R(DY, moho(X1))]), { tone: "lo" }));
   out.push(L(k.pathOf([R(-DY, litho(X1)), R(DY, litho(X1))]), { tone: "faint" }));
   out.push(`<path class="sb-shadeface" d="${k.pathOf([R(-DY, ZB), R(DY, ZB), R(DY, zTop), R(-DY, zTop)], true)}"/>`);
@@ -188,7 +188,8 @@ function topSurface() {
     }
     const slope = (b[1] - a[1]) / (b[0] - a[0]);
     const cls = slope > 0.35 ? `iso-shade" data-shade="1` : slope > 0.05 ? `iso-shade" data-shade="2` : slope < -0.05 ? "iso-top sb-lit" : "iso-top";
-    out.push(`<path class="${cls}" d="${quad(a, b)}"/>`);
+    const mat = b[0] <= COAST ? "m-basalto" : Math.min(a[1], b[1]) >= 155 ? "m-nieve" : "m-tierra";
+    out.push(`<path class="${mat} ${cls}" d="${quad(a, b)}"/>`);
   }
   // pliegues del relieve (líneas de cresta y valle a lo largo del bloque)
   out.push(L(PROFILE.slice(1, -1).map(([x, z]) => k.segment([x, -DY, z], [x, DY, z], P)).join(""), { tone: "faint" }));
@@ -201,13 +202,13 @@ function topSurface() {
 function volcano() {
   const F = G.frameOf([VOLC.x, VOLC.y, VOLC.z - 2], [0, 0, 1], [1, 0, 0], [0, 1, 0]);
   const out = [];
-  out.push(S(G.solidOf([[0, VOLC.r], [4, VOLC.r * 0.64, 1], [9, VOLC.r * 0.36, 1], [VOLC.h + 1, 2.8]], F, P), { tone: "mid" }));
-  out.push(L(G.circleOf(F, VOLC.h + 1, 2.8, P, 24), { tone: "lo" }));
-  out.push(L(G.circleOf(F, VOLC.h + 1, 1.5, P, 20), { tone: "faint" }));
+  out.push(S(G.solidOf([[0, VOLC.r], [4, VOLC.r * 0.64, 1], [9, VOLC.r * 0.36, 1], [VOLC.h + 1, 2.8]], F, P), { mat: "volcan", tone: "mid" }));
+  out.push(L(G.circleOf(F, VOLC.h + 1, 2.8, P, 24), { mat: "volcan", tone: "lo" }));
+  out.push(L(G.circleOf(F, VOLC.h + 1, 1.5, P, 20), { mat: "volcan", tone: "faint" }));
   // estación GPS en la costa: pilar y antena (de ahí sale la velocidad medida)
   const gx = 26, gy = 6, gz = 132;
-  out.push(S(k.cylinder(gx, gy, 2.6, gz - 1, 2, P, 20), { tone: "lo" }));
-  out.push(S(k.cylinder(gx, gy, 1.2, gz + 1, 7, P, 16), { tone: "mid", crease: "none" }));
+  out.push(S(k.cylinder(gx, gy, 2.6, gz - 1, 2, P, 20), { mat: "acero", tone: "lo" }));
+  out.push(S(k.cylinder(gx, gy, 1.2, gz + 1, 7, P, 16), { mat: "cromo", tone: "mid", crease: "none" }));
   out.push(S(k.cylinder(gx, gy, 3.6, gz + 8, 1.2, P, 28), { tone: "hi", lit: true }));
   out.push(Dt([at([gx, gy, gz + 9.2])], { size: 0.6, tone: "hi" }));
   return out.join("");
@@ -216,7 +217,8 @@ function volcano() {
 function section() {
   const face = [[X0, ZB], [X1, ZB], ...[...PROFILE].reverse().filter(([x]) => x >= COAST), [X0, SEA]];
   const clip = `<clipPath id="sb-face"><path d="${poly(face)}"/></clipPath>`;
-  const out = [clip, `<g clip-path="url(#sb-face)">`];
+  const grad = (id) => `<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--sb-asth-1)"/><stop offset="1" style="stop-color:var(--sb-asth-2)"/></linearGradient>`;
+  const out = [`<defs>${grad("sb-asth-g")}</defs>`, clip, `<g clip-path="url(#sb-face)">`];
   out.push(`<path class="sb-asth" d="${poly(face)}"/>`);
   const topFrom = (x0) => PROFILE.filter(([x]) => x > x0);
   const slabFrom = (xa) => SLAB_TOP.filter(([x]) => x <= xa).reverse().filter(([x]) => x >= TRENCH_X);
@@ -277,34 +279,34 @@ function mechanism() {
   const out = [];
   const FX = G.frameOf([0, SCREW.y, SCREW.z], [1, 0, 0], [0, 1, 0], [0, 0, 1]);
   // riel guía
-  out.push(S(k.slabOf({ x: SCREW.x0 + 4, y: SCREW.y - 4, w: SCREW.x1 - SCREW.x0 - 8, d: 8, r: 1 }, 0, 2.4, P, 3, 0.4), { tone: "mid" }));
+  out.push(S(k.slabOf({ x: SCREW.x0 + 4, y: SCREW.y - 4, w: SCREW.x1 - SCREW.x0 - 8, d: 8, r: 1 }, 0, 2.4, P, 3, 0.4), { mat: "acero", tone: "mid" }));
   // apoyos con rodamiento
   for (const x of [SCREW.x0 - 6, SCREW.x1]) {
-    out.push(S(k.slabOf({ x, y: SCREW.y - 8, w: 6, d: 16, r: 1.2 }, 0, SCREW.z + 8, P, 3, 0.5), { tone: "mid" }));
-    out.push(L(k.sideRing([x + 6, SCREW.y, SCREW.z], 3.6, "x", P, 24), { tone: "lo" }));
+    out.push(S(k.slabOf({ x, y: SCREW.y - 8, w: 6, d: 16, r: 1.2 }, 0, SCREW.z + 8, P, 3, 0.5), { mat: "acero", tone: "mid" }));
+    out.push(L(k.sideRing([x + 6, SCREW.y, SCREW.z], 3.6, "x", P, 24), { mat: "acero", tone: "lo" }));
     out.push(Dt([at([x + 3, SCREW.y - 5, SCREW.z + 8]), at([x + 3, SCREW.y + 5, SCREW.z + 8])], { size: 0.4 }));
   }
   // tornillo con rosca helicoidal
-  out.push(S(G.disc(SCREW.x0, SCREW.x1, SCREW.r, FX, P), { tone: "hi" }));
+  out.push(S(G.disc(SCREW.x0, SCREW.x1, SCREW.r, FX, P), { mat: "cromo", tone: "hi" }));
   const threads = [];
   for (let x = SCREW.x0 + 3; x < SCREW.x1 - 2; x += 2.5) threads.push(k.segment([x, SCREW.y + SCREW.r * 0.2, SCREW.z + SCREW.r * 0.98], [x + 1.2, SCREW.y + SCREW.r * 0.98, SCREW.z + SCREW.r * 0.2], P));
-  out.push(L(threads.join(""), { tone: "lo" }));
+  out.push(L(threads.join(""), { mat: "cromo", tone: "lo" }));
   // eje y volante
-  out.push(S(G.disc(WHEEL.x1, SCREW.x0 - 6, 2, FX, P), { tone: "mid" }));
-  out.push(S(G.disc(WHEEL.x0, WHEEL.x1, WHEEL.r, FX, P), { tone: "mid", inner: L(G.arcOf(FX, WHEEL.x0 + 1.2, WHEEL.r, P) + G.arcOf(FX, WHEEL.x1 - 1.2, WHEEL.r, P), { tone: "faint" }) }));
-  out.push(L(G.circleOf(FX, WHEEL.x1, WHEEL.r - 1.5, P, 48), { tone: "lo" }));
-  out.push(`<g data-part="wheel"></g>`);
-  out.push(S(G.disc(WHEEL.x1, WHEEL.x1 + 1.6, 3.4, FX, P), { tone: "hi" }));
+  out.push(S(G.disc(WHEEL.x1, SCREW.x0 - 6, 2, FX, P), { mat: "cromo", tone: "mid" }));
+  out.push(S(G.disc(WHEEL.x0, WHEEL.x1, WHEEL.r, FX, P), { mat: "laton", tone: "mid", inner: L(G.arcOf(FX, WHEEL.x0 + 1.2, WHEEL.r, P) + G.arcOf(FX, WHEEL.x1 - 1.2, WHEEL.r, P), { mat: "laton", tone: "faint" }) }));
+  out.push(L(G.circleOf(FX, WHEEL.x1, WHEEL.r - 1.5, P, 48), { mat: "laton", tone: "lo" }));
+  out.push(`<g data-part="wheel" class="m-laton"></g>`);
+  out.push(S(G.disc(WHEEL.x1, WHEEL.x1 + 1.6, 3.4, FX, P), { mat: "cromo", tone: "hi" }));
   // regla de desplazamiento: una marca cada 5 km, mayor cada 10 km (desde la posición inicial)
-  out.push(S(k.slabOf(RULER, 0, 0.6, P, 3), { tone: "lo", crease: "none" }));
+  out.push(S(k.slabOf(RULER, 0, 0.6, P, 3), { mat: "laton", tone: "lo", crease: "none" }));
   const minor = [];
   const major = [];
   for (let km = 0; km <= 110; km += 5) {
     const x = CARR0 + km;
     (km % 10 === 0 ? major : minor).push(k.lineOnTop([x, RULER.y + 0.01], [x, RULER.y + (km % 10 === 0 ? 3.8 : 2.2)], 0.6, P));
   }
-  out.push(L(minor.join(""), { tone: "lo" }), L(major.join(""), { tone: "mid" }));
-  out.push(L(k.lineOnTop([CARR0, RULER.y + 0.01], [CARR0, RULER.y + RULER.d - 0.01], 0.6, P), { tone: "hi" }));
+  out.push(L(minor.join(""), { mat: "laton", tone: "lo" }), L(major.join(""), { mat: "laton", tone: "mid" }));
+  out.push(L(k.lineOnTop([CARR0, RULER.y + 0.01], [CARR0, RULER.y + RULER.d - 0.01], 0.6, P), { mat: "laton", tone: "hi" }));
   return out.join("");
 }
 
@@ -312,8 +314,8 @@ function carriage() {
   const out = [];
   const x = CARR0;
   out.push(`<path class="iso-halo" d="${k.haloOf({ x: x - 7, y: SCREW.y - 9, w: 14, d: 18, r: 2 }, 2.4, 0.1, P)}" style="filter:blur(3px)"/>`);
-  out.push(S(k.slabOf({ x: x - 6, y: SCREW.y - 8, w: 12, d: 16, r: 1.6 }, 2.4, SCREW.z + 6 - 2.4, P, 3, 0.5), { tone: "hi", crease: "lo" }));
-  out.push(L(k.sideSeam({ x: x - 6, y: SCREW.y - 8, w: 12, d: 16, r: 1.6 }, SCREW.z - 2, P, 3), { tone: "faint" }));
+  out.push(S(k.slabOf({ x: x - 6, y: SCREW.y - 8, w: 12, d: 16, r: 1.6 }, 2.4, SCREW.z + 6 - 2.4, P, 3, 0.5), { mat: "acero", tone: "hi", crease: "lo" }));
+  out.push(L(k.sideSeam({ x: x - 6, y: SCREW.y - 8, w: 12, d: 16, r: 1.6 }, SCREW.z - 2, P, 3), { mat: "acero", tone: "faint" }));
   out.push(Dt([at([x - 3, SCREW.y - 5, SCREW.z + 6]), at([x + 3, SCREW.y - 5, SCREW.z + 6]), at([x - 3, SCREW.y + 5, SCREW.z + 6]), at([x + 3, SCREW.y + 5, SCREW.z + 6])], { size: 0.4 }));
   // índice que apunta a la regla
   const arm = { x: x - 1.5, y: SCREW.y + 8, w: 3, d: RULER.y + 4 - SCREW.y - 8, r: 0.8 };
@@ -321,8 +323,8 @@ function carriage() {
   out.push(L(k.lineOnTop([x, arm.y + 1], [x, arm.y + arm.d - 0.2], 4.4, P), { tone: "lit" }));
   // mástil y dedo empujador: apoyado en la cara de corte, sobre la banda marcada de la placa
   const zf = 112;
-  out.push(S(k.cylinder(x, SCREW.y, 1.7, SCREW.z + 6, zf - SCREW.z - 6, P, 16), { tone: "mid", crease: "none" }));
-  out.push(S(k.slabOf({ x: x - 1.6, y: DY + 2, w: 3.2, d: SCREW.y - DY - 0.4, r: 0.8 }, zf - 2, 4, P, 2, 0.3), { tone: "mid" }));
+  out.push(S(k.cylinder(x, SCREW.y, 1.7, SCREW.z + 6, zf - SCREW.z - 6, P, 16), { mat: "cromo", tone: "mid", crease: "none" }));
+  out.push(S(k.slabOf({ x: x - 1.6, y: DY + 2, w: 3.2, d: SCREW.y - DY - 0.4, r: 0.8 }, zf - 2, 4, P, 2, 0.3), { mat: "acero", tone: "mid" }));
   out.push(S(k.slabOf({ x: x - 2.6, y: DY, w: 5.2, d: 2.2, r: 0.6 }, zf - 6, 10, P, 2, 0.3), { tone: "hi", lit: true }));
   out.push(Dt([at([x, SCREW.y, zf + 2])], { size: 0.5, tone: "hi" }));
   return out.join("");
@@ -358,21 +360,23 @@ const EXTRA_CSS = `
 .iso-stage{outline:none;border-radius:6px;touch-action:pan-y;cursor:ew-resize}
 .iso-stage:focus-visible{box-shadow:0 0 0 2px var(--anatomy-blue)}
 .iso-line[data-tone="blue"]{stroke:var(--anatomy-blue)}
-.iso{--sb-crust:#2b2b2b;--sb-lith:#1f1f1f;--sb-asth:#2a1a12;--sb-slab:#363636;--sb-ocrust:#4a4a4a;--sb-magma:#ff7a45;--sb-water:#6b9bff;--sb-stripe:#0c0c0c}
-.iso[data-theme="light"]{--sb-crust:#ffffff;--sb-lith:#ececea;--sb-asth:#f5e1d3;--sb-slab:#d9d9d6;--sb-ocrust:#c4c4c1;--sb-magma:#e5592b;--sb-water:#3e63dd;--sb-stripe:#9a9a9e}
-.sb-crust{fill:var(--sb-crust)}.sb-lith{fill:var(--sb-lith)}.sb-asth{fill:var(--sb-asth)}.sb-slab{fill:var(--sb-slab)}.sb-ocrust{fill:var(--sb-ocrust)}
+.iso{--sb-crust:hsl(36 46% 36%);--sb-lith:hsl(24 38% 25%);--sb-asth:hsl(18 78% 34%);--sb-asth-1:hsl(24 86% 44%);--sb-asth-2:hsl(4 72% 17%);--sb-slab:hsl(212 16% 27%);--sb-ocrust:hsl(222 12% 45%);--sb-magma:#ff6a2b;--sb-water:#2b90ea;--sb-water-o:.42;--sb-stripe:#07111c}
+.iso[data-theme="light"]{--sb-crust:hsl(38 56% 70%);--sb-lith:hsl(26 46% 58%);--sb-asth:hsl(20 80% 56%);--sb-asth-1:hsl(28 92% 66%);--sb-asth-2:hsl(8 70% 40%);--sb-slab:hsl(214 14% 47%);--sb-ocrust:hsl(222 10% 72%);--sb-magma:#e4441a;--sb-water:#2f86de;--sb-water-o:.34;--sb-stripe:hsl(222 14% 26%)}
+.sb-asth{fill:url(#sb-asth-g)}
+.sb-crust{fill:var(--sb-crust)}.sb-lith{fill:var(--sb-lith)}.sb-slab{fill:var(--sb-slab)}.sb-ocrust{fill:var(--sb-ocrust)}
 .sb-shadeface{fill:#000;opacity:.18}
 .iso[data-theme="light"] .sb-shadeface{opacity:.06}
-.sb-water{fill:var(--sb-water);opacity:.2}
+.iso[data-theme="light"] .sb-foci circle{stroke:#5a2a00;stroke-width:.6}
+.sb-water{fill:var(--sb-water);opacity:var(--sb-water-o)}
 .sb-magma{fill:var(--sb-magma)}
 .sb-stripe{fill:var(--sb-stripe);opacity:.55}
 .sb-mark{fill:var(--anatomy-lit)}
 .sb-melt circle{fill:var(--sb-magma)}
 .sb-floor{stroke:var(--anatomy-lo);stroke-width:.6;fill:none}
 .sb-floor[data-mark]{stroke:var(--anatomy-lit);stroke-width:1}
-.sb-lit{fill:var(--anatomy-lit-top)}
-.sb-foci circle{fill:var(--anatomy-lit);stroke:var(--sb-magma);stroke-width:.5;opacity:.35;animation:sb-quake 4.2s ease-out infinite;animation-delay:var(--sb-at)}
-@keyframes sb-quake{0%{opacity:1;r:2.2}25%{opacity:.35;r:1.3}100%{opacity:.35;r:1.3}}
+.sb-lit{fill:var(--anatomy-top);filter:brightness(1.12)}
+.sb-foci circle{fill:var(--anatomy-gold);stroke:var(--sb-magma);stroke-width:.5;opacity:.8;animation:sb-quake 4.2s ease-out infinite;animation-delay:var(--sb-at)}
+@keyframes sb-quake{0%{opacity:1;r:2.2}25%{opacity:.8;r:1.5}100%{opacity:.8;r:1.5}}
 @media (prefers-reduced-motion:reduce){.sb-foci circle{animation:none;opacity:.8}}
 .sb-panel{display:grid;grid-template-columns:1fr auto;gap:10px 16px;align-items:center;margin:12px 0 4px;color:var(--anatomy-text);font-size:14px}
 .sb-slider{display:grid;gap:4px}
@@ -537,7 +541,7 @@ const body = k
     keys: [
       { mark: "lit", label: "Dedo empujador e índice: avanzan con la banda marcada de la placa" },
       { mark: "raised", label: "Regla: una marca cada 5 km de avance" },
-      { mark: "red", label: "Magma y focos sísmicos (destellos)" },
+      { mark: "red", label: "Magma (rojo) y focos sísmicos (destellos dorados)" },
       { mark: "blue", label: "Océano Pacífico" },
     ],
     caption:
@@ -547,7 +551,7 @@ const body = k
   .replace("<figcaption", `${CONTROLS}<figcaption`);
 
 let html = k.pageHtml({ title: "Subducción frente a Colombia · Cartago Viva 360", theme, body, script: kitScript() + live, width: 1060 });
-html = html.replace('<html lang="en">', '<html lang="es"><!-- Figura generada con el kit isométrico de la habilidad «anatomy» (Copyright (c) 2026 Ryan, licencia MIT; el código del kit va incrustado en este archivo). -->').replace("</style>", `${EXTRA_CSS}</style>`);
+html = html.replace('<html lang="en">', '<html lang="es"><!-- Figura generada con el kit isométrico de la habilidad «anatomy» (Copyright (c) 2026 Ryan, licencia MIT; el código del kit va incrustado en este archivo). -->').replace("</style>", `${EXTRA_CSS}${MAT.materialCss()}</style>`);
 const outDir = join(ROOT, "figuras");
 mkdirSync(outDir, { recursive: true });
 const name = theme === "light" ? "subduccion-claro.html" : "subduccion.html";
