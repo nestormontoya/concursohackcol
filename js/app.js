@@ -177,7 +177,8 @@ const App = (() => {
   /*
    * Años futuros del filtro (hasta 2050). Después del año actual NO hay registros:
    * los sismos no se pueden predecir. Lo que sí se puede decir es estadístico:
-   * con la tasa media observada desde 1970 (λ = sismos / años, con la misma
+   * con la tasa media observada desde 1990, cuando el catálogo ya es completo
+   * para M ≥ 4 (λ = sismos / años, con la misma
    * magnitud mínima y el mismo radio), el número esperado en t años es λ·t y la
    * probabilidad de al menos uno es 1 − e^(−λt) (modelo de Poisson: supone que
    * los sismos ocurren al azar y de forma independiente con tasa constante).
@@ -191,15 +192,16 @@ const App = (() => {
     if (hasta <= anioHoy) { nota.hidden = true; return; }
     const F = Mapa.filtro;
     const catalogo = Datos.estado.sismos?.features || [];
-    const n = catalogo.filter((f) => f.properties.mag >= F.magMin && f.properties.dist_km <= F.radioKm).length;
-    const anios = (hoy - new Date(Date.UTC(1970, 0, 1))) / (365.25 * 864e5);   // años de catálogo (≈ 57)
+    const desde = Date.UTC(1990, 0, 1);                                         // antes de 1990 el catálogo está incompleto
+    const n = catalogo.filter((f) => f.properties.tiempo >= desde && f.properties.mag >= F.magMin && f.properties.dist_km <= F.radioKm).length;
+    const anios = (hoy - new Date(desde)) / (365.25 * 864e5);                  // años de catálogo completo (≈ 37)
     const lambda = n / anios;                                                  // sismos por año
     const t = hasta - anioHoy;                                                 // de enero de ${anioHoy + 1} a diciembre de «hasta»
     const esperados = lambda * t, p = 1 - Math.exp(-esperados);
     const mag = Geo.fmtNum(F.magMin, 1);
     nota.hidden = false;
     nota.innerHTML = `🔮 <b>${anioHoy + 1}–${hasta}: aún no hay registros.</b> Los sismos no se pueden predecir.
-      <span>Estadística: desde 1970 hubo ${n.toLocaleString('es-CO')} sismos M ≥ ${mag} a ${F.radioKm} km
+      <span>Estadística: desde 1990 (catálogo completo) hubo ${n.toLocaleString('es-CO')} sismos M ≥ ${mag} a ${F.radioKm} km
       (≈ ${Geo.fmtNum(lambda, 1)} por año). Con esa tasa se esperarían <b>≈ ${Math.round(esperados).toLocaleString('es-CO')}</b> en ${t} ${t === 1 ? 'año' : 'años'};
       probabilidad de al menos uno: <b>${p > 0.995 ? '> 99' : Geo.fmtNum(p * 100, 0)} %</b>.</span>
       <small>Modelo de Poisson con tasa constante · catálogo USGS · no es un pronóstico.</small>`;

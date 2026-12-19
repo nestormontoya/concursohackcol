@@ -627,3 +627,8 @@
 .jg-galeria-audio button { width: 32px; height: 28px; border-radius: 99px; border: 1px solid var(--borde, rgba(148, 163, 184, 0.2)); background: rgba(255, 255, 255, 0.06); font-size: 14px; padding: 0; }
 .jg-galeria-audio button:hover { background: rgba(255, 255, 255, 0.14); }
 @media (max-width: 420px) { .jg-audio-fila input[type='range'] { width: 90px; } }
+/* Objetivos táctiles ≥ 44 px en celular y tableta (auditoría responsiva, dic. 2026). */
+@media (pointer: coarse), (max-width: 900px), (max-height: 520px) {
+  .jg-bb { min-width: 44px; min-height: 44px; }
+}
+.jg-disp > b { flex: none; white-space: nowrap; }  /* la cifra nunca se parte en dos renglones */

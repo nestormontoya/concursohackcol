@@ -130,3 +130,7 @@
 @media (prefers-reduced-motion: reduce) {
   .anim-onda, .anim-lluvia, .anim-nube, .anim-viento path, .anim-masa, .anim-crecida, .anim-bloque, .anim-sol, .cv-barra i::after, .cv-card.cv-destello, .cv-lector, .cv-cuerpo { animation: none !important; }
 }
+/* Objetivos táctiles ≥ 44 px en celular y tableta. */
+@media (pointer: coarse), (max-width: 900px), (max-height: 520px) {
+  .cv-chips button, .cv-opciones button { min-height: 44px; }
+}

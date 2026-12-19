@@ -218,7 +218,7 @@ input[type='range'] { width: 100%; accent-color: var(--acento); }
   .ind { min-width: 0; flex: 1 1 140px; } .ind b { font-size: 18px; }
   .aviso { max-width: calc(100% - 720px); }
 }
-@media (max-width: 900px) {
+@media (max-width: 900px) and (min-height: 521px) {
   .barra { height: auto; flex-wrap: wrap; padding: 8px 10px; gap: 8px; }
   .marca h1 { font-size: 16px; } .marca p { display: none; } .logo { width: 32px; height: 32px; }
   .modos { order: 3; width: 100%; overflow-x: auto; }
@@ -341,7 +341,7 @@ input[type='range'] { width: 100%; accent-color: var(--acento); }
 .hud-pie, .hud-nota { color: var(--suave); font-size: 10.5px; line-height: 1.4; margin: 0; }
 .hud-nota { font-size: 11.5px; color: #e2e8f0; }
 /* ≤ 900 px el panel derecho es una hoja inferior (52vh): la ventana del viaje sube bajo los indicadores. */
-@media (max-width: 900px) { .evac-hud { bottom: auto; top: 252px; width: min(300px, calc(100% - 16px)); max-height: calc(48vh - 256px); min-height: 0; } }
+@media (max-width: 900px) and (min-height: 521px) { .evac-hud { bottom: auto; top: 252px; width: min(300px, calc(100% - 16px)); max-height: calc(48vh - 256px); min-height: 0; } }
 
 /* ---- Fichas de partida y llegada · WhatsApp ---- */
 .fichas-evac { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; }
@@ -381,7 +381,7 @@ input[type='range'] { width: 100%; accent-color: var(--acento); }
 .evac-hud-pildora { position: absolute; left: 50%; bottom: 150px; transform: translateX(-50%); z-index: 6; border: 1px solid rgba(45, 212, 191, 0.6); background: rgba(10, 20, 32, 0.93); color: #fff; border-radius: 99px; padding: 7px 14px; font-size: 13px; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5); backdrop-filter: blur(6px); cursor: pointer; }
 .evac-hud-pildora[hidden] { display: none; }
 .evac-hud-pildora:hover { border-color: #2dd4bf; }
-@media (max-width: 900px) { .evac-hud-pildora { bottom: auto; top: 252px; } }
+@media (max-width: 900px) and (min-height: 521px) { .evac-hud-pildora { bottom: auto; top: 252px; } }
 
 /* ---- Ficha del sitio de partida / llegada (clic o clic derecho en el pin) ---- */
 .pin-evac { cursor: pointer; }
@@ -409,7 +409,7 @@ input[type='range'] { width: 100%; accent-color: var(--acento); }
 .info-sitio small { color: var(--suave); font-size: 10px; display: block; margin-top: 5px; }
 .info-sitio .rojo { color: #fca5a5; }
 /* Al final del archivo para que gane sobre las reglas base de la ventana flotante. */
-@media (max-width: 900px) {
+@media (max-width: 900px) and (min-height: 521px) {
   .evac-hud { max-height: max(120px, calc(48vh - 256px)); }
   .evac-hud .hud-pie { display: none; }
 }

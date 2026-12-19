@@ -17,7 +17,13 @@
 
   const raiz = document.documentElement;
   const body = document.body;
-  const movil = matchMedia('(max-width: 900px)');
+  /* Tres criterios de pantalla (los mismos que usan css/app.css, css/ui.css y css/modos.css):
+     · hoja:     celular o tableta en VERTICAL (≤ 900 px de ancho y > 520 px de alto) → panel derecho como hoja inferior.
+     · compacto: hoja o celular en HORIZONTAL (≤ 520 px de alto) → sin asas de ancho; paneles fijos.
+     · menu:     ≤ 1280 px de ancho o poca altura → los botones de la barra van al menú «⋯». */
+  const hoja = matchMedia('(max-width: 900px) and (min-height: 521px)');
+  const movil = matchMedia('(max-width: 900px), (max-height: 520px)');
+  const conMenu = matchMedia('(max-width: 1280px), (max-height: 520px)');
   const sinMovimiento = matchMedia('(prefers-reduced-motion: reduce)');
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -75,7 +81,8 @@
   /* =====================================================================
      1. ANCHO DE LOS PANELES (escritorio) Y ALTO DE LA HOJA (celular)
      ===================================================================== */
-  const ANCHO_DEF = { izq: 262, der: 400 };
+  // Tableta horizontal y portátiles pequeños (≤ 1280 px): paneles más angostos para que el mapa respire.
+  const ANCHO_DEF = innerWidth <= 1280 ? { izq: 236, der: 340 } : { izq: 262, der: 400 };
   const ANCHO_MIN = 220;
   const pIzq = () => document.getElementById('panelCapas');
   const pDer = () => document.getElementById('panelDer');
@@ -154,7 +161,7 @@
     arrastrable(asa, {
       cursor: 'ns-resize',
       inicio: () => {
-        if (!movil.matches) return false;
+        if (!hoja.matches) return false;
         const plegado = panel.classList.contains('plegado');
         return { h: panel.getBoundingClientRect().height, plegado, plegadoAlInicio: plegado };
       },
@@ -165,6 +172,9 @@
         s.ultimo = h;
       },
       fin: (s) => {
+        // Imán: cerca del tope, la hoja sube a pantalla completa (bajo la cabecera).
+        const tope = innerHeight - 150;
+        if (s.ultimo !== undefined && s.ultimo > tope - 60 && !panel.classList.contains('plegado')) fijarHoja(tope);
         if (s.ultimo !== undefined && s.ultimo < 100 && !panel.classList.contains('plegado')) {
           panel.classList.add('plegado');
           // Al restaurar, la hoja vuelve a la altura que tenía antes de arrastrarla.
@@ -597,8 +607,10 @@
       t: 'Seguridad', h: 'Primero, tu seguridad',
       c: `<p class="ui-alerta">⚠️ Cartago Viva 360 IA es <b>material educativo</b>. <b>No es una alerta oficial</b> y nadie puede predecir los sismos.</p>
         <ul><li>Ante una emergencia llama al <b>123</b>.</li><li>Sigue a la <b>UNGRD</b>, al <b>Consejo Municipal de Gestión del Riesgo</b>, al <b>Servicio Geológico Colombiano</b> y al <b>IDEAM</b>.</li><li>Durante un sismo: <b>agáchate, cúbrete y agárrate</b>; aléjate de ventanas.</li><li>Ten un <b>plan familiar</b>, un kit de emergencia y un punto de encuentro.</li></ul>
+        <p class="ui-tip">📥 <b>Sin internet:</b> en una emergencia puede caerse la red. Con <b>⋯ › Descargar para usar sin internet</b> guardas el mapa, los datos y las librerías en este equipo.</p>
         <p>¡Listo! Puedes volver a esta ayuda cuando quieras con el botón <b>❓ Ayuda</b>.</p>`,
       ir: { sel: '.aviso' },
+      extra: { txt: '📥 Descargar para usar sin internet', fn: () => { cerrarAyuda(); try { Movil.descargarSinConexion(); } catch { toast('Función no disponible en este navegador.'); } } },
     },
   ];
 
@@ -808,10 +820,141 @@
   });
 
   /* =====================================================================
+     5b. CABECERA RESPONSIVA: medidas en vivo y menú «⋯»
+     ===================================================================== */
+  /** Publica en :root el borde inferior real de la barra (--barra-b) y de los indicadores
+      (--ind-b): así nada queda debajo de la cabecera aunque crezca (otro botón, otra fila). */
+  function medirCabecera() {
+    const b = $('.barra'), ind = $('.indicadores');
+    if (!b) return;
+    const bb = Math.round(b.getBoundingClientRect().bottom);
+    raiz.style.setProperty('--barra-b', `${bb}px`);
+    requestAnimationFrame(() => {
+      const r = ind && getComputedStyle(ind).display !== 'none' ? ind.getBoundingClientRect() : null;
+      raiz.style.setProperty('--ind-b', `${Math.round(r && r.height ? r.bottom : bb)}px`);
+    });
+  }
+
+  let btnMas, menuExtra;
+  /** Abre o cierra el menú «⋯». En pantallas con menú, .acciones ES el desplegable;
+      en escritorio ancho solo se despliega la sección «Este dispositivo». */
+  function menu(abrir) {
+    const acc = $('.barra .acciones'); if (!acc || !btnMas) return;
+    const on = abrir ?? !acc.classList.contains('abierto');
+    acc.classList.toggle('abierto', on);
+    btnMas.setAttribute('aria-expanded', String(on));
+    btnMas.classList.toggle('activo', on);
+    if (on) (acc.querySelector(enMenu() ? 'button' : '.ui-menu-extra button') || acc).focus?.({ preventScroll: true });
+  }
+
+  function crearMenu() {
+    const barra = $('.barra'), acc = $('.barra .acciones');
+    if (!barra || !acc || $('#btnMas')) return;
+    acc.id = acc.id || 'accionesBarra';
+    // «Avisar a mi familia» queda SIEMPRE a un toque, fuera del menú.
+    const avisar = $('#btnAvisar');
+    if (avisar && avisar.parentElement === acc) acc.before(avisar);
+    btnMas = crear('button', {
+      id: 'btnMas', class: 'btn-fantasma ui-mas', type: 'button',
+      'aria-haspopup': 'true', 'aria-expanded': 'false', 'aria-controls': acc.id,
+      'aria-label': 'Más opciones', title: 'Más opciones: ayuda, perfil, IA, instalar la app, pantalla completa…',
+      onclick: (e) => { e.stopPropagation(); menu(); },
+    }, '<span aria-hidden="true">⋯</span>');
+    acc.after(btnMas);
+    menuExtra = crear('div', { class: 'ui-menu-extra', role: 'group', 'aria-label': 'Este dispositivo' }, '<p class="ui-menu-tit">📱 Este dispositivo</p>');
+    acc.appendChild(menuExtra);
+    // Elegir una opción cierra el menú (después de que el botón haga lo suyo).
+    acc.addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (enMenu() || b.closest('.ui-menu-extra')) setTimeout(() => menu(false), 0);
+    });
+    document.addEventListener('pointerdown', (e) => { if (acc.classList.contains('abierto') && !e.target.closest('.barra .acciones, #btnMas')) menu(false); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && acc.classList.contains('abierto')) { menu(false); btnMas.focus(); } });
+    conMenu.addEventListener?.('change', () => { menu(false); ajustarBarra(); });
+  }
+
+  const enMenu = () => !!$('.barra')?.classList.contains('con-menu');
+  /** Escalona la barra según el espacio REAL (no solo por ancho de pantalla):
+      texto completo → solo iconos → todo en «⋯». Así ningún botón se monta sobre otro
+      aunque otros módulos añadan botones nuevos. */
+  function ajustarBarra() {
+    const b = $('.barra'); if (!b) return;
+    const desborda = () => b.scrollWidth > b.clientWidth + 1;
+    b.classList.remove('solo-iconos');
+    if (conMenu.matches) { b.classList.add('con-menu'); medirCabecera(); return; }
+    b.classList.remove('con-menu');
+    if (desborda()) b.classList.add('solo-iconos');
+    if (desborda()) { b.classList.remove('solo-iconos'); b.classList.add('con-menu'); }
+    medirCabecera();
+  }
+  let tBarra;
+  const ajustarBarraLuego = () => { clearTimeout(tBarra); tBarra = setTimeout(ajustarBarra, 80); };
+
+  /** Separa el emoji del nombre en los botones de modo para la rejilla del celular
+      (el texto completo se conserva: «🏘️ Ciudadano»). */
+  function partirModos() {
+    $$('.modos .modo').forEach((b) => {
+      if (b.querySelector('.modo-ico')) return;
+      const t = b.textContent.trim(), i = t.indexOf(' ');
+      if (i < 1) return;
+      b.innerHTML = `<span class="modo-ico" aria-hidden="true">${t.slice(0, i)}</span> <span class="modo-txt">${t.slice(i + 1)}</span>`;
+      b.setAttribute('aria-label', t.slice(i + 1));
+    });
+  }
+
+  /** Separa emoji y texto en los botones de la barra (también los que otros módulos añadan
+      después): entre 1281 y 1700 px se muestran solo los iconos, con su nombre en
+      aria-label y title; en el menú «⋯» el texto vuelve a verse completo. */
+  function partirAcciones() {
+    $$('.barra .acciones > button').forEach((b) => {
+      if (b.querySelector('.acc-txt, .ui-btn-txt') || [...b.childNodes].some((n) => n.nodeType === 1)) return;
+      const t = b.textContent.trim(), i = t.indexOf(' ');
+      if (i < 1) return;
+      b.innerHTML = `<span class="acc-ico" aria-hidden="true">${t.slice(0, i)}</span><span class="acc-txt"> ${t.slice(i + 1)}</span>`;
+      if (!b.hasAttribute('aria-label')) b.setAttribute('aria-label', t.slice(i + 1));
+      if (!b.title) b.title = t.slice(i + 1);
+    });
+  }
+
+  /** API para otros módulos (js/movil.js): añade una opción a la sección «Este dispositivo». */
+  function agregarAlMenu({ id, ico = '', txt, titulo = '', fn }) {
+    if (!menuExtra) crearMenu();
+    if (!menuExtra) return null;
+    let b = id ? document.getElementById(id) : null;
+    if (!b) {
+      b = crear('button', { class: 'btn-fantasma', type: 'button' });
+      if (id) b.id = id;
+      menuExtra.appendChild(b);
+    }
+    b.innerHTML = `<span aria-hidden="true">${ico}</span> ${txt}`;
+    if (titulo) b.title = titulo;
+    b.onclick = fn;
+    return b;
+  }
+
+  /* =====================================================================
      6. ARRANQUE
      ===================================================================== */
   function iniciar() {
     setTimeout(() => body.classList.add('ui-listo'), 600); // sin animar el ancho guardado al cargar
+    partirModos();
+    crearMenu();
+    partirAcciones();
+    const accBarra = $('.barra .acciones');
+    if (accBarra) new MutationObserver(() => { partirAcciones(); ajustarBarraLuego(); }).observe(accBarra, { childList: true, subtree: true, characterData: true });
+    ajustarBarra();
+    document.fonts?.ready?.then(ajustarBarra);
+    // En celular la tira de indicadores se desliza con el dedo: no se arrastran tarjetas sueltas.
+    document.addEventListener('pointerdown', (e) => {
+      if (movil.matches && e.target.closest?.('.indicadores .ind') && !e.target.closest('button')) e.stopPropagation();
+    }, true);
+    window.addEventListener('resize', ajustarBarra);   // inmediato: sin esperar temporizadores (que el navegador frena en segundo plano)
+    medirCabecera();
+    if (typeof ResizeObserver !== 'undefined') {
+      const roCab = new ResizeObserver(() => medirCabecera());
+      [$('.barra'), $('.indicadores')].forEach((x) => x && roCab.observe(x));
+    }
+    window.addEventListener('orientationchange', () => setTimeout(medirCabecera, 250));
     asaAncho(pIzq(), 'izq');
     asaAncho(pDer(), 'der');
     asaHoja(pDer());
@@ -829,7 +972,7 @@
     let tR;
     window.addEventListener('resize', () => {
       clearTimeout(tR);
-      tR = setTimeout(() => { if (!movil.matches) aplicarAnchos(); else if (est.hoja) fijarHoja(est.hoja, false); }, 120);
+      tR = setTimeout(() => { medirCabecera(); if (!movil.matches) aplicarAnchos(); else if (est.hoja) fijarHoja(est.hoja, false); }, 120);
     });
     movil.addEventListener?.('change', () => { aplicarAnchos(); [pIzq(), pDer()].forEach((p) => p && altoCache.set(p, p.getBoundingClientRect().height)); });
 
@@ -846,7 +989,8 @@
   else iniciar();
 
   window.UI = {
-    abrirAyuda, cerrarAyuda, minimizarAyuda, enfoque,
+    abrirAyuda, cerrarAyuda, minimizarAyuda, enfoque, agregarAlMenu, menu, medirCabecera, ajustarBarra,
+    esHoja: () => hoja.matches, esCompacto: () => movil.matches,
     plegar: (lado, on = true) => (lado === 'izq' ? pIzq() : pDer())?.classList.toggle('plegado', on),
     restablecerTamanos: () => { est.anchos = {}; est.altos = {}; delete est.hoja; guardar(); location.reload(); },
   };

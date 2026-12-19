@@ -91,3 +91,8 @@
 @media (prefers-reduced-motion: reduce) {
   .rv-fondo, .rv-pildora, .rv-pensando i, .hablando { animation: none !important; }
 }
+/* Casilla «Abrir respuestas en ventana grande» tocable con el dedo. */
+@media (pointer: coarse), (max-width: 900px), (max-height: 520px) {
+  label:has(> #rvAuto) { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; }
+  #rvAuto { width: 20px; height: 20px; }
+}

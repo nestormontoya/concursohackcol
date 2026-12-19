@@ -107,6 +107,8 @@ const Evacuacion = (() => {
 
   const $ = (id) => document.getElementById(id);
   const mapa = () => Mapa.map;
+  /** Aviso para js/movil.js (vibración, pantalla encendida, brújula): evento 'cv360:evac' con {tipo}. */
+  const avisarMovil = (tipo, extra = {}) => { try { document.dispatchEvent(new CustomEvent('cv360:evac', { detail: { tipo, ...extra } })); } catch { /* sin eventos */ } };
   const vacio = () => ({ type: 'FeatureCollection', features: [] });
   const fmtKm = (m) => (m < 1000 ? `${Math.round(m)} m` : `${Geo.fmtNum(m / 1000, 2)} km`);
   const fmtMin = (s) => (s < 3600 ? `${Math.max(1, Math.round(s / 60))} min` : `${Math.floor(s / 3600)} h ${Math.round((s % 3600) / 60)} min`);
@@ -600,7 +602,8 @@ const Evacuacion = (() => {
     // Durante el recorrido se ocultan las tarjetas de indicadores: liberan la parte alta del mapa.
     document.body.classList.add('simulando-evac');
     // En celular la hoja inferior (52 % de la pantalla) taparía el recorrido: se pliega; se reabre con su botón o al llegar.
-    if (innerWidth <= 900) { ['panelDer', 'panelCapas'].forEach((id) => $(id)?.classList.add('plegado')); estado.plegoPanel = true; }
+    if (matchMedia('(max-width: 900px), (max-height: 520px)').matches) { ['panelDer', 'panelCapas'].forEach((id) => $(id)?.classList.add('plegado')); estado.plegoPanel = true; }
+    avisarMovil('recorrido');
     estado.caminante?.remove();
     estado.caminante = new maplibregl.Marker({ element: el, rotationAlignment: 'map', pitchAlignment: 'map' }).setLngLat(ruta.coords[0]).addTo(mapa());
 
@@ -668,6 +671,7 @@ const Evacuacion = (() => {
 
   function llegada(res) {
     const v = estado.viaje;
+    avisarMovil('llegada');
     document.body.classList.remove('simulando-evac');
     if (estado.plegoPanel) { $('panelDer')?.classList.remove('plegado'); estado.plegoPanel = false; }
     if (estado.caminante) estado.caminante.getElement().classList.add('llego');
@@ -757,6 +761,7 @@ const Evacuacion = (() => {
     detenerAnimacion();
     detenerGuia();
     estado.caminante?.remove(); estado.caminante = null;
+    avisarMovil('guia');
     banner('<div class="eg-flecha">📡</div><div class="eg-texto"><b>Buscando tu posición…</b><small>Permite el acceso a la ubicación y camina con cuidado.</small></div><button data-detener aria-label="Detener">✕</button>');
     estado.guia.watchId = navigator.geolocation.watchPosition(async (pos) => {
       const p = [pos.coords.longitude, pos.coords.latitude];
@@ -781,7 +786,7 @@ const Evacuacion = (() => {
   }
 
   function detenerGuia() {
-    if (estado.guia.watchId != null) navigator.geolocation.clearWatch(estado.guia.watchId);
+    if (estado.guia.watchId != null) { navigator.geolocation.clearWatch(estado.guia.watchId); avisarMovil('fin-guia'); }
     estado.guia.watchId = null;
   }
 
@@ -1322,6 +1327,7 @@ const Evacuacion = (() => {
 
   /** Limpia rutas, marcadores, animaciones y guía. */
   function limpiar() {
+    avisarMovil('limpiar');
     detenerAnimacion();
     detenerGuia();
     cancelAnimationFrame(estado.animFranja);
@@ -1352,6 +1358,7 @@ const Evacuacion = (() => {
     $('btnEvacuar').disabled = true;
     $('evacResultado').innerHTML = `<p class="nota">⏳ Calculando rutas ${CONFIG.PERFILES[estado.modo].nombre}…</p>`;
     try {
+      avisarMovil('inicio', { escenario });
       if (escenario === 'sismo') {
         App.toast('🌎 ¡Está temblando! Agáchate, cúbrete y sujétate…', CONFIG.DURACION_TEMBLOR_MS);
         await Promise.all([temblor(), calcular(estado.origen, escenario, estado.modo).then((r) => { estado.resultado = r; })]);
@@ -1362,6 +1369,7 @@ const Evacuacion = (() => {
         estado.resultado = await calcular(estado.origen, escenario, estado.modo);
       }
       const res = estado.resultado;
+      avisarMovil('ruta', { escenario });
       await Movilidad.cargarSentidos().catch(() => null);
       dibujar(res);
       pintarResultado(res);

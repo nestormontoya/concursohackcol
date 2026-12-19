@@ -20,8 +20,13 @@
  *  AYUDAS (ctx)
  *     ctx.datos        Datos.estado (sismos, oni, clima, rio, comunas…)
  *     ctx.grafica(canvas, config)   Chart.js con el tema oscuro de la app
- *     ctx.animar(fn)   bucle requestAnimationFrame que se PAUSA si el modo está
- *                      oculto o minimizado; fn(t_ms, dt_s). Devuelve detener().
+ *     ctx.animar(fn, el?)  bucle requestAnimationFrame que se PAUSA si el modo está
+ *                      oculto o minimizado, si la pestaña está oculta y si su
+ *                      lienzo/sección NO se ve en pantalla (IntersectionObserver).
+ *                      `el` (opcional, recomendado): el lienzo o la sección que anima.
+ *                      Sin `el`, se deduce: el lienzo en que dibuja el primer cuadro
+ *                      (2D o WebGL) o, si se llamó desde un clic, la sección del botón.
+ *                      fn(t_ms, dt_s). Devuelve detener().
  *     ctx.alVolverDatos(fn)  se llama cuando llegan clima/río (son asíncronos)
  *     ctx.toast(msg), ctx.verEnMapa(fn)  minimiza y ejecuta fn() sobre el mapa
  *     ctx.tex(el)      dibuja con KaTeX las ecuaciones de `el`: \( … \) en línea y
@@ -51,17 +56,63 @@ const Modos = (() => {
     if (o.scales) Object.values(o.scales).forEach((s) => { s.grid = { color: TEMA.rejilla, ...s.grid }; s.ticks = { color: TEMA.texto, ...s.ticks }; });
     return new Chart(canvas, config);
   }
-  function animar(fn) {
-    const a = { fn, ultimo: performance.now(), raf: null };
-    const paso = (t) => {
-      const dt = Math.min(0.1, (t - a.ultimo) / 1000); a.ultimo = t;
-      if (visible()) fn(t, dt);
-      a.raf = requestAnimationFrame(paso);
-    };
-    a.raf = requestAnimationFrame(paso);
-    animaciones.add(a);
-    return () => { cancelAnimationFrame(a.raf); animaciones.delete(a); };
+  /*
+   * RENDIMIENTO: cada animación se ejecuta solo si (1) su modo está abierto y no
+   * minimizado, (2) la pestaña está visible y (3) su lienzo o sección se ve en
+   * pantalla. En pausa el bucle no pide cuadros (cero trabajo) y se reanuda solo.
+   */
+  const vigiaVista = typeof IntersectionObserver !== 'undefined' ? new IntersectionObserver((entradas) => {
+    entradas.forEach((e) => (e.target._animaciones || []).forEach((a) => { a.enVista = e.isIntersecting; despertar(a); }));
+  }, { rootMargin: '120px 0px' }) : null;
+  const seccionDe = (n) => n?.closest?.('[data-seccion], .em-contenido > section, .em-contenido > div') || null;
+  function vigilarEn(a, el) {
+    if (!el || a.el || !vigiaVista) return;
+    a.el = el; a.enVista = true;
+    (el._animaciones ||= []).push(a);
+    vigiaVista.observe(el);
   }
+  /** Ejecuta el primer cuadro anotando en qué lienzo dibuja (2D o WebGL) para vigilar ese lienzo. */
+  function primerCuadro(a, t, dt) {
+    const protos = [window.CanvasRenderingContext2D, window.WebGLRenderingContext, window.WebGL2RenderingContext].filter(Boolean).map((c) => c.prototype);
+    const metodos = ['clearRect', 'fillRect', 'drawImage', 'stroke', 'fill', 'fillText', 'putImageData', 'clear', 'drawArrays', 'drawElements'];
+    const originales = [];
+    let lienzo = null;
+    protos.forEach((p) => metodos.forEach((m) => {
+      const d = Object.getOwnPropertyDescriptor(p, m);
+      if (!d || typeof d.value !== 'function') return;
+      originales.push([p, m, d]);
+      p[m] = function (...args) { if (!lienzo && this.canvas?.isConnected) lienzo = this.canvas; return d.value.apply(this, args); };
+    }));
+    try { a.fn(t, dt); } finally { originales.forEach(([p, m, d]) => Object.defineProperty(p, m, d)); }
+    // Si en este cuadro no dibujó (p. ej. espera un clic), se vuelve a mirar hasta 60 cuadros.
+    if (lienzo || ++a.intentos >= 60) a.probado = true;
+    vigilarEn(a, lienzo);
+  }
+  // Solo corre si su modo es el abierto (las de otro modo quedan en pausa aunque no se haya
+  // detectado su lienzo), la pestaña se ve y su lienzo/sección está en pantalla.
+  const corre = (a) => visible() && (!a.modo || a.modo === actual) && a.enVista !== false;
+  function despertar(a) { if (!a.vivo || a.raf || !corre(a)) return; a.ultimo = performance.now(); a.raf = requestAnimationFrame(a.paso); }
+  function animar(fn, el) {
+    const a = { fn, ultimo: performance.now(), raf: null, vivo: true, enVista: true, el: null, probado: false, intentos: 0, modo: actual };
+    if (typeof el === 'string') el = document.querySelector(el);
+    if (el instanceof Element) { vigilarEn(a, el); a.probado = true; }
+    else { const origen = seccionDe(window.event?.target); if (origen) vigilarEn(a, origen); }
+    a.paso = (t) => {
+      a.raf = null;
+      if (!a.vivo || !corre(a)) return;                 // en pausa: no se piden más cuadros
+      const dt = Math.min(0.1, (t - a.ultimo) / 1000); a.ultimo = t;
+      if (!a.probado) primerCuadro(a, t, dt); else fn(t, dt);
+      if (a.vivo && corre(a)) a.raf = requestAnimationFrame(a.paso);
+    };
+    a.raf = requestAnimationFrame(a.paso);
+    animaciones.add(a);
+    return () => {
+      a.vivo = false; if (a.raf) cancelAnimationFrame(a.raf); a.raf = null; animaciones.delete(a);
+      if (a.el) { a.el._animaciones = (a.el._animaciones || []).filter((x) => x !== a); if (!a.el._animaciones.length) vigiaVista?.unobserve(a.el); }
+    };
+  }
+  const despertarTodas = () => animaciones.forEach(despertar);
+  document.addEventListener('visibilitychange', despertarTodas);
   const visible = () => actual && !minimizado && !document.hidden;
   /** Ecuaciones con KaTeX (se carga con defer desde el CDN; si aún no llegó, se reintenta). */
   function tex(el, intento = 0) {
@@ -159,6 +210,7 @@ const Modos = (() => {
     cuerpo.scrollTop = 0;
     el.hidden = false; $('espacioModoPildora').hidden = true;
     document.body.classList.add('con-modo');
+    despertarTodas();
     setTimeout(() => window.dispatchEvent(new Event('resize')), 60);   // Chart.js recalcula tamaños
   }
   function minimizar() {
@@ -182,5 +234,10 @@ const Modos = (() => {
   /** App avisa cuando llegan datos asíncronos (clima, río) para refrescar gráficas. */
   function datosActualizados() { oyentesDatos.forEach((f) => { try { f(Datos.estado); } catch (e) { console.warn(e); } }); }
 
-  return { tex, registrar, abrir, minimizar, restaurar, cerrar, datosActualizados, actual: () => actual, ctx };
+  /** Diagnóstico de rendimiento: cuántas animaciones hay y cuántas corren ahora. */
+  const animacionesActivas = () => {
+    const l = [...animaciones];
+    return { total: l.length, corriendo: l.filter((a) => a.raf).length, vigiladas: l.filter((a) => a.el).length, fueraDeVista: l.filter((a) => a.enVista === false).length };
+  };
+  return { tex, registrar, abrir, minimizar, restaurar, cerrar, datosActualizados, actual: () => actual, ctx, animacionesActivas };
 })();

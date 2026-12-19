@@ -313,7 +313,7 @@ body.ui-enfoque .panel.der { transform: translateX(calc(100% + 30px)); opacity: 
 /* =====================================================================
    CELULAR Y TABLETA ANGOSTA (< 900 px)
    ===================================================================== */
-@media (max-width: 900px) {
+@media (max-width: 900px) and (min-height: 521px) {
   .ui-asa-x { display: none; }
 
   /* Hoja inferior del panel derecho */
@@ -327,14 +327,7 @@ body.ui-enfoque .panel.der { transform: translateX(calc(100% + 30px)); opacity: 
   .ui-asa-hoja span { width: 46px; height: 5px; border-radius: 99px; background: rgba(203, 213, 225, .45); transition: width .25s var(--ui-curva), background .2s; }
   .ui-asa-hoja:hover span, .ui-asa-hoja.activa span { width: 72px; background: linear-gradient(90deg, #2dd4bf, #a78bfa); }
 
-  /* Barra compacta: marca y acciones en una sola fila para no tapar los indicadores */
-  .ui-btn-ayuda .ui-btn-txt { display: none; }
-  .barra .marca { flex: 1 1 auto; min-width: 0; }
-  .barra .marca h1 { overflow: hidden; text-overflow: ellipsis; }
-  .barra .acciones { flex: none; margin-left: auto; gap: 4px; }
-  .barra .acciones .btn-fantasma { padding: 6px 8px; min-height: 32px; }
-  #btnTour { font-size: 0; gap: 0; }
-  #btnTour::before { content: '▶'; font-size: 13px; }
+  /* La barra compacta (marca · Avisar · ⋯ y modos en rejilla) está en la sección RESPONSIVO al final. */
 
   .ui-dock { left: 8px; bottom: calc(var(--ui-hoja, 52vh) + 16px); z-index: 5; } /* bajo el panel de capas abierto */
   body.ui-der-plegado .ui-dock { bottom: 82px; }
@@ -372,4 +365,313 @@ body.ui-enfoque .panel.der { transform: translateX(calc(100% + 30px)); opacity: 
     transition-duration: .001ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* =====================================================================
+   RESPONSIVO · celular, tableta y PC (dic. 2026)
+   Criterios (iguales en js/ui.js, js/movil.js y js/evacuacion.js):
+     · escritorio ancho   > 1280 px
+     · medio              901–1280 px y alto > 520 px  (tableta horizontal, portátil)
+     · hoja (vertical)    ≤ 900 px y alto > 520 px     (celular y tableta en vertical)
+     · horizontal bajo    alto ≤ 520 px                (celular acostado)
+   --barra-b y --ind-b: borde inferior real de la barra y de los indicadores (js/ui.js).
+   ===================================================================== */
+html, body { overscroll-behavior: none; height: 100dvh; }
+.panel-cuerpo, .vista, #chat, .ui-paso, .perfil { overscroll-behavior: contain; }
+.barra { top: calc(12px + env(safe-area-inset-top)); left: calc(12px + env(safe-area-inset-left)); right: calc(12px + env(safe-area-inset-right)); }
+
+/* ---------- Menú «⋯» de la barra ---------- */
+.ui-mas { flex: none; width: 40px; justify-content: center; font-size: 18px; font-weight: 800; letter-spacing: 0.04em; padding: 6px 0; }
+.ui-mas.activo { box-shadow: var(--ui-brillo); background: rgba(45, 212, 191, 0.18); }
+.ui-menu-extra { display: none; }
+.ui-menu-tit { margin: 2px 4px 4px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--suave); }
+.ui-menu-extra:not(:has(button)) { display: none !important; }
+.acciones { min-width: 0; }
+/* Con el menú abierto la barra pasa por encima de paneles, dock y tarjetas. */
+.barra:has(.acciones.abierto) { z-index: 50; }
+/* Escritorio ancho: los botones siguen en línea; «⋯» despliega solo «Este dispositivo». */
+.acciones.abierto .ui-menu-extra {
+  display: flex; flex-direction: column; gap: 4px; position: absolute; right: 8px; top: calc(100% + 8px); z-index: 30;
+  width: 270px; padding: 8px; border-radius: 14px; background: rgba(10, 19, 28, 0.97); border: 1px solid rgba(148, 163, 184, 0.28);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55); backdrop-filter: blur(14px);
+}
+.ui-menu-extra .btn-fantasma { width: 100%; min-height: 44px; justify-content: flex-start; text-align: left; white-space: normal; }
+
+/* Ningún botón de la barra parte su texto en dos renglones. */
+.barra > button, .barra .modo, .barra .acciones > button { white-space: nowrap; }
+/* Escritorio: js/ui.js (ajustarBarra) MIDE la barra y escalona sin superponer:
+   texto completo → .solo-iconos (nombre en aria-label y title) → .con-menu (todo en «⋯»).
+   En ≤ 1280 px o poca altura la barra siempre lleva .con-menu. */
+@media (min-width: 1281px) and (min-height: 521px) {
+  .barra .marca, .barra .modos, .barra .acciones, .barra > button { flex: none; }
+}
+@media (max-width: 1800px) { .marca p { display: none; } }
+.barra.solo-iconos .acciones { gap: 4px; }
+.barra.solo-iconos .acciones > button .acc-txt, .barra.solo-iconos .acciones > button .ui-btn-txt { display: none; }
+.barra.solo-iconos .acciones > button { min-width: 40px; padding: 8px 10px; justify-content: center; }
+/* Botones de modo: emoji + nombre (js/ui.js los separa en dos spans). */
+.modo { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+
+/* ---------- Barra con menú (.con-menu): medio, hoja, horizontal o escritorio estrecho ---------- */
+.barra.con-menu .acciones {
+  display: none; position: absolute; right: 8px; top: calc(100% + 8px); z-index: 30;
+  flex-direction: column; align-items: stretch; gap: 4px; width: min(300px, calc(100vw - 32px));
+  max-height: calc(100dvh - var(--barra-b, 80px) - 20px); overflow-y: auto; overscroll-behavior: contain;
+  padding: 8px; border-radius: 14px; background: rgba(10, 19, 28, 0.97); border: 1px solid rgba(148, 163, 184, 0.28);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+}
+.barra.con-menu .acciones.abierto { display: flex; }
+.barra.con-menu .acciones > .btn-fantasma, .barra.con-menu .acciones > .btn, .barra.con-menu .acciones > button { width: 100%; justify-content: flex-start; text-align: left; white-space: normal; min-height: 44px; }
+.barra.con-menu .acciones .ui-btn-txt, .barra.con-menu .acciones .acc-txt { display: inline; }
+.barra.con-menu .acciones.abierto .ui-menu-extra { display: flex; flex-direction: column; gap: 4px; position: static; width: auto; padding: 6px 0 0; margin-top: 4px; border: 0; border-top: 1px solid var(--borde); border-radius: 0; background: none; box-shadow: none; backdrop-filter: none; order: 99; }
+.barra.con-menu #btnAvisar { flex: none; }
+
+
+/* ---------- Medio: tableta horizontal y portátil (901–1280 px) ---------- */
+@media (min-width: 901px) and (max-width: 1280px) and (min-height: 521px) {
+  .barra { gap: 10px; }
+  .marca { flex: none; }
+  .marca h1 { font-size: 17px; }
+  .marca p { display: none; }
+  .modo { padding: 7px 10px; font-size: 12.5px; }
+  /* Indicadores en rejilla 2 × 2 entre los paneles (antes se apilaban en una columna). */
+  .indicadores { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; align-items: stretch; pointer-events: none; }
+  .indicadores > * { pointer-events: auto; }
+  .indicadores > .ind-barra { position: absolute; left: -32px; top: 0; }
+  .ind { min-width: 0; padding: 6px 10px 7px; }
+  .ind b { font-size: 17px; }
+  .ind small { display: block; font-size: 10.5px; line-height: 1.3; }
+  .aviso { font-size: 11px; padding: 6px 12px; }
+}
+
+/* ---------- Hoja: celular y tableta en vertical ---------- */
+@media (max-width: 900px) and (min-height: 521px) {
+  .barra { top: calc(8px + env(safe-area-inset-top)); left: calc(8px + env(safe-area-inset-left)); right: calc(8px + env(safe-area-inset-right)); padding: 8px; gap: 6px 8px; row-gap: 8px; }
+  .barra .marca { flex: 1 1 0; min-width: 0; }
+  .marca h1 { font-size: clamp(14px, 4.2vw, 18px); white-space: nowrap; }
+  #btnAvisar { min-height: 44px; padding: 6px 12px; }
+  .ui-mas { width: 44px; min-height: 44px; }
+  /* Modos: 4 columnas iguales con el emoji sobre el nombre; nada queda oculto. */
+  .modos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; overflow: visible; margin: 0; }
+  .modo { flex-direction: column; gap: 1px; min-width: 0; min-height: 48px; padding: 5px 2px; font-size: 11.5px; line-height: 1.15; white-space: normal; }
+  .modo-ico { font-size: 17px; line-height: 1; }
+  .modo-txt { max-width: 100%; overflow-wrap: anywhere; }
+  /* Indicadores: tira deslizable con el dedo (la tarjeta no se arrastra en celular). */
+  .indicadores { top: calc(var(--barra-b, 150px) + 6px); left: 8px; right: 8px; display: flex; gap: 6px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; padding-bottom: 2px; justify-content: flex-start; flex-wrap: nowrap; transform: none; }
+  .indicadores::-webkit-scrollbar { display: none; }
+  .ind { flex: 0 0 158px; min-width: 0; scroll-snap-align: start; touch-action: pan-x; cursor: default; padding: 6px 10px 7px; }
+  .ind:hover { transform: none; }
+  .ind b { font-size: 16px; }
+  .ind small { display: block; font-size: 10.5px; line-height: 1.3; }
+  .ind .etq { top: 6px; right: 8px; font-size: 8.5px; padding: 1px 6px; }
+  .ind-ctrl, .ind-barra { display: none !important; }
+  /* Capas: píldora plegada bajo los indicadores; abierta, desplegable a todo el ancho. */
+  .panel.izq { top: calc(var(--ind-b, 210px) + 8px); left: 8px; right: auto; width: calc(100% - 16px); max-height: min(60dvh, calc(100dvh - var(--ind-b, 210px) - 24px)); }
+  .panel.izq.plegado { width: max-content; height: 44px; }
+  .panel.izq.plegado .panel-cuerpo { display: none; }
+  /* Chat de VIVA IA: sugerencias en una fila deslizable para que el campo de texto siempre quepa. */
+  .sugerencias { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 6px 0; flex: none; }
+  .sugerencias::-webkit-scrollbar { display: none; }
+  .sugerencias button { flex: none; white-space: nowrap; }
+  #vista-ia { padding: 8px 10px; gap: 6px; }
+  .panel.izq.plegado .panel-cab { gap: 12px; padding: 8px 8px 8px 14px; }
+  /* Hoja inferior del panel derecho con margen para la barra de gestos.
+     --hp: alto de la hoja plegada (sus pestañas siguen visibles y tocables). */
+  :root { --hp: 76px; }
+  .panel.der.plegado { height: var(--hp); }
+  body.ui-der-plegado .ui-dock, body.ui-der-plegado .em-pildora { bottom: calc(var(--hp) + 16px + env(safe-area-inset-bottom)); }
+  body.simulando-evac .evac-guia { bottom: calc(var(--hp) + 72px + env(safe-area-inset-bottom)); }
+  body.simulando-evac .maplibregl-ctrl-bottom-right > :not(.maplibregl-ctrl-attrib) { display: none; }
+  .panel.der { bottom: calc(8px + env(safe-area-inset-bottom)); height: var(--ui-hoja, 52dvh); max-height: calc(100dvh - var(--ind-b, 210px) - 12px); }
+  .panel.der.plegado { bottom: calc(8px + env(safe-area-inset-bottom)); }
+  .pestanas { overflow-x: auto; scrollbar-width: none; }
+  /* Controles del mapa (brújula, mapa base, créditos) por encima de la hoja. */
+  .maplibregl-ctrl-bottom-right, .maplibregl-ctrl-bottom-left { bottom: calc(var(--ui-hoja, 52dvh) + 14px + env(safe-area-inset-bottom)); transition: bottom .35s var(--ui-curva); }
+  body.ui-der-plegado .maplibregl-ctrl-bottom-right, body.ui-der-plegado .maplibregl-ctrl-bottom-left { bottom: calc(var(--hp) + 14px + env(safe-area-inset-bottom)); }
+  body.ui-enfoque .maplibregl-ctrl-bottom-right, body.ui-enfoque .maplibregl-ctrl-bottom-left { bottom: 0; }
+  .maplibregl-ctrl-bottom-left { left: 140px; }
+  /* En celular se acerca con pellizco: sin botones +/− ni escala, la pila de controles no sube hasta los indicadores. */
+  .maplibregl-ctrl-zoom-in, .maplibregl-ctrl-zoom-out, .maplibregl-ctrl-scale { display: none !important; }
+  #toast { top: calc(var(--ind-b, 210px) + 10px); }
+  /* Viaje simulado: bajo la píldora de Capas (los indicadores se ocultan durante el recorrido). */
+  .evac-hud, .evac-hud-pildora { top: calc(var(--ind-b, 210px) + 60px); }
+  .evac-hud { max-height: max(120px, calc(100dvh - var(--ind-b, 210px) - 250px)); }
+  .evac-guia { bottom: calc(84px + env(safe-area-inset-bottom)); min-width: 0; width: calc(100% - 16px); }
+}
+
+/* ---------- Horizontal bajo: celular acostado ---------- */
+@media (max-height: 520px) {
+  .barra { top: calc(6px + env(safe-area-inset-top)); left: calc(8px + env(safe-area-inset-left)); right: calc(8px + env(safe-area-inset-right)); height: 58px; padding: 0 8px; gap: 8px; flex-wrap: nowrap; }
+  .logo { width: 32px; height: 32px; }
+  .marca h1 { font-size: 15px; }
+  .marca p { display: none; }
+  .modos { margin: 0 auto; flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .modos { padding: 3px; }
+  .modo { padding: 6px 9px; font-size: 12px; min-height: 44px; }
+  body.ui-izq-plegado:not(.ui-enfoque) .ui-cajon.izq { visibility: hidden; opacity: 0; transform: translate(-110%, -50%); }
+  body.ui-der-plegado:not(.ui-enfoque) .ui-cajon.der { visibility: hidden; opacity: 0; transform: translate(110%, -50%); }
+  #btnAvisar { padding: 6px 10px; }
+  .indicadores { top: calc(var(--barra-b, 58px) + 6px); left: calc(8px + env(safe-area-inset-left)); right: calc(min(360px, 44vw) + 16px + env(safe-area-inset-right)); transform: none; display: flex; gap: 6px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; flex-wrap: nowrap; justify-content: flex-start; }
+  .indicadores::-webkit-scrollbar { display: none; }
+  .ind { flex: 0 0 150px; min-width: 0; padding: 5px 9px 6px; scroll-snap-align: start; touch-action: pan-x; cursor: default; }
+  .ind b { font-size: 15px; }
+  .ind small { display: block; font-size: 10px; line-height: 1.25; }
+  .ind .etq { top: 5px; right: 7px; font-size: 8.5px; padding: 1px 6px; }
+  .ind-ctrl, .ind-barra { display: none !important; }
+  /* Capas a la izquierda y panel derecho como columna lateral (no hoja inferior). */
+  .panel.izq { top: calc(var(--ind-b, 120px) + 8px); left: calc(8px + env(safe-area-inset-left)); bottom: calc(8px + env(safe-area-inset-bottom)); width: min(260px, 36vw); }
+  .panel.izq.plegado { width: max-content; height: 44px; bottom: auto; }
+  .panel.izq.plegado .panel-cuerpo { display: none; }
+  .sugerencias { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 6px 0; flex: none; }
+  .sugerencias button { flex: none; white-space: nowrap; }
+  .panel.izq.plegado .panel-cab { gap: 12px; padding: 8px 8px 8px 14px; }
+  .panel.der { top: calc(var(--barra-b, 58px) + 8px); bottom: calc(8px + env(safe-area-inset-bottom)); right: calc(8px + env(safe-area-inset-right)); left: auto; width: min(360px, 44vw); height: auto; }
+  .panel.der.plegado { bottom: auto; height: 52px; }
+  .pestanas { overflow-x: auto; scrollbar-width: none; }
+  .pest { font-size: 11.5px; padding: 6px 3px; }
+  .vista { padding: 8px; gap: 8px; }
+  .aviso { display: none; }
+  .ui-dock { left: calc(min(260px, 36vw) + 18px); bottom: calc(8px + env(safe-area-inset-bottom)); }
+  body.ui-izq-plegado .ui-dock, body.ui-enfoque .ui-dock { left: 8px; }
+  .maplibregl-ctrl-bottom-right { right: calc(min(360px, 44vw) + 16px); }
+  body.ui-der-plegado .maplibregl-ctrl-bottom-right, body.ui-enfoque .maplibregl-ctrl-bottom-right { right: 0; }
+  #toast { top: calc(var(--barra-b, 58px) + 10px); }
+  .evac-hud, .evac-hud-pildora { top: calc(var(--barra-b, 58px) + 68px); bottom: auto; left: auto; right: 8px; transform: none; width: min(300px, 44vw); max-height: calc(100dvh - var(--barra-b, 58px) - 84px); }
+  .evac-guia { left: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); transform: none; min-width: 0; max-width: calc(100% - min(300px, 44vw) - 32px); }
+  .ui-ayuda { width: 96vw; height: 94dvh; resize: none; }
+  .ui-ayuda-cuerpo { grid-template-columns: 1fr; }
+  .ui-indice, .ui-ilus { display: none; }
+  .perfil { max-height: 94dvh; }
+}
+@media (max-height: 520px) and (max-width: 740px) {
+  .marca > div { display: none; }
+}
+
+/* ---------- Objetivos táctiles ≥ 44 px y sin zoom automático de iOS ---------- */
+@media (pointer: coarse), (max-width: 900px), (max-height: 520px) {
+  .btn, .btn-fantasma, .pest, .segmentado button, .ui-chip, .bases-grid button, .sugerencias button, .ctrl-bases-btn, .modo { min-height: 44px; }
+  .plegar { width: 44px; height: 44px; }
+  .capa, .interruptor { min-height: 44px; }
+  .capa input { width: 20px; height: 20px; }
+  .ui-ico { width: 44px; height: 44px; }
+  .ficha .cerrar { width: 40px; height: 40px; }
+  .evac-guia button { width: 44px; height: 44px; }
+  .hud-acciones button, .vs-acciones button { min-width: 36px; min-height: 36px; }
+  input[type='range'] { min-height: 32px; }
+  .panel select, .barra select, .perfil select, .mv-panel select, .campo select, .tarjeta select { min-height: 44px; }
+  .panel input[type='checkbox'] { width: 20px; height: 20px; }
+}
+@media (pointer: coarse) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']), select, textarea { font-size: 16px !important; }
+}
+
+/* =====================================================================
+   RECURSOS DEL CELULAR (js/movil.js)
+   ===================================================================== */
+.movil-brujula[hidden], .movil-red[hidden], .mv-fondo[hidden], .movil-chip-brujula[hidden] { display: none !important; }
+/* Brújula hacia el sitio seguro: arriba a la izquierda en escritorio; en celular sobre la hoja. */
+.movil-brujula {
+  position: fixed; z-index: 9; left: calc(var(--ui-izq, 262px) + 28px); top: calc(var(--ind-b, 160px) + 12px);
+  display: flex; align-items: center; gap: 12px; width: min(340px, calc(100vw - 16px)); padding: 10px 12px;
+  border-radius: 18px; background: rgba(8, 18, 28, 0.94); border: 1px solid rgba(74, 222, 128, 0.55);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+}
+.mb-dial { flex: none; width: 104px; height: 104px; }
+.mb-dial svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.mb-aro { fill: rgba(255, 255, 255, 0.04); stroke: rgba(148, 163, 184, 0.45); stroke-width: 2; }
+.mb-rosa line { stroke: rgba(203, 213, 225, 0.55); stroke-width: 1.4; }
+.mb-rosa text { fill: #cbd5e1; font: 700 10px Inter, sans-serif; text-anchor: middle; }
+.mb-rosa .mb-n { fill: #f87171; font-size: 12px; }
+.mb-flecha path { fill: #4ade80; stroke: #052e16; stroke-width: 1.5; filter: drop-shadow(0 0 6px rgba(74, 222, 128, 0.7)); }
+.mb-flecha, .mb-rosa { transition: transform 0.25s linear; }
+.mb-centro { fill: #e2e8f0; }
+.mb-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
+.mb-texto > small:first-child { color: #86efac; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; font-size: 10.5px; }
+.mb-destino { font-size: 14.5px; line-height: 1.25; overflow-wrap: anywhere; }
+.mb-dist { color: #fde68a; font-weight: 600; }
+.mb-fuente { color: var(--suave); font-size: 10.5px; line-height: 1.35; }
+.mb-acc { display: flex; gap: 6px; margin-top: 4px; }
+.mb-acc .btn-fantasma { padding: 5px 10px; }
+/* Aviso de conexión */
+.movil-red {
+  position: fixed; z-index: 12; left: 50%; transform: translateX(-50%); top: calc(var(--barra-b, 74px) + 8px);
+  width: max-content; max-width: calc(100vw - 16px); padding: 8px 14px; border-radius: 12px; font-size: 12.5px; line-height: 1.4;
+  background: rgba(127, 29, 29, 0.94); border: 1px solid rgba(248, 113, 113, 0.7); box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5); text-align: center;
+}
+/* Panel «Recursos del celular» */
+.mv-fondo { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 12px; background: rgba(2, 6, 12, 0.6); }
+.mv-panel { width: min(560px, 100%); max-height: calc(100dvh - 24px); overflow-y: auto; overscroll-behavior: contain; padding: 14px 16px; color: var(--texto); }
+.mv-panel header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.mv-panel h2 { margin: 0; font-size: 18px; }
+.mv-lista { list-style: none; margin: 8px 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.mv-lista li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; padding: 8px 10px; border-radius: 12px; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--borde); border-left: 4px solid #94a3b8; }
+.mv-lista li.ok { border-left-color: #22c55e; }
+.mv-lista li.no { border-left-color: #ef4444; }
+.mv-lista li.medio { border-left-color: #f59e0b; }
+.mv-lista li > div { min-width: 0; display: flex; flex-direction: column; }
+.mv-lista b { font-size: 13.5px; }
+.mv-lista small { color: #cbd5e1; font-size: 12px; line-height: 1.4; }
+.mv-ico { font-size: 22px; }
+.mv-lista li > .btn-fantasma { padding: 5px 10px; }
+.mv-lista li > .btn-fantasma + .btn-fantasma { grid-column: 3; }
+.movil-compartir { margin-top: 6px; }
+@media (max-width: 1280px) and (min-height: 521px) { .movil-brujula { left: calc(var(--ui-izq, 236px) + 28px); } }
+@media (max-width: 900px) and (min-height: 521px) {
+  .movil-brujula { left: 8px; right: 8px; width: auto; top: auto; bottom: calc(var(--ui-hoja, 52dvh) + 64px + env(safe-area-inset-bottom)); }
+  body.ui-der-plegado .movil-brujula { bottom: calc(var(--hp) + 70px + env(safe-area-inset-bottom)); }
+  body.simulando-evac .movil-brujula { bottom: calc(var(--hp) + 160px + env(safe-area-inset-bottom)); padding: 6px 10px; }
+  body.simulando-evac .mb-dial { width: 72px; height: 72px; }
+  body.simulando-evac .mb-fuente { display: none; }
+  /* Con la brújula abierta, la ventana del viaje se limita al hueco que queda encima. */
+  body:has(#movilBrujula:not([hidden])) .evac-hud { max-height: max(96px, calc(100dvh - var(--ind-b, 210px) - var(--hp) - 340px)); }
+  .mv-lista li { grid-template-columns: auto minmax(0, 1fr); }
+  .mv-lista li > .btn-fantasma { grid-column: 2; justify-self: start; }
+  .mv-lista li > .btn-fantasma + .btn-fantasma { grid-column: 2; }
+}
+@media (max-height: 520px) {
+  .movil-brujula { left: 8px; top: auto; bottom: calc(60px + env(safe-area-inset-bottom)); width: min(320px, 50vw); padding: 6px 10px; }
+  .mb-dial { width: 76px; height: 76px; }
+  .mb-fuente { display: none; }
+  /* Simulacro en horizontal: abajo va el banner de guía; la brújula sube bajo los indicadores
+     y el dock se coloca encima del banner (nada se monta). */
+  body.simulando-evac .movil-brujula { top: calc(var(--ind-b, 124px) + 52px); bottom: auto; gap: 8px; padding: 4px 8px; }
+  body.simulando-evac .mb-dial { width: 56px; height: 56px; }
+  body.simulando-evac .mb-acc .btn-fantasma { min-height: 36px; }
+  body.simulando-evac:has(#evacGuia:not([hidden])) .ui-dock { bottom: calc(84px + env(safe-area-inset-bottom)); }
+}
+/* Tableta vertical: las cuatro tarjetas de indicadores llenan el ancho. */
+@media (min-width: 600px) and (max-width: 900px) and (min-height: 521px) { .ind { flex: 1 1 0; } }
+/* Paquete «sin internet»: barra de progreso */
+.mv-off-barra { height: 10px; border-radius: 99px; background: rgba(255, 255, 255, 0.08); overflow: hidden; margin: 8px 0 4px; }
+.mv-off-barra[hidden] { display: none; }
+.mv-off-barra i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #2dd4bf, #a78bfa); transition: width 0.25s; }
+.mv-off-estado { font-size: 13.5px; line-height: 1.5; margin: 8px 0 2px; }
+.mv-panel [hidden] { display: none !important; }
+/* Celular y horizontal bajo: las tarjetas de indicadores viven en la tira; una posición
+   «suelta» guardada en escritorio no se aplica aquí (y js/ui.js no deja arrastrarlas). */
+@media (max-width: 900px), (max-height: 520px) {
+  .indicadores .ind.suelta { position: relative !important; left: auto !important; top: auto !important; z-index: auto; }
+}
+
+/* ---------- Franja del crédito al pie (css/credito.css: 18 px, ≤ 900 px o ≤ 520 px de alto) ----------
+   credito.css sube la hoja y el dock a 20 px con !important; aquí se suman esos 20 px
+   (--pie) a todo lo que se apoya sobre la hoja, para que nada tape ni el crédito ni la hoja. */
+@media (max-width: 900px), (max-height: 520px) { :root { --pie: 20px; } }
+@media (max-width: 900px) and (min-height: 521px) {
+  html body .ui-dock { bottom: calc(var(--ui-hoja, 52dvh) + 16px + var(--pie)) !important; }
+  html body.ui-der-plegado .ui-dock { bottom: calc(var(--hp) + 16px + var(--pie) + env(safe-area-inset-bottom)) !important; }
+  html body.ui-enfoque .ui-dock { bottom: calc(14px + var(--pie) + env(safe-area-inset-bottom)) !important; }
+  body.simulando-evac .evac-guia { bottom: calc(var(--hp) + 72px + var(--pie) + env(safe-area-inset-bottom)); }
+  .maplibregl-ctrl-bottom-right, .maplibregl-ctrl-bottom-left { bottom: calc(var(--ui-hoja, 52dvh) + 14px + var(--pie) + env(safe-area-inset-bottom)); }
+  body.ui-der-plegado .maplibregl-ctrl-bottom-right, body.ui-der-plegado .maplibregl-ctrl-bottom-left { bottom: calc(var(--hp) + 14px + var(--pie) + env(safe-area-inset-bottom)); }
+  .movil-brujula { bottom: calc(var(--ui-hoja, 52dvh) + 64px + var(--pie) + env(safe-area-inset-bottom)); }
+  body.ui-der-plegado .movil-brujula { bottom: calc(var(--hp) + 70px + var(--pie) + env(safe-area-inset-bottom)); }
+  body.simulando-evac .movil-brujula { bottom: calc(var(--hp) + 160px + var(--pie) + env(safe-area-inset-bottom)); }
+}
+@media (max-height: 520px) {
+  html body .ui-dock { bottom: calc(8px + var(--pie) + env(safe-area-inset-bottom)) !important; }
+  html body.simulando-evac:has(#evacGuia:not([hidden])) .ui-dock { bottom: calc(84px + var(--pie) + env(safe-area-inset-bottom)) !important; }
+  .evac-guia { bottom: calc(8px + var(--pie) + env(safe-area-inset-bottom)); }
+  .movil-brujula { bottom: calc(60px + var(--pie) + env(safe-area-inset-bottom)); }
+  .maplibregl-ctrl-bottom-right, .maplibregl-ctrl-bottom-left { bottom: calc(var(--pie) + env(safe-area-inset-bottom)); }
 }

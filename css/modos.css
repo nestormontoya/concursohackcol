@@ -1,7 +1,7 @@
 /* ============================================================================
    Espacio de trabajo de los modos Educativo, Científico y Docente (js/modos.js)
    ============================================================================ */
-.espacio-modo { position: fixed; top: 86px; left: 12px; right: 12px; bottom: 12px; z-index: 7; display: flex; flex-direction: column; overflow: hidden; background: rgba(9, 17, 26, 0.94); }
+.espacio-modo { position: fixed; top: calc(var(--barra-b, 74px) + 12px); left: 12px; right: 12px; bottom: 12px; z-index: 7; display: flex; flex-direction: column; overflow: hidden; background: rgba(9, 17, 26, 0.94); }
 .espacio-modo[hidden] { display: none; }
 .em-cab { display: flex; align-items: center; gap: 14px; padding: 10px 14px; border-bottom: 1px solid var(--borde); flex: none; }
 .em-titulo { display: flex; align-items: center; gap: 10px; flex: none; max-width: 32%; }
@@ -26,15 +26,38 @@
 .em-pildora { position: fixed; left: 50%; bottom: 60px; transform: translateX(-50%); z-index: 7; border: 1px solid rgba(45, 212, 191, 0.6); background: rgba(10, 20, 32, 0.94); color: #fff; border-radius: 99px; padding: 9px 16px; font-size: 13px; cursor: pointer; box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55); backdrop-filter: blur(6px); }
 .em-pildora[hidden] { display: none; }
 body.con-modo .indicadores, body.con-modo .ind.suelta { visibility: hidden; }
-@media (max-width: 900px) {
-  .espacio-modo { top: 118px; left: 6px; right: 6px; bottom: 6px; }
+/* Celular, tableta vertical y celular horizontal: la ventana empieza justo DEBAJO de la
+   cabecera completa (--barra-b la mide js/ui.js), ocupa el resto de la pantalla y tiene su
+   propio desplazamiento; respeta muescas y barra de gestos (safe-area). */
+@media (max-width: 900px), (max-height: 520px) {
+  .espacio-modo { top: calc(var(--barra-b, 118px) + 6px); left: calc(6px + env(safe-area-inset-left)); right: calc(6px + env(safe-area-inset-right)); bottom: calc(6px + env(safe-area-inset-bottom)); max-height: none; }
+  .em-cuerpo { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
   .em-cab { flex-wrap: wrap; gap: 8px; }
   .em-titulo { max-width: none; flex: 1; }
   .em-indice { order: 3; flex-basis: 100%; }
   .em-indice button span { display: none; }
+  .em-indice button { min-height: 44px; min-width: 44px; font-size: 15px; }
 }
 @media (max-width: 560px) {
   .em-titulo p, .em-acciones [data-em="min"] span { display: none; }
   .em-titulo h2 { font-size: 15.5px; }
   .em-ico { font-size: 22px; }
+}
+/* Celular horizontal (poca altura): cabecera de la ventana en una sola fila para dejar
+   el máximo de alto al contenido; la píldora «restaurar» no tapa el panel lateral. */
+@media (max-height: 520px) {
+  .em-cab { flex-wrap: nowrap; padding: 6px 10px; }
+  .em-titulo { flex: none; max-width: 30%; }
+  .em-titulo p { display: none; }
+  .em-titulo h2 { font-size: 14px; }
+  .em-ico { font-size: 20px; }
+  .em-indice { order: 0; flex-basis: auto; }
+  .em-pildora { left: 8px; bottom: calc(56px + env(safe-area-inset-bottom)); transform: none; }
+}
+@media (max-width: 900px) and (min-height: 521px) {
+  .em-pildora { left: auto; right: 8px; transform: none; bottom: calc(var(--ui-hoja, 52vh) + 16px); }
+  body.ui-der-plegado .em-pildora { bottom: calc(var(--hp, 76px) + 16px + env(safe-area-inset-bottom)); }
+  /* + franja del crédito al pie (css/credito.css) */
+  .em-pildora { bottom: calc(var(--ui-hoja, 52vh) + 16px + var(--pie, 0px)); }
+  body.ui-der-plegado .em-pildora { bottom: calc(var(--hp, 76px) + 16px + var(--pie, 0px) + env(safe-area-inset-bottom)); }
 }

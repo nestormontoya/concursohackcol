@@ -10,3 +10,8 @@ __pycache__/
 # Sistema
 Thumbs.db
 .DS_Store
+
+# Video tutorial (archivos pesados y caché temporal fuera de git)
+.venv-video/
+salidas/
+

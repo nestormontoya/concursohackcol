@@ -130,3 +130,9 @@
   .msj-incluir { margin-left: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .msj-ventana, .msj-pildora, .msj-vivo-pill { animation: none !important; } }
+/* Objetivos táctiles ≥ 44 px en celular y tableta (auditoría responsiva, dic. 2026). */
+@media (pointer: coarse), (max-width: 900px), (max-height: 520px) {
+  .msj-acc button { width: 44px; height: 44px; }
+  .msj-chip, .msj-rapido, .msj-mas, .msj-nuevo input { min-height: 44px; }
+  .msj-interruptor input[type='checkbox'] { width: 20px; height: 20px; }
+}
