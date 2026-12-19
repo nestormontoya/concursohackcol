@@ -156,7 +156,10 @@ const SenaSegura = (() => {
      ====================================================================== */
   const SECCIONES = [
     { id: 'lecciones', ico: '📚', t: 'Lecciones' },
+    { id: 'juegos', ico: '🎮', t: 'Juegos' },
     { id: 'simulacro', ico: '⏱️', t: 'Simulacro' },
+    { id: 'lab', ico: '⛰️', t: 'Laboratorio', c: 'Lab' },
+    { id: 'dicc', ico: '📕', t: 'Diccionario', c: 'Palabras' },
     { id: 'auxilio', ico: '🆘', t: 'Auxilio' },
     { id: 'alerta', ico: '⚠️', t: 'Alerta' },
     { id: 'sismografo', ico: '📈', t: 'Sismógrafo', c: 'Sensor' },
@@ -182,10 +185,14 @@ const SenaSegura = (() => {
           ${SECCIONES.map((s) => `<button role="tab" id="ssTab-${s.id}" aria-label="${s.t}" aria-controls="ssSec-${s.id}" data-sec="${s.id}"><span aria-hidden="true">${s.ico}</span> ${s.c ? `<b class="ss-tab-largo">${s.t}</b><b class="ss-tab-corto" aria-hidden="true">${s.c}</b>` : s.t}</button>`).join('')}
         </nav>
         <div class="ss-bienvenida" id="ssBienvenida" hidden>
-          ${logoSVG('ss-logo-bienv')}
+          <div class="ss-bienv-escena">
+            <div class="ss-bienv-pj">${typeof SSPersonajes !== 'undefined' ? SSPersonajes.pj('sami', 'saluda') : ''}</div>
+            ${logoSVG('ss-logo-bienv')}
+            <div class="ss-bienv-pj">${typeof SSPersonajes !== 'undefined' ? SSPersonajes.pj('oscar', 'saluda') : ''}</div>
+          </div>
           <h2>SeñaSegura</h2>
           <p class="ss-bienv-sub">Educación vial y prevención sísmica inclusiva</p>
-          <p class="ss-bienv-txt">Alertas que se <b>ven</b> y se <b>sienten</b> · pictogramas · lectura fácil · auxilio por texto y voz</p>
+          <p class="ss-bienv-txt">Hola, somos <b>Sami</b> y <b>Don Óscar</b>. Aprende con historietas, juegos y alertas que se <b>ven</b> y se <b>sienten</b>.</p>
           <button class="ss-btn ss-btn-alerta" id="ssEmpezar">Empezar ▶</button>
         </div>
         <div class="ss-cuerpo">
@@ -245,16 +252,22 @@ const SenaSegura = (() => {
     if (id === 'sismografo') dibujarSismo();
     if (id === 'facil') refrescarFacil();
     if (id !== 'simulacro' && sim.reloj) introSimulacro();
+    if (typeof SSJuegos !== 'undefined') {
+      if (['juegos', 'lab', 'dicc'].includes(id)) SSJuegos.pintar(id, $('ssSec-' + id));
+      if (id !== 'juegos') SSJuegos.parar();
+    }
   }
 
   function abrir(seccion) {
     crear();
+    if (typeof SSJuegos !== 'undefined') SSJuegos.precargar(); // comprobación única (HEAD) de las ilustraciones opcionales
     est.focoPrevio = document.activeElement;
     $('ssFondo').hidden = false;
     mostrar(seccion || est.seccion);
     let vista = false; try { vista = sessionStorage.getItem('ss.bienvenida') === '1'; } catch { /* privado */ }
     if (!vista && !seccion) {
       $('ssBienvenida').hidden = false;
+      if (typeof SSJuegos !== 'undefined') SSJuegos.ranura($('ssBienvenida'), 'bienvenida', 'fondo');
       try { sessionStorage.setItem('ss.bienvenida', '1'); } catch { /* privado */ }
       $('ssEmpezar').focus();
       est.tBienv = setTimeout(ocultarBienvenida, movReducido() ? 6000 : 4000);
@@ -270,6 +283,7 @@ const SenaSegura = (() => {
   function cerrar() {
     if (!$('ssFondo') || $('ssFondo').hidden) return;
     detenerSensor(); pararEscucha(); if (gesto.activo) pararGesto('Cámara apagada.'); pararReloj(); ocultarBienvenida();
+    if (typeof SSJuegos !== 'undefined') SSJuegos.parar();
     $('ssFondo').hidden = true;
     est.focoPrevio?.focus?.();
   }
@@ -352,6 +366,7 @@ const SenaSegura = (() => {
         <div class="ss-al-nivel">${iconoNivel(nivel)}<div><span>Nivel ${nivel} de 3</span><b>PELIGRO ${v.nombre}</b><small>${v.frase}</small></div></div>
         ${ctx === 'via' ? `
         <h2 id="ssAlTit">¡SISMO! Deténgase en zona segura</h2>
+        <div class="ss-al-pj" aria-hidden="true">${typeof SSPersonajes !== 'undefined' ? SSPersonajes.pj('oscar', 'senala', { boca: 'habla', preocupado: true }) : ''}<p class="ss-al-globo"><b>Don Óscar:</b> ¡Baje la velocidad y busque una berma ancha, lejos de puentes, taludes y cables!</p></div>
         <ol class="ss-al-pasos ss-al-pasos-via" aria-label="Qué hacer ahora">
           <li><div class="ss-al-picto">${PICTO_PARE}</div><b>PARE en el próximo punto seguro</b><small>baje la velocidad poco a poco</small></li>
           <li><div class="ss-al-picto">${PICTO_PROHIBIDO}</div><b>No detenerse bajo puentes ni laderas</b><small>lejos de postes y cables</small></li>
@@ -363,6 +378,7 @@ const SenaSegura = (() => {
           <li>Si necesitas ayuda, toca SOS.</li>
         </ul>` : `
         <h2 id="ssAlTit">¡SISMO! Protégete ya</h2>
+        <div class="ss-al-pj" aria-hidden="true">${typeof SSPersonajes !== 'undefined' ? SSPersonajes.pj('sami', 'agacha') : ''}<p class="ss-al-globo"><b>Sami:</b> ¡Me agacho, me cubro y me sujeto!</p></div>
         <ol class="ss-al-pasos" aria-label="Qué hacer ahora">
           <li><div class="ss-al-picto">${PICTO.agachate}</div><b>1. AGÁCHATE</b></li>
           <li><div class="ss-al-picto">${PICTO.cubrete}</div><b>2. CÚBRETE</b><small>bajo una mesa firme</small></li>
@@ -690,6 +706,7 @@ const SenaSegura = (() => {
 
   function pintarVia() {
     $('ssSec-lecciones').innerHTML = `
+      <div class="ss-tarjeta ss-historia" id="ssHistoria"></div>
       <div class="ss-tarjeta">
         <h3><span aria-hidden="true">🚗</span> Lección: ¿qué hacer si tiembla en carretera?</h3>
         <div id="ssLeccion" class="ss-leccion"></div>
@@ -726,6 +743,7 @@ const SenaSegura = (() => {
     $('ssMapaVial').addEventListener('toggle', () => { if ($('ssMapaVial').open) pintarMapaVial(); });
     iniciarEscena(0);
     pintarLeccion();
+    if (typeof SSJuegos !== 'undefined') SSJuegos.historieta($('ssHistoria'));
   }
 
   /* ======================================================================
@@ -1054,6 +1072,10 @@ const SenaSegura = (() => {
           <div class="ss-sim-dato"><span>❓ Pregunta</span><b id="ssSimNum">— de ${PREGUNTAS.length}</b></div>
         </div>
         <div class="ss-lec-barra ss-sim-barra" aria-hidden="true"><i id="ssSimProg" style="width:0%"></i></div>
+        <div class="ss-sim-banda" aria-hidden="true">
+          <div class="ss-sim-pj" id="ssSimPj">${typeof SSPersonajes !== 'undefined' ? SSPersonajes.pj('sami', 'arriba') : ''}</div>
+          <div class="ss-sim-onda"><svg viewBox="0 0 400 60" preserveAspectRatio="none"><path d="M0 30 ${Array.from({ length: 40 }, (_, i) => `L${i * 10 + 5} ${(30 + (i % 2 ? -1 : 1) * (6 + 16 * Math.abs(Math.sin(i / 4)))).toFixed(1)}`).join(' ')} L400 30"/></svg><span>Vibración detectada</span></div>
+        </div>
         <div id="ssSimCuerpo" class="ss-sim-cuerpo"></div>
       </div>`;
     introSimulacro();
@@ -1098,6 +1120,12 @@ const SenaSegura = (() => {
     el.querySelector('b').textContent = txt || '—';
     el.querySelector('small').textContent = nivel ? fuente : 'sin iniciar';
   }
+  // Si existen las ilustraciones (assets/ilustraciones/sena-segura), se usan en las tarjetas; si no, el pictograma SVG.
+  function escenaSim(pic) {
+    const n = { puente: 'escena-puente', talud: 'escena-talud', abierta: 'escena-zona-segura' }[pic];
+    const im = n && typeof SSJuegos !== 'undefined' ? SSJuegos.img(n, 'ss-sim-img') : '';
+    return im || pv(pic);
+  }
   function pintarPregunta() {
     const P = PREGUNTAS[sim.i];
     sim.elegida = null;
@@ -1107,7 +1135,7 @@ const SenaSegura = (() => {
     $('ssSimCuerpo').innerHTML = `
       <p class="ss-sim-escena">${esc(P.e)}</p>
       <div class="ss-sim-opciones" role="radiogroup" aria-label="Elige la opción más segura">
-        ${sim.orden.map((k) => `<button class="ss-sim-op" role="radio" aria-checked="false" data-op="${k}">${pv(P.o[k].pic)}<b>${esc(P.o[k].t)}</b><span class="ss-sim-sello" aria-hidden="true"></span></button>`).join('')}
+        ${sim.orden.map((k) => `<button class="ss-sim-op" role="radio" aria-checked="false" data-op="${k}">${escenaSim(P.o[k].pic)}<b>${esc(P.o[k].t)}</b><span class="ss-sim-sello" aria-hidden="true"></span></button>`).join('')}
       </div>
       <div class="ss-sim-acc"><button class="ss-btn ss-btn-ok" id="ssSimConf" disabled>✔ Confirmar decisión</button></div>
       <div class="ss-retro" id="ssSimRetro" aria-live="polite" hidden></div>`;
@@ -1509,6 +1537,6 @@ Datos: ${JSON.stringify(d)}`;
     else conectar();
   }
 
-  return { abrir, cerrar, alerta, cerrarAlerta, decir, conectar, NIVELES, AUXILIO, REGLAS };
+  return { abrir, cerrar, alerta, cerrarAlerta, decir, grande, pv, PICTO, conectar, NIVELES, AUXILIO, REGLAS };
 })();
 if (typeof module !== 'undefined') module.exports = SenaSegura;
