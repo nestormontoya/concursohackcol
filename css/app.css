@@ -395,3 +395,7 @@ input[type='range'] { width: 100%; accent-color: var(--acento); }
 @keyframes haloVehiculo { from { transform: scale(0.6); opacity: 1; } to { transform: scale(1.4); opacity: 0.2; } }
 .vehiculo-evac.detenido::before { background: radial-gradient(circle, rgba(239, 68, 68, 0.55), rgba(239, 68, 68, 0) 70%); }
 @media (prefers-reduced-motion: reduce) { .vehiculo-evac::before { animation: none; } }
+
+/* Mientras corre el recorrido de evacuación las tarjetas de indicadores se apartan. */
+.indicadores { transition: opacity 0.35s, visibility 0.35s; }
+body.simulando-evac .indicadores { opacity: 0; visibility: hidden; pointer-events: none; }

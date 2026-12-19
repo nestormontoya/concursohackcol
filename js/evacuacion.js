@@ -356,7 +356,7 @@ const Evacuacion = (() => {
     }
     el.innerHTML = html;
     el.hidden = !html;
-    el.querySelector('[data-detener]')?.addEventListener('click', () => { detenerGuia(); detenerAnimacion(); banner(''); hud(''); mapa().easeTo({ padding: SIN_RELLENO, duration: 600 }); });
+    el.querySelector('[data-detener]')?.addEventListener('click', () => { detenerGuia(); detenerAnimacion(); banner(''); hud(''); document.body.classList.remove('simulando-evac'); mapa().easeTo({ padding: SIN_RELLENO, duration: 600 }); });
   }
 
   /** Actualiza el banner según la posición p (real o simulada) sobre la ruta elegida. */
@@ -595,6 +595,8 @@ const Evacuacion = (() => {
     const el = document.createElement('div');
     el.className = `vehiculo-evac ${res.modo}`;
     el.innerHTML = ICONOS[res.modo] || ICONOS.pie;
+    // Durante el recorrido se ocultan las tarjetas de indicadores: liberan la parte alta del mapa.
+    document.body.classList.add('simulando-evac');
     estado.caminante?.remove();
     estado.caminante = new maplibregl.Marker({ element: el, rotationAlignment: 'map', pitchAlignment: 'map' }).setLngLat(ruta.coords[0]).addTo(mapa());
 
@@ -644,7 +646,12 @@ const Evacuacion = (() => {
       estado.caminante.setLngLat(p).setRotation(rumboIcono);
       el.classList.toggle('detenido', e.v === 0);
       // Relleno inferior: el vehículo va en la parte alta de la pantalla y el panel de viaje no lo tapa.
-      if (!relleno || ahora - ultimoRelleno > 400) { relleno = zonaLibre(); ultimoRelleno = ahora; }
+      if (!relleno || ahora - ultimoRelleno > 400) {
+        relleno = zonaLibre(); ultimoRelleno = ahora;
+        // Pantalla baja: si el hueco libre queda < 200 px, la ventana del viaje se pliega sola (sin guardar la preferencia).
+        const h = mapa().getContainer().clientHeight - relleno.top - relleno.bottom, caja = $('evacHud');
+        if (h < 200 && caja && !caja.hidden && !caja.classList.contains('plegado')) { caja.classList.add('plegado'); caja.style.height = ''; relleno = zonaLibre(); }
+      }
       mapa().jumpTo({ center: p, bearing: rumboCam, pitch: 62, zoom: vehiculo ? 15.8 : 16.6, padding: relleno });
       if (ahora - ultimoBanner > 300) { actualizarGuia(p, { tRest: viaje.total_s - tSim }); ultimoBanner = ahora; }
       if (ahora - ultimoHud > 150) { pintarHud(e); ultimoHud = ahora; }
@@ -657,6 +664,7 @@ const Evacuacion = (() => {
 
   function llegada(res) {
     const v = estado.viaje;
+    document.body.classList.remove('simulando-evac');
     if (estado.caminante) estado.caminante.getElement().classList.add('llego');
     mapa().easeTo({ pitch: 45, zoom: 15.4, duration: 1800, padding: zonaLibre() });
     banner(`<div class="eg-flecha">🏁</div><div class="eg-texto"><b>Llegaste a ${res.destino.nombre}</b><small>${ESCENARIOS[res.escenario].pasos[3]}</small></div><button data-detener aria-label="Cerrar">✕</button>`);
@@ -1191,6 +1199,7 @@ const Evacuacion = (() => {
     hud('');
     mapa().setPadding(SIN_RELLENO);
     estado.popupSitio?.remove(); estado.popupSitio = null;
+    document.body.classList.remove('simulando-evac');
     mapa().setLayoutProperty('franja-agua', 'visibility', 'none');
     ['marcadorDestino', 'caminante'].forEach((k) => { estado[k]?.remove(); estado[k] = null; });
     banner('');
