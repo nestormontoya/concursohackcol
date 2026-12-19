@@ -19,7 +19,7 @@
  *  · Para desactivarlo: menú ⋯ › Recursos del celular › «Borrar caché».
  *  Cambie VERSION para invalidar la caché anterior.
  */
-const VERSION = 'cv360-v2';
+const VERSION = 'cv360-v3';
 const OFFLINE = 'cv360-offline';
 const CACHE_PRIMERO = /\/(vendor|tiles|assets)\//;
 const CACHE_Y_ACTUALIZA = /\/(data|figuras)\/.+\.(json|geojson|csv|png|jpe?g|webp|svg|gif)$/i;

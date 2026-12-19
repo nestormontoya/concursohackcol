@@ -30,7 +30,7 @@
   .barra .modos::-webkit-scrollbar { height: 4px; }
   .barra .modos::-webkit-scrollbar-thumb { background: rgba(118, 237, 219, .55); border-radius: 99px; }
   .barra .modos .modo {
-    flex: 0 0 auto; min-width: 100px; padding: 5px 14px; scroll-snap-align: start; white-space: nowrap;
+    flex: 0 0 auto; min-width: max(104px, 31vw); padding: 5px 14px; scroll-snap-align: start; white-space: nowrap;
   }
   .barra .modos .modo-txt { overflow-wrap: normal; }
 }
