@@ -1,4 +1,20 @@
-/* Utilidades geográficas y físicas (sin dependencias). */
+/**
+ * ============================================================================
+ *  MÓDULO: Geo — utilidades geográficas y de física sísmica
+ * ============================================================================
+ *  RESPONSABILIDAD  Funciones PURAS (sin DOM ni red): distancias, áreas,
+ *                   centroides, pertenencia a polígonos y fórmulas sísmicas.
+ *                   Es el módulo más fácil de auditar y probar por separado.
+ *  DEPENDENCIAS     Ninguna.
+ *  CONVENCIONES     Coordenadas siempre en orden GeoJSON [lon, lat].
+ *                   Distancias en km; áreas en km²; energía en J.
+ *  MODELOS
+ *    · Haversine con R = 6371,0088 km (radio medio IUGG).
+ *    · Energía radiada: log10(E/J) ≈ 1,5·Mw + 4,8 (Gutenberg–Richter).
+ *    · Velocidades sísmicas promedio supuestas: Vp = 6,0 km/s; Vs = 3,5 km/s.
+ *  Todos los resultados físicos son APROXIMACIONES EDUCATIVAS.
+ * ============================================================================
+ */
 const Geo = (() => {
   const R = 6371.0088; // radio medio terrestre, km
   const rad = (g) => (g * Math.PI) / 180;

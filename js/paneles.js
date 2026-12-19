@@ -1,4 +1,15 @@
-/* Gráficas, fichas y laboratorios. */
+/**
+ * ============================================================================
+ *  MÓDULO: Paneles — gráficas, fichas informativas y laboratorios
+ * ============================================================================
+ *  RESPONSABILIDAD  Dibujar en el panel derecho: gráficas (Chart.js) del
+ *                   observatorio, fichas de sismo/comuna/municipio/institución
+ *                   y los laboratorios de energía sísmica y ondas P y S.
+ *  DEPENDENCIAS     Chart, Geo, Datos, Mapa, App, Avisos.
+ *  ETIQUETAS        Cada bloque indica su naturaleza con una etiqueta de color:
+ *                   Observado · Pronóstico · Modelo · Simulación educativa.
+ * ============================================================================
+ */
 const Paneles = (() => {
   const graf = {};
   const $ = (id) => document.getElementById(id);
@@ -120,6 +131,30 @@ const Paneles = (() => {
     $('vista-obs').scrollTop = 0;
   }
 
+  /**
+   * Si el sismo es un evento destacado (data/eventos_destacados.json), compara
+   * la solución del USGS con la del SGC. Devuelve HTML o ''.
+   */
+  function comparacionAgencias(f) {
+    const ev = (Datos.estado.destacados || []).find((x) => x.id_usgs === f.properties.id);
+    if (!ev?.sgc) return '';
+    const s = ev.sgc, u = f.geometry.coordinates;
+    const sep = Geo.distanciaKm(u, [s.lon, s.lat]);
+    const dCartagoSgc = Geo.distanciaKm(Datos.CARTAGO, [s.lon, s.lat]);
+    return `
+      <div class="comparacion">
+        <h4>⭐ ${ev.nombre}</h4>
+        <table>
+          <tr><th></th><th>USGS</th><th>SGC</th></tr>
+          <tr><td>Epicentro</td><td>${u[1].toFixed(2)}°, ${u[0].toFixed(2)}°</td><td>${s.lat.toFixed(2)}°, ${s.lon.toFixed(2)}°</td></tr>
+          <tr><td>Profundidad</td><td>${Geo.fmtNum(f.properties.prof_km, 0)} km</td><td>${s.profundidad_km} km</td></tr>
+          <tr><td>A Cartago</td><td>${Geo.fmtNum(f.properties.dist_km, 0)} km</td><td>${Geo.fmtNum(dCartagoSgc, 0)} km</td></tr>
+        </table>
+        <p class="nota">Los dos epicentros están a <b>${Geo.fmtNum(sep, 1)} km</b> entre sí. ${ev.nota_didactica}</p>
+        <p class="fuente-pie">SGC: ${s.fuente}. USGS: ${ev.usgs.fuente}.</p>
+      </div>`;
+  }
+
   function fichaSismo(f) {
     const p = f.properties;
     const E = Geo.energiaJ(p.mag);
@@ -133,6 +168,7 @@ const Paneles = (() => {
         <dt>Distancia epicentral a Cartago</dt><dd>${Geo.fmtNum(p.dist_km, 1)} km (Haversine)</dd>
         <dt>Energía radiada aprox.</dt><dd>${Geo.fmtCientifico(E)} J</dd>
       </dl>
+      ${comparacionAgencias(f)}
       <div class="botones">
         <button class="btn" id="fBtnOndas">🌊 Simular ondas P y S</button>
         <button class="btn-fantasma" id="fBtnIA">✨ Explícamelo</button>

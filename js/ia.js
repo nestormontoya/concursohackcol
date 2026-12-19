@@ -1,5 +1,24 @@
-/* VIVA IA: asistente geoespacial que maneja el mapa con funciones validadas.
-   Proveedores: Google AI Studio (Gemini), Groq y Mistral. La clave vive solo en localStorage. */
+/**
+ * ============================================================================
+ *  MÓDULO: IA — VIVA IA, asistente geoespacial con herramientas
+ * ============================================================================
+ *  RESPONSABILIDAD  Conversar con el usuario y ACTUAR sobre la app mediante
+ *                   «function calling»: el modelo no inventa datos, llama a
+ *                   herramientas (HERRAMIENTAS) cuya ejecución (EJECUTAR) usa
+ *                   los datos reales de `Datos.estado` y la API de `Mapa`.
+ *  PROVEEDORES      Google AI Studio (Gemini, API nativa), Groq y Mistral
+ *                   (API compatible con OpenAI). Se elige en ⚙️ IA.
+ *  SEGURIDAD        La clave se guarda SOLO en localStorage del navegador y
+ *                   viaja directo al proveedor; nunca al repositorio.
+ *  PARA AGREGAR UNA HERRAMIENTA
+ *    1) Declararla en HERRAMIENTAS (nombre, descripción, parámetros JSON Schema);
+ *    2) implementarla en EJECUTAR con el mismo nombre (devuelve JSON serializable);
+ *    3) opcional: etiqueta visible en ETIQUETAS.
+ *  REGLAS DEL MODELO  Ver sistema(): citar fuentes, distinguir observado /
+ *                   pronóstico / modelo / simulación, no predecir sismos,
+ *                   remitir emergencias al 123.
+ * ============================================================================
+ */
 const IA = (() => {
   const CLAVE_LS = 'cv360.ia';
   const historial = []; // [{role:'user'|'assistant', text}]

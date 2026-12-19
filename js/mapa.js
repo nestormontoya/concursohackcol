@@ -1,4 +1,22 @@
-/* Mapa 3D (MapLibre GL) con capas oficiales, sismos y simulaciones. */
+/**
+ * ============================================================================
+ *  MÓDULO: Mapa — mapa 3D (MapLibre GL) y sus capas
+ * ============================================================================
+ *  RESPONSABILIDAD  Crear el mapa, sus mapas base y relieve, las capas de
+ *                   datos, las interacciones (hover, clic, fichas), los
+ *                   filtros de sismos y las animaciones sísmicas.
+ *                   Expone una API pequeña (setCapa, volarA, filtro…) que
+ *                   usan la interfaz y VIVA IA: así la IA solo puede hacer
+ *                   acciones VALIDADAS sobre el mapa.
+ *  DEPENDENCIAS     maplibregl, Geo, Datos, App (fichas).
+ *  MAPAS BASE       Esri World Imagery / Dark Gray / Street (sin clave).
+ *  RELIEVE          Mapzen Terrain Tiles en AWS (codificación terrarium).
+ *  PARA AGREGAR UNA CAPA
+ *    1) addSource + addLayer en agregarCapas();
+ *    2) registrar sus ids en el diccionario CAPAS;
+ *    3) agregar la casilla en index.html con data-capa="nombre".
+ * ============================================================================
+ */
 const Mapa = (() => {
   let map;
   const marcadores = { municipios: [], comunas: [], clima: [], instituciones: [] };

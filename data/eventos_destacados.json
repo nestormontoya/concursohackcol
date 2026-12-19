@@ -1,0 +1,22 @@
+{
+  "descripcion": "Eventos sísmicos destacados para la región, con datos de más de una agencia. Cada cifra conserva su fuente.",
+  "eventos": [
+    {
+      "id_usgs": "us6000tjl2",
+      "nombre": "Terremoto de Colombia de 2026 (San José del Palmar, Chocó)",
+      "fecha_local": "2026-08-10 07:34:27 (hora de Colombia)",
+      "magnitud": 7.4,
+      "sgc": {
+        "lat": 4.99,
+        "lon": -76.29,
+        "profundidad_km": 103,
+        "referencia": "a unos 12 km de San José del Palmar",
+        "fuente": "Servicio Geológico Colombiano, citado en Wikipedia en español, artículo «Terremoto de Colombia de 2026»"
+      },
+      "usgs": {
+        "fuente": "USGS Earthquake Catalog, evento us6000tjl2"
+      },
+      "nota_didactica": "Las agencias calculan la ubicación con redes de estaciones y modelos de velocidad distintos; por eso sus cifras difieren algunos kilómetros. Es un buen ejemplo de incertidumbre en la medición."
+    }
+  ]
+}

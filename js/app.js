@@ -1,4 +1,20 @@
-/* Orquestación de la interfaz. */
+/**
+ * ============================================================================
+ *  MÓDULO: App — orquestador de la interfaz
+ * ============================================================================
+ *  RESPONSABILIDAD  Arrancar la aplicación (iniciar), conectar botones y
+ *                   controles con los módulos, manejar pestañas, modos de uso
+ *                   (ciudadano, educativo, científico, docente), el chat y
+ *                   el recorrido cinematográfico.
+ *  ORDEN DE ARRANQUE
+ *    1. Datos.cargarLocales()   → archivos de data/
+ *    2. Mapa.crear()            → al cargar: capas, evacuación, gráficas
+ *    3. En paralelo y sin bloquear: USGS en vivo, clima y caudal
+ *  DEPENDENCIAS     Todos los módulos (es la capa superior).
+ *  ORDEN DE SCRIPTS en index.html: geo → datos → mapa → paneles → ia →
+ *                   avisos → evacuacion → app → ui
+ * ============================================================================
+ */
 const App = (() => {
   const $ = (id) => document.getElementById(id);
   let modoActual = 'ciudadano';

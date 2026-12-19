@@ -1,6 +1,18 @@
-/* Avisos a la comunidad educativa: redacción con datos del día (plantilla o VIVA IA) y envío
-   por WhatsApp (wa.me), correo (mailto) o el menú Compartir del celular.
-   Los contactos se guardan SOLO en este navegador (localStorage); nunca se suben a ningún servidor. */
+/**
+ * ============================================================================
+ *  MÓDULO: Avisos — comunicados para acudientes, estudiantes y docentes
+ * ============================================================================
+ *  RESPONSABILIDAD  Redactar un aviso con los datos reales del día (plantilla
+ *                   fija o VIVA IA) y abrirlo listo para enviar por WhatsApp
+ *                   (wa.me), correo (mailto con CCO) o el menú Compartir.
+ *                   El envío final SIEMPRE lo confirma una persona.
+ *  DEPENDENCIAS     Datos, Geo, IA, App.
+ *  PRIVACIDAD       Contactos solo en localStorage ('cv360.contactos') del
+ *                   dispositivo; no hay servidor. Uso con autorización de los
+ *                   titulares (Ley 1581 de 2012). Para la demo existen
+ *                   contactos FICTICIOS.
+ * ============================================================================
+ */
 const Avisos = (() => {
   const LS = 'cv360.contactos';
   const $ = (id) => document.getElementById(id);
