@@ -510,7 +510,15 @@ const Evacuacion = (() => {
     return new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat(lnglat).addTo(mapa());
   }
 
+  /** Las rutas se ven sobre el mapa de vías (calles con nombre). Se recuerda la base previa. */
+  function usarMapaDeVias() {
+    if (!Mapa.baseActual || Mapa.baseActual() === 'vias') return;
+    if (estado.basePrevia == null) estado.basePrevia = Mapa.baseActual();
+    Mapa.cambiarBase('vias');
+  }
+
   function dibujar(res, encuadrar = true) {
+    usarMapaDeVias();
     const color = ESCENARIOS[res.escenario].color;
     // Las alternativas primero y la elegida al final (queda encima).
     const feats = res.rutas.map((r, i) => ({ type: 'Feature', geometry: { type: 'LineString', coordinates: r.coords }, properties: { color, sel: i === res.sel, i } }));
@@ -630,6 +638,7 @@ const Evacuacion = (() => {
     ['marcadorDestino', 'caminante'].forEach((k) => { estado[k]?.remove(); estado[k] = null; });
     banner('');
     $('evacResultado').innerHTML = '';
+    if (estado.basePrevia) { Mapa.cambiarBase(estado.basePrevia); estado.basePrevia = null; }
   }
 
   /**

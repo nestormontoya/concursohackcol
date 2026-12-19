@@ -165,6 +165,85 @@ def rios():
                                           "descargado": ahora()}})
 
 
+def _overpass(consulta):
+    """Ejecuta una consulta Overpass probando varios espejos."""
+    for espejo in ("https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+                   "https://overpass-api.de/api/interpreter",
+                   "https://overpass.kumi.systems/api/interpreter"):
+        try:
+            req = urllib.request.Request(espejo, data=urllib.parse.urlencode({"data": consulta}).encode(),
+                                         headers={**UA, "Accept": "application/json"})
+            with urllib.request.urlopen(req, timeout=90) as r:
+                return json.loads(r.read().decode("utf-8"))
+        except Exception as e:  # noqa: BLE001
+            print(f"  {espejo}: {e}")
+    return {"elements": []}
+
+
+def _dentro(p, geom):
+    """Punto en polígono / multipolígono (regla par‑impar sobre los anillos)."""
+    polys = [geom["coordinates"]] if geom["type"] == "Polygon" else geom["coordinates"]
+    for poly in polys:
+        dentro = False
+        for anillo in poly:
+            j = len(anillo) - 1
+            for i in range(len(anillo)):
+                xi, yi = anillo[i][:2]; xj, yj = anillo[j][:2]
+                if (yi > p[1]) != (yj > p[1]) and p[0] < (xj - xi) * (p[1] - yi) / (yj - yi) + xi:
+                    dentro = not dentro
+                j = i
+        if dentro:
+            return True
+    return False
+
+
+def corregimientos():
+    """
+    Centros poblados rurales (corregimientos y caseríos) a menos de 22 km de
+    Cartago, según OpenStreetMap. La capa «Sistema de Asentamientos» de la
+    Gobernación tiene los polígonos de centros poblados pero SIN nombre, por eso
+    los nombres vienen de OSM. El municipio de cada punto NO se toma de etiquetas
+    sueltas: se CALCULA con los límites municipales de data/municipios.geojson.
+    Criterio: place=village o hamlet (sin las veredas sueltas) y las localidades
+    que OSM ubica en Cartago; se excluyen las cabeceras municipales.
+    """
+    print("OSM corregimientos y centros poblados")
+    import math
+    datos = _overpass('[out:json][timeout:60];(node[place~"^(village|hamlet|locality|neighbourhood)$"]'
+                      f'(around:22000,{CARTAGO[0]},{CARTAGO[1]}););out body;')
+    munis = json.loads((DATA / "municipios.geojson").read_text(encoding="utf-8"))["features"]
+    cabeceras = {f["properties"]["nombre"].lower() for f in munis} | {"la virginia", "estación pereira"}
+    feats = []
+    for el in datos["elements"]:
+        t = el.get("tags", {}); nombre = t.get("name"); lugar = t.get("place")
+        if not nombre or nombre.lower() in cabeceras or nombre.lower().startswith("vereda"):
+            continue
+        es_cartago = "cartago" in (t.get("is_in") or "").lower()
+        if lugar == "locality" and not es_cartago:
+            continue
+        if lugar == "neighbourhood" and nombre != "Puerto Caldas":  # los barrios urbanos ya están en la capa de barrios
+            continue
+        p = [el["lon"], el["lat"]]
+        muni = next((f["properties"] for f in munis if _dentro(p, f["geometry"])), None)
+        dlat = math.radians(p[1] - CARTAGO[0]); dlon = math.radians(p[0] - CARTAGO[1])
+        a = math.sin(dlat / 2) ** 2 + math.cos(math.radians(CARTAGO[0])) * math.cos(math.radians(p[1])) * math.sin(dlon / 2) ** 2
+        feats.append({"type": "Feature", "geometry": {"type": "Point", "coordinates": p},
+                      "properties": {"nombre": nombre, "tipo_osm": lugar,
+                                     "municipio": muni["nombre"] if muni else None,
+                                     "departamento": muni["departamento"] if muni else None,
+                                     "dist_km": round(2 * 6371.0088 * math.asin(math.sqrt(a)), 1),
+                                     "poblacion_osm": t.get("population"),
+                                     "osm": f"node/{el['id']}"}})
+    feats.sort(key=lambda f: f["properties"]["dist_km"])
+    print(f"  {len(feats)} centros poblados")
+    if not feats:
+        print("  sin datos: se conserva el archivo anterior")
+        return
+    guardar("corregimientos.geojson", {"type": "FeatureCollection", "features": feats,
+                                       "metadata": {"fuente": "© OpenStreetMap contributors (ODbL), vía Overpass; municipio calculado con límites municipales OSM",
+                                                    "radio_km": 22, "descargado": ahora()}})
+
+
 def sismos():
     print("USGS sismos")
     q = urllib.parse.urlencode({
@@ -204,7 +283,7 @@ def oni():
 
 if __name__ == "__main__":
     import sys
-    pasos = {f.__name__: f for f in (capas_gobernacion, sismos, oni, municipios, instituciones, rios)}
+    pasos = {f.__name__: f for f in (capas_gobernacion, sismos, oni, municipios, instituciones, rios, corregimientos)}
     elegidos = [pasos[n] for n in sys.argv[1:] if n in pasos] or list(pasos.values())
     for paso in elegidos:
         try:

@@ -44,6 +44,16 @@ const Mapa = (() => {
    *    (uso moderado según la política de teselas de la OSMF).
    */
   const BASES = {
+    vias: {
+      // Mapa VECTORIAL de vías al estilo de Google Maps: calles, carreras y avenidas
+      // con su nombre y número, sentidos de vía, edificios y sitios. Fuente: OpenFreeMap
+      // (estilo «Liberty», datos OpenStreetMap), gratis y sin clave. Las teselas de
+      // Google Maps no se pueden usar sin clave ni fuera de su API, por eso se usa esta.
+      nombre: 'Vías', icono: '🧭', vector: 'https://tiles.openfreemap.org/styles/liberty',
+      tiles: [`${ESRI}/World_Street_Map/MapServer/tile/{z}/{y}/{x}`],
+      attribution: '<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> · © OpenMapTiles · © Colaboradores de OpenStreetMap',
+      etiquetas: [], saturacion: 0,
+    },
     satelite: {
       nombre: 'Satélite', icono: '🛰️',
       tiles: [`${ESRI}/World_Imagery/MapServer/tile/{z}/{y}/{x}`],
@@ -85,6 +95,28 @@ const Mapa = (() => {
     },
   };
   let baseActual = 'satelite';
+  let estiloVector = null;      // estilo vectorial descargado una sola vez
+  let turnoBase = 0;            // evita carreras si se cambia de base muy rápido
+
+  /** Quita las capas del mapa vectorial (prefijo «v-»). */
+  function quitarVector() {
+    map.getStyle().layers.filter((l) => l.id.startsWith('v-')).forEach((l) => map.removeLayer(l.id));
+  }
+
+  /** Pone las capas del estilo vectorial debajo de los datos propios del proyecto. */
+  async function ponerVector(url, turno) {
+    if (!estiloVector) estiloVector = await fetch(url).then((r) => r.json());
+    if (turno !== turnoBase) return;               // el usuario ya eligió otra base
+    const s = estiloVector;
+    if (!map.getSource('openmaptiles')) map.addSource('openmaptiles', s.sources.openmaptiles);
+    map.setGlyphs(s.glyphs);
+    map.setSprite(s.sprite);
+    const antes = map.getLayer('municipios-relleno') ? 'municipios-relleno' : undefined;
+    quitarVector();
+    s.layers.filter((l) => l.source !== 'ne2_shaded').forEach((l) => {
+      map.addLayer({ ...l, id: `v-${l.id}` }, antes);
+    });
+  }
 
   const colorProfundidad = ['step', ['get', 'prof_km'], '#ef4444', 35, '#f59e0b', 70, '#a3e635', 150, '#38bdf8'];
 
@@ -119,6 +151,7 @@ const Mapa = (() => {
   }
 
   function relieve(on) {
+    if (on && BASES[baseActual]?.vector) on = false;   // ver cambiarBase
     map.setTerrain(on ? { source: 'dem', exaggeration: 1.6 } : null);
   }
 
@@ -139,11 +172,19 @@ const Mapa = (() => {
   function cambiarBase(nombre) {
     const b = BASES[nombre]; if (!b) return;
     baseActual = nombre;
+    const turno = ++turnoBase;
+    quitarVector();
     const capas = map.getStyle().layers.map((l) => l.id);
     const despues = capas[capas.indexOf('base') + 1];
     map.removeLayer('base'); map.removeSource('base');
     map.addSource('base', { type: 'raster', tiles: b.tiles, tileSize: 256, maxzoom: b.max || 19, attribution: b.attribution });
     map.addLayer({ id: 'base', type: 'raster', source: 'base', paint: { 'raster-saturation': b.saturacion } }, despues);
+    // Mapa vectorial: se descarga el estilo y se monta encima del ráster (que queda de respaldo).
+    // En MapLibre 4.7 el relieve 3D y este estilo vectorial no se dibujan bien juntos (el mapa
+    // queda en blanco), así que el mapa de vías es plano, como Google Maps; la inclinación se conserva.
+    const relieveMarcado = document.getElementById('chkRelieve')?.checked !== false;
+    relieve(!b.vector && relieveMarcado);
+    if (b.vector) ponerVector(b.vector, turno).catch((e) => { console.warn('Mapa de vías no disponible, queda el de calles Esri:', e); relieve(relieveMarcado); });
     // En mapas de calles el sombreado del relieve se suaviza para no tapar los nombres de las vías.
     if (map.getLayer('sombreado')) map.setPaintProperty('sombreado', 'hillshade-exaggeration', nombre === 'satelite' || nombre === 'hibrido' ? 0.35 : 0.12);
     ponerEtiquetas(b.etiquetas);
@@ -505,7 +546,7 @@ const Mapa = (() => {
   }
 
   return {
-    crear, agregarCapas, relieve, cambiarBase, setCapa, volarA, filtro, aplicarFiltro, sismosFiltrados,
+    crear, agregarCapas, relieve, cambiarBase, baseActual: () => baseActual, setCapa, volarA, filtro, aplicarFiltro, sismosFiltrados,
     seleccionarSismo, simularOndas, reproducir, marcadoresClima, popup, capturarClic,
     get seleccionado() { return seleccionado; }, get map() { return map; },
   };
