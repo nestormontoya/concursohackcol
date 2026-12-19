@@ -331,4 +331,59 @@ input[type='range'] { width: 100%; accent-color: var(--acento); }
 .hud-prog i { display: block; height: 100%; background: linear-gradient(90deg, #2dd4bf, #22c55e); }
 .hud-pie, .hud-nota { color: var(--suave); font-size: 10.5px; line-height: 1.4; margin: 0; }
 .hud-nota { font-size: 11.5px; color: #e2e8f0; }
-@media (max-width: 700px) { .evac-hud { bottom: auto; top: 70px; width: 270px; } }
+/* ≤ 900 px el panel derecho es una hoja inferior (52vh): la ventana del viaje sube bajo los indicadores. */
+@media (max-width: 900px) { .evac-hud { bottom: auto; top: 252px; width: min(300px, calc(100% - 16px)); max-height: calc(48vh - 256px); min-height: 0; } }
+
+/* ---- Fichas de partida y llegada · WhatsApp ---- */
+.fichas-evac { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; }
+.ficha-evac { border-radius: 12px; padding: 8px 10px; font-size: 11.5px; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--borde); }
+.ficha-evac.partida { border-top: 3px solid #60a5fa; }
+.ficha-evac.llegada { border-top: 3px solid #22c55e; }
+.ficha-evac p { margin: 3px 0; line-height: 1.35; }
+.fe-cab { font-size: 11px; color: var(--suave); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 2px; }
+.fe-nombre { display: block; font-size: 13px; margin-bottom: 4px; color: #fff; }
+.fe-ind { color: #fde68a; }
+.fe-fuente { grid-column: 1 / -1; color: var(--suave); font-size: 10px; display: block; margin-top: 4px; }
+.wa-evac { margin: 10px 0; padding: 10px; border-radius: 12px; background: rgba(34, 197, 94, 0.07); border: 1px solid rgba(34, 197, 94, 0.35); }
+.contacto-evac { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 5px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.06); font-size: 12.5px; }
+.contacto-evac small { color: var(--suave); margin-left: 4px; }
+.btn-wa { border: 0; border-radius: 99px; padding: 5px 11px; background: #16a34a; color: #fff; font-weight: 700; font-size: 12px; }
+.btn-x { border: 0; background: none; color: var(--suave); margin-left: 4px; }
+.fila-contacto { display: grid; grid-template-columns: 1fr 1.2fr auto; gap: 5px; margin: 8px 0; }
+.fila-contacto input { min-width: 0; }
+@media (max-width: 420px) { .fichas-evac { grid-template-columns: 1fr; } }
+
+/* ---- Panel de viaje como ventana flotante ---- */
+.evac-hud { display: flex; flex-direction: column; resize: both; overflow: auto; min-width: 230px; min-height: 64px; max-height: calc(100% - 20px); padding: 0; }
+.evac-hud.plegado { resize: horizontal; height: auto !important; }
+.evac-hud.plegado .hud-cuerpo > :not(.hud-fila):not(.hud-vel) { display: none; }
+.evac-hud.plegado .hud-fila { margin-bottom: 6px; }
+.evac-hud.moviendo { opacity: 0.85; box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6); }
+.hud-barra { display: flex; align-items: center; gap: 6px; padding: 7px 8px 7px 12px; cursor: grab; border-bottom: 1px solid rgba(255, 255, 255, 0.08); user-select: none; touch-action: none; flex: none; }
+.evac-hud.moviendo .hud-barra { cursor: grabbing; }
+.hud-titulo { flex: 1; min-width: 0; display: flex; align-items: center; gap: 7px; }
+.hud-titulo b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
+.hud-acciones { display: flex; gap: 3px; flex: none; }
+.hud-acciones button { border: 1px solid var(--borde); background: rgba(255, 255, 255, 0.06); color: #e2e8f0; border-radius: 7px; padding: 2px 7px; font-size: 11.5px; line-height: 1.4; }
+.hud-acciones button:hover { background: rgba(255, 255, 255, 0.14); }
+.hud-acciones button[hidden] { display: none; }
+.hud-cuerpo { padding: 9px 12px 10px; flex: 1; }
+.hud-fila b { white-space: nowrap; font-size: clamp(12px, 1.25vw, 16px); }
+.evac-hud-pildora { position: absolute; left: 50%; bottom: 150px; transform: translateX(-50%); z-index: 6; border: 1px solid rgba(45, 212, 191, 0.6); background: rgba(10, 20, 32, 0.93); color: #fff; border-radius: 99px; padding: 7px 14px; font-size: 13px; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5); backdrop-filter: blur(6px); cursor: pointer; }
+.evac-hud-pildora[hidden] { display: none; }
+.evac-hud-pildora:hover { border-color: #2dd4bf; }
+@media (max-width: 900px) { .evac-hud-pildora { bottom: auto; top: 252px; } }
+
+/* ---- Ficha del sitio de partida / llegada (clic o clic derecho en el pin) ---- */
+.pin-evac { cursor: pointer; }
+.popup-sitio .maplibregl-popup-content { padding: 11px 13px; border-color: rgba(45, 212, 191, 0.5); }
+.info-sitio > b { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--suave); }
+.info-sitio h4 { margin: 2px 0 6px; font-size: 14.5px; color: #5eead4; }
+.info-sitio p { margin: 3px 0; font-size: 12px; line-height: 1.4; }
+.info-sitio small { color: var(--suave); font-size: 10px; display: block; margin-top: 5px; }
+.info-sitio .rojo { color: #fca5a5; }
+/* Al final del archivo para que gane sobre las reglas base de la ventana flotante. */
+@media (max-width: 900px) {
+  .evac-hud { max-height: max(120px, calc(48vh - 256px)); }
+  .evac-hud .hud-pie { display: none; }
+}

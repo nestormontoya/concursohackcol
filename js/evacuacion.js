@@ -295,7 +295,7 @@ const Evacuacion = (() => {
    *    desde el dispositivo (dir_action=navigate), con tráfico en vivo.
    * ---------------------------------------------------------------------- */
   const enlaces = {
-    googleMaps: (o, d, modo, desdeGPS) => `https://www.google.com/maps/dir/?api=1${desdeGPS ? '' : `&origin=${o[1]},${o[0]}`}&destination=${d[1]},${d[0]}&travelmode=${CONFIG.PERFILES[modo].google}${desdeGPS ? '&dir_action=navigate' : ''}`,
+    googleMaps: (o, d, modo, desdeGPS) => `https://www.google.com/maps/dir/?api=1${desdeGPS ? '' : `&origin=${o[1].toFixed(6)},${o[0].toFixed(6)}`}&destination=${d[1].toFixed(6)},${d[0].toFixed(6)}&travelmode=${CONFIG.PERFILES[modo].google}${desdeGPS ? '&dir_action=navigate' : ''}`,
     waze: (d) => `https://waze.com/ul?ll=${d[1]},${d[0]}&navigate=yes`,
     googleEarth: (d) => `https://earth.google.com/web/@${d[1]},${d[0]},950a,900d,35y,0h,60t,0r`,
   };
@@ -430,10 +430,109 @@ const Evacuacion = (() => {
   const horaReloj = (base, s) => new Date(base.getTime() + s * 1000).toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' });
 
   /** Panel de viaje en vivo (esquina del mapa). */
-  function hud(html) {
+  /*
+   * Ventana flotante del viaje: barra de título ARRASTRABLE (doble clic = volver a su
+   * sitio), esquina para CAMBIAR EL TAMAÑO, ▾ COLAPSAR (solo reloj y velocidad),
+   * — MINIMIZAR a una píldora (clic para RESTAURAR) y ✕ CERRAR. La barra se crea una
+   * sola vez; solo el cuerpo se repinta, así arrastrar no se interrumpe. Posición,
+   * tamaño y plegado se recuerdan en este navegador ('cv360.hud').
+   */
+  const LS_HUD = 'cv360.hud';
+  const prefHud = () => { try { return JSON.parse(localStorage.getItem(LS_HUD) || '{}'); } catch { return {}; } };
+  const guardarHud = (cambio) => localStorage.setItem(LS_HUD, JSON.stringify({ ...prefHud(), ...cambio }));
+
+  function hudCaja() {
     let el = $('evacHud');
-    if (!el) { el = document.createElement('div'); el.id = 'evacHud'; el.className = 'evac-hud'; $('mapa').appendChild(el); }
-    el.innerHTML = html; el.hidden = !html;
+    if (el) return el;
+    el = document.createElement('div');
+    el.id = 'evacHud'; el.className = 'evac-hud'; el.hidden = true;
+    el.innerHTML = `
+      <div class="hud-barra" title="Arrastra para mover · doble clic para volver a su sitio">
+        <span class="hud-titulo"></span>
+        <span class="hud-acciones">
+          <button data-hud="vel" title="Acelerar la simulación">⏩</button>
+          <button data-hud="plegar" title="Colapsar / expandir">▾</button>
+          <button data-hud="min" title="Minimizar">—</button>
+          <button data-hud="cerrar" title="Cerrar">✕</button>
+        </span>
+      </div>
+      <div class="hud-cuerpo"></div>`;
+    const pildora = document.createElement('button');
+    pildora.id = 'evacHudPildora'; pildora.className = 'evac-hud-pildora'; pildora.hidden = true;
+    pildora.title = 'Restaurar el panel del viaje';
+    $('mapa').append(el, pildora);
+
+    // Preferencias guardadas.
+    const pref = prefHud();
+    if (pref.left != null) Object.assign(el.style, { left: `${pref.left}px`, top: `${pref.top}px`, bottom: 'auto', transform: 'none' });
+    if (pref.w) el.style.width = `${pref.w}px`;
+    if (pref.h && !pref.plegado) el.style.height = `${pref.h}px`;
+    el.classList.toggle('plegado', !!pref.plegado);
+
+    // Arrastrar por la barra (puntero: ratón, dedo o lápiz).
+    const barra = el.querySelector('.hud-barra');
+    let arrastre = null;
+    barra.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('button')) return;
+      const r = el.getBoundingClientRect(), m = $('mapa').getBoundingClientRect();
+      arrastre = { dx: e.clientX - r.left, dy: e.clientY - r.top, m };
+      barra.setPointerCapture(e.pointerId);
+      el.classList.add('moviendo');
+    });
+    barra.addEventListener('pointermove', (e) => {
+      if (!arrastre) return;
+      const { m } = arrastre, r = el.getBoundingClientRect();
+      const left = Math.min(Math.max(0, e.clientX - m.left - arrastre.dx), m.width - r.width);
+      const top = Math.min(Math.max(0, e.clientY - m.top - arrastre.dy), m.height - 40);
+      Object.assign(el.style, { left: `${left}px`, top: `${top}px`, bottom: 'auto', transform: 'none' });
+    });
+    const soltar = () => {
+      if (!arrastre) return;
+      arrastre = null; el.classList.remove('moviendo');
+      guardarHud({ left: parseFloat(el.style.left), top: parseFloat(el.style.top) });
+    };
+    barra.addEventListener('pointerup', soltar);
+    barra.addEventListener('pointercancel', soltar);
+    barra.addEventListener('dblclick', (e) => {
+      if (e.target.closest('button')) return;
+      ['left', 'top', 'bottom', 'transform', 'width', 'height'].forEach((k) => { el.style[k] = ''; });
+      localStorage.removeItem(LS_HUD); el.classList.remove('plegado');
+    });
+    // Cambio de tamaño con la esquina (CSS resize): se guarda al terminar.
+    let tamTimer = null;
+    new ResizeObserver(() => {
+      if (el.hidden || el.classList.contains('plegado')) return;
+      clearTimeout(tamTimer);
+      tamTimer = setTimeout(() => { if (el.style.width || el.style.height) guardarHud({ w: el.offsetWidth, h: el.offsetHeight }); }, 400);
+    }).observe(el);
+
+    el.querySelector('[data-hud="vel"]').onclick = () => estado.hudAcelerar?.();
+    el.querySelector('[data-hud="plegar"]').onclick = () => {
+      const p = el.classList.toggle('plegado');
+      el.style.height = p ? '' : (prefHud().h ? `${prefHud().h}px` : '');
+      guardarHud({ plegado: p });
+    };
+    el.querySelector('[data-hud="min"]').onclick = () => { estado.hudMin = true; el.hidden = true; pildora.hidden = false; };
+    el.querySelector('[data-hud="cerrar"]').onclick = () => { estado.hudCerrado = true; el.hidden = true; pildora.hidden = true; };
+    pildora.onclick = () => { estado.hudMin = false; pildora.hidden = true; el.hidden = false; };
+    return el;
+  }
+
+  /**
+   * Pinta el panel. hud('') lo oculta.
+   * @param html cuerpo · opciones: titulo (barra), pildora (texto minimizado), velocidad (texto del botón ⏩ o null)
+   */
+  function hud(html, { titulo = null, pildora = '', velocidad = null } = {}) {
+    const el = hudCaja(), pil = $('evacHudPildora');
+    if (!html) { el.hidden = true; pil.hidden = true; return el; }
+    el.querySelector('.hud-cuerpo').innerHTML = html;
+    if (titulo != null) el.querySelector('.hud-titulo').innerHTML = titulo;
+    const bVel = el.querySelector('[data-hud="vel"]');
+    bVel.hidden = velocidad == null; if (velocidad != null) bVel.textContent = velocidad;
+    pil.innerHTML = pildora || titulo || '🧭 Viaje';
+    if (estado.hudCerrado) { el.hidden = true; pil.hidden = true; }
+    else if (estado.hudMin) { el.hidden = true; pil.hidden = false; }
+    else { el.hidden = false; pil.hidden = true; }
     return el;
   }
 
@@ -475,7 +574,6 @@ const Evacuacion = (() => {
       const demora = Math.max(0, tSim - (viaje.libre_s * (e.d / (viaje.total_m || 1))));
       const kmh = e.v * 3.6, vmax = (res.modo === 'pie' ? 6 : res.modo === 'bici' ? 25 : 60);
       hud(`
-        <div class="hud-cab"><span class="hud-icono">${CONFIG.PERFILES[res.modo].icono}</span><b>${res.destino.nombre}</b><button id="hudVel" title="Acelerar la simulación">⏩ ×${Math.round(base * multiplicador)}</button></div>
         <div class="hud-fila">
           <div><small>Tiempo de viaje</small><b>${reloj(tSim)}</b></div>
           <div><small>Faltan</small><b>${reloj(restante)}</b></div>
@@ -484,9 +582,14 @@ const Evacuacion = (() => {
         <div class="hud-vel"><span style="width:${Math.min(100, (kmh / vmax) * 100)}%;background:${COLOR_NIVEL[e.tramo.nivel]}"></span><b>${Geo.fmtNum(kmh, kmh < 10 ? 1 : 0)} km/h</b></div>
         <div class="hud-estado" style="border-color:${COLOR_NIVEL[e.tramo.nivel]}">${e.v === 0 ? `⏸ ${e.tramo.causa}` : textos[e.tramo.nivel]}${e.v !== 0 && e.tramo.causa === 'empujando' ? ' · caminando con la bici (contravía)' : ''}</div>
         <div class="hud-prog"><i style="width:${((e.d / total_m) * 100).toFixed(1)}%"></i></div>
-        <small class="hud-pie">${fmtKm(Math.max(0, total_m - e.d))} por recorrer · ${vehiculo || res.modo === 'bici' ? `demora por tráfico y paradas +${reloj(demora)}` : `multitud y cruces +${reloj(demora)}`} · escenario 1 de ${modelo.muestras} (P50 ${Math.round(modelo.p50 / 60)} min)</small>`);
-      $('hudVel').onclick = () => { multiplicador = multiplicador >= 4 ? 1 : multiplicador * 2; };
+        <small class="hud-pie">${fmtKm(Math.max(0, total_m - e.d))} por recorrer · ${vehiculo || res.modo === 'bici' ? `demora por tráfico y paradas +${reloj(demora)}` : `multitud y cruces +${reloj(demora)}`} · escenario 1 de ${modelo.muestras} (P50 ${Math.round(modelo.p50 / 60)} min)</small>`, {
+        titulo: `<span class="hud-icono">${CONFIG.PERFILES[res.modo].icono}</span><b>${res.destino.nombre}</b>`,
+        pildora: `${CONFIG.PERFILES[res.modo].icono} <b>${reloj(restante)}</b> · ${Geo.fmtNum(kmh, 0)} km/h ${e.v === 0 ? '⏸' : ''}`,
+        velocidad: `⏩ ×${Math.round(base * multiplicador)}`,
+      });
     };
+    estado.hudCerrado = false;   // cada simulación nueva vuelve a mostrar el panel (si estaba minimizado, sigue como píldora)
+    estado.hudAcelerar = () => { multiplicador = multiplicador >= 4 ? 1 : multiplicador * 2; };
 
     const paso = (ahora) => {
       const dt = Math.min(0.1, (ahora - ultimo) / 1000); ultimo = ahora;
@@ -519,15 +622,16 @@ const Evacuacion = (() => {
     banner(`<div class="eg-flecha">🏁</div><div class="eg-texto"><b>Llegaste a ${res.destino.nombre}</b><small>${ESCENARIOS[res.escenario].pasos[3]}</small></div><button data-detener aria-label="Cerrar">✕</button>`);
     if (v) {
       const extra = Math.max(0, v.total_s - v.libre_s);
-      hud(`<div class="hud-cab"><span class="hud-icono">🏁</span><b>Resumen del viaje simulado</b><button id="hudCerrar" title="Cerrar">✕</button></div>
+      hud(`
         <div class="hud-fila">
           <div><small>Tiempo total</small><b>${reloj(v.total_s)}</b></div>
           <div><small>Sin tráfico</small><b>${reloj(v.libre_s)}</b></div>
           <div><small>Demora</small><b class="rojo">+${reloj(extra)}</b></div>
         </div>
         <p class="hud-nota">${v.paradas} parada(s)${v.semaforosApagados && res.modo !== 'pie' ? ' · semáforos apagados tras el sismo' : ''}. La demora equivale al ${Math.round((extra / (v.total_s || 1)) * 100)} % del viaje.
-        ${res.modo === 'carro' && extra > v.libre_s ? '<br>🚶 En este escenario el carro pasó más tiempo detenido o lento que avanzando: tras un sismo, salir a pie suele ser más rápido y deja las vías libres para ambulancias y bomberos.' : ''}</p>`);
-      $('hudCerrar').onclick = () => hud('');
+        ${res.modo === 'carro' && extra > v.libre_s ? '<br>🚶 En este escenario el carro pasó más tiempo detenido o lento que avanzando: tras un sismo, salir a pie suele ser más rápido y deja las vías libres para ambulancias y bomberos.' : ''}</p>`, {
+        titulo: '<span class="hud-icono">🏁</span><b>Resumen del viaje simulado</b>', pildora: `🏁 ${reloj(v.total_s)} · +${reloj(extra)}`, velocidad: null,
+      });
     }
   }
 
@@ -635,7 +739,50 @@ const Evacuacion = (() => {
     const el = document.createElement('div');
     el.className = `pin-evac ${clase}`;
     el.textContent = texto;
-    return new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat(lnglat).addTo(mapa());
+    el.title = 'Clic (o clic derecho) para ver la información de este sitio';
+    const marcador = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat(lnglat).addTo(mapa());
+    // Clic derecho «quieto» (o toque largo en el celular) y clic normal: ficha del sitio.
+    // Si el clic derecho se usó para arrastrar el mapa, no se abre nada.
+    const abrir = (e) => { e.preventDefault(); e.stopPropagation(); if (e.type === 'contextmenu' && Mapa.arrastreDerechoMovio?.()) return; infoSitio(clase.includes('destino') ? 'destino' : 'origen', marcador); };
+    el.addEventListener('contextmenu', abrir);
+    el.addEventListener('click', abrir);
+    return marcador;
+  }
+
+  /** Ventana con la información del sitio de partida o de llegada. */
+  async function infoSitio(cual, marcador) {
+    const p = marcador.getLngLat().toArray();
+    const res = estado.resultado;
+    const esDestino = cual === 'destino';
+    estado.popupSitio?.remove();
+    const pop = new maplibregl.Popup({ closeButton: true, maxWidth: '300px', offset: 38, className: 'popup-sitio' })
+      .setLngLat(p).setHTML(`<div class="info-sitio"><b>${esDestino ? '🏁 Llegada' : '🚩 Partida'}</b><p>⏳ Buscando dirección…</p></div>`).addTo(mapa());
+    estado.popupSitio = pop;
+    const d = await direccion(p);
+    const rio = distanciaAlRio(p) * 1000;
+    const lugar = [d.barrio && `Barrio ${d.barrio}`, d.comuna, d.rural].filter(Boolean).join(' · ') || 'Fuera de los barrios de la cabecera';
+    const r = res?.rutas?.[res.sel];
+    let extra = '';
+    if (esDestino && res && r) {
+      const m = modeloDe(res, r), ult = r.pasos[r.pasos.length - 1]?.maneuver;
+      extra = `<p>🏷️ ${res.destino.tipo || 'Destino'}${res.escenario === 'sismo' && /parque|espacio/i.test(res.destino.nombre) ? ' · espacio abierto' : ''}</p>
+        <p>⏱️ Llegas en <b>${Math.round(m.p50 / 60)} min</b> (${Math.round(m.p10 / 60)}–${Math.round(m.p90 / 60)}) ${CONFIG.PERFILES[res.modo].icono} · ${fmtKm(r.distancia_m)}</p>
+        ${LADO[ult?.modifier] ? `<p>🎯 Al llegar, el sitio queda <b>${LADO[ult.modifier]}</b></p>` : ''}
+        <p class="fe-ind">✅ ${ESCENARIOS[res.escenario].pasos[3]}</p>`;
+    } else if (!esDestino) {
+      extra = `${estado.origenEsGPS ? `<p>📡 Tu ubicación real · GPS ± ${Math.round(estado.precision_m || 0)} m</p>` : ''}
+        ${r?.pasos?.[0] ? `<p class="fe-ind">➡️ ${indicacion(r.pasos[0]).texto}</p>` : ''}`;
+    }
+    if (!pop.isOpen()) return;
+    pop.setHTML(`<div class="info-sitio">
+      <b>${esDestino ? '🏁 Llegada' : '🚩 Partida'}</b>
+      <h4>${esDestino ? (res?.destino?.nombre || 'Destino') : (estado.nombreOrigen || 'Punto de partida')}</h4>
+      <p>📍 ${d.texto}</p>
+      <p>🏘️ ${lugar}</p>
+      <p>🌊 ${Geo.fmtNum(rio, 0)} m del cauce más cercano${res?.escenario === 'inundacion' && rio < CONFIG.FRANJA_INUNDACION_M ? ' · <b class="rojo">dentro de la franja simulada</b>' : ''}</p>
+      ${extra}
+      <small>${p[1].toFixed(5)}, ${p[0].toFixed(5)} · OSM · Gobernación del Valle</small>
+    </div>`);
   }
 
   /** Las rutas se ven sobre el mapa de vías (calles con nombre). Se recuerda la base previa. */
@@ -756,6 +903,140 @@ const Evacuacion = (() => {
     }
   }
 
+  /* ------------------------------------------------------------------------
+   * FICHAS DE PARTIDA Y LLEGADA + AVISO POR WHATSAPP
+   *   Dirección al estilo colombiano («Carrera 4 con Calle 16») con las dos
+   *   vías más cercanas según OSRM nearest (OpenStreetMap). Barrio y comuna
+   *   salen de los polígonos de la Gobernación del Valle ya cargados.
+   *   Los contactos se guardan SOLO en este navegador ('cv360.contactosEvac');
+   *   WhatsApp se abre con el mensaje listo y la persona decide si lo envía.
+   * ---------------------------------------------------------------------- */
+  const cacheDireccion = new Map();
+  const titulo = (t) => (t || '').toLowerCase().replace(/^barrio\s+/, '').replace(/(^|\s)\S/g, (c) => c.toUpperCase());
+  const LADO = { left: 'a tu izquierda', right: 'a tu derecha', 'slight left': 'a tu izquierda', 'slight right': 'a tu derecha', straight: 'al frente' };
+
+  function direccion(p) {
+    const k = p.map((x) => x.toFixed(5)).join(',');
+    if (!cacheDireccion.has(k)) cacheDireccion.set(k, (async () => {
+      let via = null, cruce = null, distVia = null;
+      // Primero la red de calles para vehículos (todas con nombre); si no hay, la peatonal.
+      for (const perfil of ['routed-car/nearest/v1/driving', 'routed-foot/nearest/v1/foot']) {
+        try {
+          const j = await fetch(`${OSRM}/${perfil}/${p[0]},${p[1]}?number=12`).then((r) => r.json());
+          const ws = (j.waypoints || []).filter((w) => w.name);
+          if (!ws.length) continue;
+          via = ws[0].name; distVia = ws[0].distance;
+          cruce = ws.find((w) => w.name !== via && w.distance < ws[0].distance + 90)?.name || null;
+          break;
+        } catch { /* sin red: solo barrio y comuna */ }
+      }
+      const E = Datos.estado;
+      const barrio = E.barrios.features.find((f) => Geo.dentroDe(p, f.geometry))?.properties;
+      const comuna = E.comunas.features.find((f) => Geo.dentroDe(p, f.geometry))?.properties.nombre || barrio?.comuna || null;
+      let rural = null;
+      if (!comuna) {
+        const c = (E.corregimientos?.features || []).map((f) => ({ f, d: Geo.distanciaKm(p, f.geometry.coordinates) })).sort((a, b) => a.d - b.d)[0];
+        if (c && c.d < 2) rural = `cerca de ${c.f.properties.nombre} (${c.f.properties.municipio || 'zona rural'})`;
+      }
+      return { via, cruce, distVia, barrio: barrio ? titulo(barrio.nombre) : null, comuna, rural,
+        texto: via ? `${cruce ? `${via} con ${cruce}` : via}${distVia > 60 ? ` (a ${Math.round(distVia)} m)` : ''}` : 'Sin nombre de vía en OpenStreetMap' };
+    })());
+    return cacheDireccion.get(k);
+  }
+
+  async function llenarFichas(res, r) {
+    const caja = $('evacFichas'); if (!caja) return;
+    const [dO, dD] = await Promise.all([direccion(res.origen), direccion(res.destino.punto)]);
+    estado.fichas = { origen: dO, destino: dD };
+    if (!$('evacFichas') || estado.resultado !== res) return;
+    const primero = r.pasos[0] ? indicacion(r.pasos[0]).texto : '';
+    const ultimo = r.pasos[r.pasos.length - 1]?.maneuver;
+    const lado = LADO[ultimo?.modifier] || null;
+    const lugar = (d) => [d.barrio && `Barrio ${d.barrio}`, d.comuna, d.rural].filter(Boolean).join(' · ') || 'Fuera de los barrios de la cabecera';
+    const rioO = distanciaAlRio(res.origen) * 1000, rioD = distanciaAlRio(res.destino.punto) * 1000;
+    caja.innerHTML = `
+      <div class="ficha-evac partida">
+        <div class="fe-cab">🚩 <b>Partida</b></div>
+        <b class="fe-nombre">${estado.nombreOrigen || 'Punto de partida'}</b>
+        <p>📍 ${dO.texto}</p>
+        <p>🏘️ ${lugar(dO)}</p>
+        ${estado.origenEsGPS ? `<p>📡 GPS ± ${Math.round(estado.precision_m || 0)} m</p>` : ''}
+        <p>🌊 ${Geo.fmtNum(rioO, 0)} m del cauce más cercano</p>
+        <p class="fe-ind">➡️ ${primero}</p>
+      </div>
+      <div class="ficha-evac llegada">
+        <div class="fe-cab">🏁 <b>Llegada</b></div>
+        <b class="fe-nombre">${res.destino.nombre}</b>
+        <p>📍 ${dD.texto}</p>
+        <p>🏘️ ${lugar(dD)}</p>
+        <p>🌊 ${Geo.fmtNum(rioD, 0)} m del cauce más cercano</p>
+        ${lado ? `<p class="fe-ind">🎯 Al llegar, el sitio queda <b>${lado}</b></p>` : ''}
+        <p class="fe-ind">✅ ${ESCENARIOS[res.escenario].pasos[3]}</p>
+      </div>
+      <small class="fe-fuente">Direcciones: vías más cercanas en © OpenStreetMap (OSRM). Barrio y comuna: Gobernación del Valle.</small>`;
+  }
+
+  /* ---- Contactos y mensaje de WhatsApp ---- */
+  const LS_CONTACTOS = 'cv360.contactosEvac';
+  const contactosEvac = () => { try { return JSON.parse(localStorage.getItem(LS_CONTACTOS) || '[]'); } catch { return []; } };
+  /** Celular colombiano → formato internacional 57XXXXXXXXXX (o null si no es válido). */
+  function normalizarCelular(t) {
+    const d = String(t).replace(/\D/g, '');
+    if (/^3\d{9}$/.test(d)) return `57${d}`;
+    if (/^573\d{9}$/.test(d)) return d;
+    return null;
+  }
+  const enmascarar = (tel) => `${tel.slice(2, 5)} ••• ${tel.slice(-4)}`;
+
+  function mensajeWhatsApp(res) {
+    const r = res.rutas[res.sel], m = modeloDe(res, r), f = estado.fichas || {};
+    const esc = ESCENARIOS[res.escenario], perfil = CONFIG.PERFILES[res.modo];
+    const llegada = estado.hora == null ? new Date(Date.now() + m.p50 * 1000).toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' }) : null;
+    return [
+      `🚨 *Simulacro de evacuación · Cartago Viva 360 IA*`,
+      `${esc.icono} Escenario: *${esc.nombre}* · ${perfil.icono} ${perfil.nombre}`,
+      ``,
+      `🚩 *Salgo de:* ${estado.nombreOrigen || 'mi ubicación'}${f.origen ? `\n   ${f.origen.texto}${f.origen.barrio ? `, barrio ${f.origen.barrio}` : ''}${f.origen.comuna ? ` (${f.origen.comuna})` : ''}` : ''}`,
+      `🏁 *Voy a:* ${res.destino.nombre}${f.destino ? `\n   📍 ${f.destino.texto}${f.destino.barrio ? `, barrio ${f.destino.barrio}` : ''}${f.destino.comuna ? ` (${f.destino.comuna})` : ''}` : ''}`,
+      ``,
+      `⏱️ Tiempo estimado: *${Math.round(m.p50 / 60)} min* (entre ${Math.round(m.p10 / 60)} y ${Math.round(m.p90 / 60)} min) · ${fmtKm(r.distancia_m)}`,
+      llegada ? `🕒 Llegada aprox.: ${llegada}` : `🕒 Hora simulada del evento: ${m.hora}:00`,
+      `🗺️ Ruta: ${enlaces.googleMaps(res.origen, res.destino.punto, res.modo, false)}`,
+      ``,
+      `_Simulación educativa, no es una alerta oficial. Emergencias: 123._`,
+    ].join('\n');
+  }
+
+  function pintarContactos(res) {
+    const caja = $('evacContactos'); if (!caja) return;
+    const l = contactosEvac();
+    caja.innerHTML = l.length
+      ? l.map((c, i) => `<div class="contacto-evac"><span>👤 ${c.nombre} <small>${enmascarar(c.tel)}</small></span><span><button class="btn-wa" data-wa="${i}">🟢 Enviar</button><button class="btn-x" data-quitar="${i}" title="Quitar contacto">✕</button></span></div>`).join('')
+      : '<p class="nota">Agrega a tu familia o acudientes: el mensaje sale con tu ruta, el tiempo estimado y la dirección de llegada.</p>';
+    caja.querySelectorAll('[data-wa]').forEach((b) => { b.onclick = () => window.open(`https://wa.me/${l[+b.dataset.wa].tel}?text=${encodeURIComponent(mensajeWhatsApp(res))}`, '_blank', 'noopener'); });
+    caja.querySelectorAll('[data-quitar]').forEach((b) => { b.onclick = () => { const n = contactosEvac(); n.splice(+b.dataset.quitar, 1); localStorage.setItem(LS_CONTACTOS, JSON.stringify(n)); pintarContactos(res); }; });
+  }
+
+  function conectarWhatsApp(res) {
+    pintarContactos(res);
+    const f = $('evacNuevoContacto');
+    if (f) f.onsubmit = (e) => {
+      e.preventDefault();
+      const tel = normalizarCelular(f.tel.value), nombre = f.nombre.value.trim().slice(0, 30);
+      if (!tel) { App.toast('Escribe un celular colombiano de 10 dígitos (empieza por 3).'); return; }
+      const l = contactosEvac().filter((c) => c.tel !== tel);
+      l.push({ nombre: nombre || 'Contacto', tel });
+      localStorage.setItem(LS_CONTACTOS, JSON.stringify(l));
+      f.reset(); pintarContactos(res);
+    };
+    const c = $('evacCompartir');
+    if (c) c.onclick = async () => {
+      const texto = mensajeWhatsApp(res);
+      if (navigator.share) { try { await navigator.share({ title: 'Simulacro de evacuación', text: texto }); return; } catch { /* cancelado */ } }
+      await navigator.clipboard?.writeText(texto); App.toast('📋 Mensaje copiado: pégalo en WhatsApp.');
+    };
+  }
+
   function pintarResultado(res) {
     const esc = ESCENARIOS[res.escenario], perfil = CONFIG.PERFILES[res.modo];
     const r = res.rutas[res.sel];
@@ -768,6 +1049,18 @@ const Evacuacion = (() => {
         <div><small>${res.escenario === 'inundacion' ? 'Tu punto está a' : 'Rutas encontradas'}</small><b>${res.escenario === 'inundacion' ? `${Geo.fmtNum(res.origen_dist_rio_m, 0)} m del cauce` : res.rutas.length}</b></div>
       </div>
       ${res.avisos.map((a) => `<p class="aviso-evac">${a}</p>`).join('')}
+      <div class="fichas-evac" id="evacFichas"><p class="nota">⏳ Buscando direcciones de partida y llegada…</p></div>
+      <div class="wa-evac">
+        <h5 class="sub-evac">📲 Avisar a mi familia por WhatsApp</h5>
+        <div id="evacContactos"></div>
+        <form id="evacNuevoContacto" class="fila-contacto" autocomplete="off">
+          <input name="nombre" placeholder="Nombre" maxlength="30" aria-label="Nombre del contacto">
+          <input name="tel" placeholder="Celular (10 dígitos)" inputmode="tel" maxlength="16" required aria-label="Celular">
+          <button class="btn-fantasma" title="Agregar contacto">＋</button>
+        </form>
+        <button class="btn-fantasma" id="evacCompartir">📤 Compartir o copiar el mensaje</button>
+        <small class="fe-fuente">🔒 Los números se guardan solo en este navegador (no en el código ni en la nube). WhatsApp se abre con el mensaje listo: tú decides si lo envías.</small>
+      </div>
       ${htmlModelo(res, r)}
       ${res.rutas.length > 1 ? `<h5 class="sub-evac">Rutas alternativas <small>(toca una o tócala en el mapa)</small></h5>
       <div class="rutas-evac">${res.rutas.map((x, i) => `
@@ -793,6 +1086,8 @@ const Evacuacion = (() => {
       <p class="fuente-pie">Rutas: OSRM (FOSSGIS) sobre calles de © OpenStreetMap, sin tráfico. Destinos: parques del POT (Gobernación del Valle) e instituciones (OSM); no son puntos de encuentro oficiales.${res.escenario === 'inundacion' ? ` Franja de ${CONFIG.FRANJA_INUNDACION_M} m: simulación geométrica, no el mapa oficial de amenaza.` : ''} Tu ubicación no se guarda ni se envía a la IA.</p>`;
     $('evacRepetir').onclick = () => animarRecorrido(res, progreso);
     $('evacComparar').onclick = () => compararModos(res);
+    llenarFichas(res, r).catch(() => {});
+    conectarWhatsApp(res);
     $('evacEnVivo').onclick = guiarEnVivo;
     $('evacResultado').querySelectorAll('[data-ruta]').forEach((b) => { b.onclick = () => seleccionarRuta(+b.dataset.ruta); });
     $('evacResultado').querySelectorAll('[data-sitio]').forEach((b) => {
@@ -855,6 +1150,7 @@ const Evacuacion = (() => {
     mapa().getSource('trafico')?.setData(vacio());
     hud('');
     mapa().setPadding(SIN_RELLENO);
+    estado.popupSitio?.remove(); estado.popupSitio = null;
     mapa().setLayoutProperty('franja-agua', 'visibility', 'none');
     ['marcadorDestino', 'caminante'].forEach((k) => { estado[k]?.remove(); estado[k] = null; });
     banner('');

@@ -168,20 +168,23 @@ const Mapa = (() => {
    * intercepta antes (fase de captura en window) y se mueve con panBy.
    * Rotar e inclinar siguen disponibles con Ctrl + arrastrar y con la brújula.
    */
+  /** true si el último clic derecho se usó para arrastrar (así un clic derecho «quieto» puede abrir información). */
+  let arrastreDerechoMovio = false;
   function arrastreConClicDerecho() {
     const cont = map.getCanvasContainer();
-    let ultimo = null;
+    let ultimo = null, inicio = null;
     window.addEventListener('mousedown', (e) => {
       if (e.button !== 2 || e.ctrlKey || !cont.contains(e.target)) return;
       e.stopPropagation(); e.preventDefault();
       map.stop();
-      ultimo = [e.clientX, e.clientY];
+      ultimo = [e.clientX, e.clientY]; inicio = [e.clientX, e.clientY]; arrastreDerechoMovio = false;
       cont.classList.add('arrastrando');
     }, true);
     window.addEventListener('mousemove', (e) => {
       if (!ultimo) return;
       map.panBy([ultimo[0] - e.clientX, ultimo[1] - e.clientY], { duration: 0 });
       ultimo = [e.clientX, e.clientY];
+      if (Math.hypot(e.clientX - inicio[0], e.clientY - inicio[1]) > 4) arrastreDerechoMovio = true;
     }, true);
     window.addEventListener('mouseup', (e) => {
       if (e.button !== 2 || !ultimo) return;
@@ -624,7 +627,7 @@ const Mapa = (() => {
   }
 
   return {
-    crear, agregarCapas, relieve, cambiarBase, baseActual: () => baseActual, tooltips, setCapa, volarA, filtro, aplicarFiltro, sismosFiltrados,
+    crear, agregarCapas, relieve, cambiarBase, baseActual: () => baseActual, tooltips, arrastreDerechoMovio: () => arrastreDerechoMovio, setCapa, volarA, filtro, aplicarFiltro, sismosFiltrados,
     seleccionarSismo, simularOndas, reproducir, marcadoresClima, popup, capturarClic,
     get seleccionado() { return seleccionado; }, get map() { return map; },
   };
