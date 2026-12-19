@@ -138,13 +138,69 @@ const Direcciones = (() => {
       nota: `${d.placa} m desde la esquina con la ${esquina.v.n}, hacia la ${siguiente.v.n} (cuadra de ${Math.round(L)} m).` };
   }
 
-  /* ---- En el navegador: carga perezosa del callejero ---- */
-  let calles = null;
-  async function ubicar(texto) {
-    if (!calles) calles = await fetch('data/calles.geojson').then((r) => r.json());
-    return resolver(texto, calles);
+  /**
+   * Camino inverso, también EN EL NAVEGADOR: de unas coordenadas a una dirección
+   * colombiana aproximada, sin enviar la ubicación a ningún servicio.
+   *   1. la vía con nombre más cercana (V) y el punto q sobre ella;
+   *   2. las vías que la cortan (≤ 25 m) a menos de 350 m de q;
+   *   3. el par de esquinas consecutivas A (menor) y B (mayor) que encierran a q:
+   *      la placa es la distancia de A a q → «Carrera 6 # 13-50».
+   * Si no hay par, se describe como cruce («Carrera 6 con Calle 13») o solo la vía.
+   * @returns {{texto, via, cruce, placa, distVia, precision:'placa'|'cruce'|'via'}|null}
+   */
+  function describir(pGeo, calles) {
+    const p = aM(pGeo);
+    const cerca = (l) => l.some((q) => dist(q, p) < 700);
+    const vias = calles.features.map((f) => ({ k: claveOSM(f.properties.nombre), n: f.properties.nombre, l: f.geometry.coordinates.map(aM) }))
+      .filter((v) => cerca(v.l));
+    if (!vias.length) return null;
+    // 1. Vía más cercana (se agrupan los tramos del mismo nombre).
+    let mejor = null;
+    vias.forEach((v) => { for (let i = 0; i < v.l.length - 1; i++) { const q = proyectar(p, v.l[i], v.l[i + 1]); const d = dist(p, q); if (!mejor || d < mejor.d) mejor = { v, q, d }; } });
+    if (!mejor || mejor.d > 150) return null;
+    const { v: V, q } = mejor;
+    const lineasV = vias.filter((v) => v.n === V.n).map((v) => v.l);
+    const base = { via: V.n, distVia: Math.round(mejor.d) };
+    // 2. Esquinas sobre V.
+    const tipoV = V.k?.tipo;
+    const esquinas = vias.filter((v) => v.n !== V.n && (!tipoV || !v.k || CRUZAN[tipoV]?.includes(v.k.tipo) || !CRUZAN[tipoV]))
+      .map((v) => ({ v, c: lineasV.map((l) => cruce(l, v.l)).sort((a, b) => a.d - b.d)[0] }))
+      .filter((x) => x.c.d < 25 && dist(x.c.p, q) < 350);
+    // Quedarse con una esquina por nombre (la más cercana a q).
+    const porNombre = new Map();
+    esquinas.forEach((x) => { const y = porNombre.get(x.v.n); if (!y || dist(x.c.p, q) < dist(y.c.p, q)) porNombre.set(x.v.n, x); });
+    const E = [...porNombre.values()];
+    // 3. Par A < B que encierra a q (nomenclatura) → placa.
+    if (tipoV && CRUZAN[tipoV]) {
+      const num = E.filter((x) => x.v.k && CRUZAN[tipoV].includes(x.v.k.tipo));
+      let par = null;
+      for (const a of num) for (const b of num) {
+        const ra = rango(a.v.k.num, a.v.k.letra), rb = rango(b.v.k.num, b.v.k.letra);
+        if (ra >= rb) continue;
+        const ab = dist(a.c.p, b.c.p), aq = dist(a.c.p, q), qb = dist(q, b.c.p);
+        if (ab < 15 || aq + qb > ab + 15) continue;        // q no está entre las dos esquinas
+        if (!par || ab < par.ab) par = { a, b, ab, aq };
+      }
+      if (par) {
+        const k = par.a.v.k, placa = Math.max(1, Math.round(par.aq));
+        const generadora = `${k.num}${k.letra.replace('BIS', ' Bis ').trim()}${k.norte ? ' Norte' : ''}`;
+        return { ...base, cruce: par.a.v.n, placa, precision: 'placa',
+          texto: `${V.n} # ${generadora}-${placa}`,
+          nota: `entre la ${par.a.v.n} y la ${par.b.v.n}` };
+      }
+    }
+    const c = E.sort((a, b) => dist(a.c.p, q) - dist(b.c.p, q))[0];
+    if (c && dist(c.c.p, q) < 120) return { ...base, cruce: c.v.n, precision: 'cruce', texto: `${V.n} con ${c.v.n}`, nota: `a ${Math.round(dist(c.c.p, q))} m de la esquina` };
+    return { ...base, cruce: null, precision: 'via', texto: V.n, nota: '' };
   }
 
-  return { leer, resolver, ubicar, claveOSM };
+  /* ---- En el navegador: carga perezosa del callejero ---- */
+  let calles = null;
+  const cargar = async () => (calles ||= await fetch('data/calles.geojson').then((r) => r.json()));
+  async function ubicar(texto) { return resolver(texto, await cargar()); }
+  /** Coordenadas [lon, lat] → dirección colombiana aproximada (local, sin servicios externos). */
+  async function nombrar(p) { return describir(p, await cargar()); }
+
+  return { leer, resolver, describir, ubicar, nombrar, claveOSM };
 })();
 if (typeof module !== 'undefined') module.exports = Direcciones;

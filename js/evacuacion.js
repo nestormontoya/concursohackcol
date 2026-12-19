@@ -1162,6 +1162,23 @@ const Evacuacion = (() => {
     ].filter((x) => x != null).join('\n');
   }
 
+  /**
+   * Lo que el Mensajero necesita de la simulación actual (o null si no hay ruta):
+   * destino, tiempos P10/P50/P90, resumen completo y, si el origen es el GPS, su precisión.
+   */
+  function contextoMensaje() {
+    const res = estado.resultado; if (!res) return null;
+    const r = res.rutas[res.sel], m = modeloDe(res, r), f = estado.fichas || {};
+    return {
+      escenario: ESCENARIOS[res.escenario].nombre, modo: CONFIG.PERFILES[res.modo].nombre,
+      origen: { nombre: estado.nombreOrigen || 'mi ubicación', punto: res.origen, dir: f.origen || null },
+      destino: { nombre: res.destino.nombre, punto: res.destino.punto, dir: f.destino || null },
+      p10: m.p10, p50: m.p50, p90: m.p90, distancia: fmtKm(r.distancia_m),
+      gps: estado.origenEsGPS ? { precision: estado.precision_m || 0, t: Date.now() } : null,
+      resumen: mensajeWhatsApp(res).split('\n').filter((l) => !/Simulación educativa|Simulacro de evacuación|^— /.test(l)).join('\n').trim(),
+    };
+  }
+
   function pintarContactos(res) {
     const caja = $('evacContactos'); if (!caja) return;
     const l = contactosEvac();
@@ -1173,6 +1190,14 @@ const Evacuacion = (() => {
   }
 
   function conectarWhatsApp(res) {
+    const resumen = $('evacWaResumen');
+    if (resumen) {
+      const l = contactosEvac();
+      resumen.innerHTML = l.length ? `👪 ${l.map((c) => c.nombre.split(' ')[0]).join(', ')} · elige un aviso:` : 'Aún no tienes familia registrada: agrégala en el mensajero.';
+    }
+    document.querySelectorAll('[data-msj]').forEach((b) => {
+      b.onclick = () => Mensajero.abrir(b.dataset.msj ? { plantillas: b.dataset.msj.split(','), simulacro: true } : { simulacro: true });
+    });
     pintarContactos(res);
     const f = $('evacNuevoContacto');
     if (f) f.onsubmit = (e) => {
@@ -1204,14 +1229,15 @@ const Evacuacion = (() => {
       <div class="fichas-evac" id="evacFichas"><p class="nota">⏳ Buscando direcciones de partida y llegada…</p></div>
       <div class="wa-evac">
         <h5 class="sub-evac">📲 Avisar a mi familia por WhatsApp</h5>
-        <div id="evacContactos"></div>
-        <form id="evacNuevoContacto" class="fila-contacto" autocomplete="off">
-          <input name="nombre" placeholder="Nombre" maxlength="30" aria-label="Nombre del contacto">
-          <input name="tel" placeholder="Celular (10 dígitos)" inputmode="tel" maxlength="16" required aria-label="Celular">
-          <button class="btn-fantasma" title="Agregar contacto">＋</button>
-        </form>
-        <button class="btn-fantasma" id="evacCompartir">📤 Compartir o copiar el mensaje</button>
-        <small class="fe-fuente">🔒 Los números se guardan solo en este navegador, en <button class="enlace" data-perfil>👤 Mi perfil</button> (no en el código ni en la nube). WhatsApp se abre con el mensaje listo: tú decides si lo envías.</small>
+        <p class="wa-resumen" id="evacWaResumen"></p>
+        <div class="wa-atajos">
+          <button class="wa-atajo" data-msj="evacuando">🚨 Mi ruta y llegada</button>
+          <button class="wa-atajo" data-msj="bien,aqui">✅ Estoy bien + dónde estoy</button>
+          <button class="wa-atajo" data-msj="llegue">🏁 Ya llegué</button>
+          <button class="wa-atajo urgente" data-msj="ayuda">🆘 Necesito ayuda</button>
+        </div>
+        <button class="btn wa-abrir" data-msj="">💬 Redactar mensaje, ubicación en vivo y SMS</button>
+        <small class="fe-fuente">🔒 Tu familia y tu ubicación quedan solo en este navegador (<button class="enlace" data-perfil>👤 Mi perfil</button>). WhatsApp se abre con el mensaje listo: tú decides si lo envías.</small>
       </div>
       ${htmlModelo(res, r)}
       ${res.rutas.length > 1 ? `<h5 class="sub-evac">Rutas alternativas <small>(toca una o tócala en el mapa)</small></h5>
@@ -1486,5 +1512,5 @@ const Evacuacion = (() => {
   }
 
   /* API pública */
-  return { conectar, simular, fijarOrigen, origenDesdeLugar, destinoDesdeLugar, origenDesdeInstitucion, destinoDesdeInstitucion, configurar, usarMiUbicacion, guiarEnVivo, limpiar, CONFIG, ESCENARIOS };
+  return { contextoMensaje, conectar, simular, fijarOrigen, origenDesdeLugar, destinoDesdeLugar, origenDesdeInstitucion, destinoDesdeInstitucion, configurar, usarMiUbicacion, guiarEnVivo, limpiar, CONFIG, ESCENARIOS };
 })();

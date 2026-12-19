@@ -309,6 +309,7 @@ const App = (() => {
       Evacuacion.conectar();
       Perfil.conectar();
       Tarjetas.conectar();
+      Mensajero.conectar();
       Ciencia.conectar();
       indicadorSismos();
       Paneles.enso(); Paneles.sismosPorAnio(); Paneles.labEnergia(6);
