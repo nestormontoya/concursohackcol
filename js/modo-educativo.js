@@ -687,6 +687,12 @@ const ModoEducativo = (() => {
           <p class="ed-como">🖐️ Mueve los deslizadores · 👀 observa · ✅ responde</p>
         </div>
       </div>
+      <figure class="ed-lamina">
+        <img src="assets/ilustraciones/modos/educativo-atmosfera-sismos.webp" width="1536" height="864" loading="lazy" decoding="async"
+             alt="Diorama de un valle andino: nubes y ciclo del agua arriba, el río en el valle y ondas sísmicas que salen de una falla bajo tierra">
+        <figcaption><b>Todo ocurre en el mismo valle:</b> el aire que sube y forma nubes, la lluvia que baja por el río y las ondas de un sismo bajo nuestros pies. En este cuaderno estudias cada parte por separado.
+          <small>Ilustración (no a escala): Msc. Néstor Fabio Montoya Palacios con Gemini (Google AI Studio).</small></figcaption>
+      </figure>
       <div class="ed-portada-rejilla">
         <div class="ed-tarjeta">
           <h3>📊 Cartago en números</h3>
