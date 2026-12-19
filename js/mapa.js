@@ -35,23 +35,56 @@ const Mapa = (() => {
   const COLORES_COMUNA = ['#2dd4bf', '#a78bfa', '#f472b6', '#fbbf24', '#60a5fa', '#34d399', '#fb923c', '#e879f9', '#22d3ee'];
 
   const ESRI = 'https://services.arcgisonline.com/ArcGIS/rest/services';
+  /**
+   * Mapas base (todos sin clave de API, con CORS abierto).
+   *  · etiquetas: capas transparentes que se ponen ENCIMA del mapa base
+   *    (nombres de lugares, vías). Se dibujan debajo de los datos propios.
+   *  · OSM estándar muestra los nombres y números de calles, carreras y
+   *    avenidas de Cartago tal como los mapea la comunidad OpenStreetMap
+   *    (uso moderado según la política de teselas de la OSMF).
+   */
   const BASES = {
     satelite: {
+      nombre: 'Satélite', icono: '🛰️',
       tiles: [`${ESRI}/World_Imagery/MapServer/tile/{z}/{y}/{x}`],
       attribution: 'Imágenes © Esri, Maxar, Earthstar Geographics',
-      etiquetas: `${ESRI}/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}`,
+      etiquetas: [`${ESRI}/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}`],
+      saturacion: -0.15,
     },
-    oscuro: {
-      tiles: [`${ESRI}/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}`],
-      attribution: '© Esri, HERE, Garmin, © OpenStreetMap',
-      etiquetas: `${ESRI}/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}`,
+    hibrido: {
+      nombre: 'Híbrido', icono: '🛣️',
+      tiles: [`${ESRI}/World_Imagery/MapServer/tile/{z}/{y}/{x}`],
+      attribution: 'Imágenes © Esri, Maxar · Vías © Esri, HERE, Garmin, © OpenStreetMap',
+      etiquetas: [`${ESRI}/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}`, `${ESRI}/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}`],
+      saturacion: -0.1,
+    },
+    osm: {
+      nombre: 'Calles OSM', icono: '🗺️',
+      tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
+      attribution: '© Colaboradores de OpenStreetMap',
+      etiquetas: [], saturacion: 0, max: 19,
     },
     calles: {
+      nombre: 'Calles Esri', icono: '🚏',
       tiles: [`${ESRI}/World_Street_Map/MapServer/tile/{z}/{y}/{x}`],
       attribution: '© Esri, HERE, Garmin, © OpenStreetMap',
-      etiquetas: null,
+      etiquetas: [], saturacion: 0,
+    },
+    topo: {
+      nombre: 'Topográfico', icono: '⛰️',
+      tiles: [`${ESRI}/World_Topo_Map/MapServer/tile/{z}/{y}/{x}`],
+      attribution: '© Esri, HERE, Garmin, FAO, NOAA, USGS, © OpenStreetMap',
+      etiquetas: [], saturacion: 0,
+    },
+    oscuro: {
+      nombre: 'Oscuro', icono: '🌑',
+      tiles: [`${ESRI}/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}`],
+      attribution: '© Esri, HERE, Garmin, © OpenStreetMap',
+      etiquetas: [`${ESRI}/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}`],
+      saturacion: 0,
     },
   };
+  let baseActual = 'satelite';
 
   const colorProfundidad = ['step', ['get', 'prof_km'], '#ef4444', 35, '#f59e0b', 70, '#a3e635', 150, '#38bdf8'];
 
@@ -64,7 +97,6 @@ const Mapa = (() => {
         version: 8,
         sources: {
           base: { type: 'raster', tiles: BASES.satelite.tiles, tileSize: 256, maxzoom: 19, attribution: BASES.satelite.attribution },
-          etiquetas: { type: 'raster', tiles: [BASES.satelite.etiquetas], tileSize: 256, maxzoom: 19, attribution: 'Etiquetas © Esri' },
           dem: { type: 'raster-dem', tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'], tileSize: 256, encoding: 'terrarium', maxzoom: 14, attribution: 'Relieve: Mapzen Terrain Tiles (AWS)' },
           dem2: { type: 'raster-dem', tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'], tileSize: 256, encoding: 'terrarium', maxzoom: 14 },
         },
@@ -75,6 +107,7 @@ const Mapa = (() => {
         ],
       },
     });
+    map.addControl(new ControlBases(), 'bottom-right');
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right');
     map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right');
     map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: 'Datos: Gobernación del Valle · USGS · NOAA · Open-Meteo/Copernicus · © OpenStreetMap' }), 'bottom-right');
@@ -89,19 +122,49 @@ const Mapa = (() => {
     map.setTerrain(on ? { source: 'dem', exaggeration: 1.6 } : null);
   }
 
+  /** Pone las capas de etiquetas del mapa base (debajo de los datos propios). */
+  function ponerEtiquetas(urls) {
+    for (let i = 0; i < 3; i++) {
+      if (map.getLayer(`etiquetas${i}`)) map.removeLayer(`etiquetas${i}`);
+      if (map.getSource(`etiquetas${i}`)) map.removeSource(`etiquetas${i}`);
+    }
+    const antes = map.getLayer('municipios-relleno') ? 'municipios-relleno' : undefined;
+    urls.forEach((u, i) => {
+      map.addSource(`etiquetas${i}`, { type: 'raster', tiles: [u], tileSize: 256, maxzoom: 19 });
+      map.addLayer({ id: `etiquetas${i}`, type: 'raster', source: `etiquetas${i}`, paint: { 'raster-opacity': 0.95 } }, antes);
+    });
+  }
+
+  /** Cambia el mapa base y sincroniza los selectores (panel y botón flotante). */
   function cambiarBase(nombre) {
-    const b = BASES[nombre];
+    const b = BASES[nombre]; if (!b) return;
+    baseActual = nombre;
     const capas = map.getStyle().layers.map((l) => l.id);
     const despues = capas[capas.indexOf('base') + 1];
     map.removeLayer('base'); map.removeSource('base');
-    map.addSource('base', { type: 'raster', tiles: b.tiles, tileSize: 256, maxzoom: 19, attribution: b.attribution });
-    map.addLayer({ id: 'base', type: 'raster', source: 'base', paint: { 'raster-saturation': nombre === 'satelite' ? -0.15 : 0 } }, despues);
-    if (map.getLayer('etiquetas')) map.removeLayer('etiquetas');
-    if (map.getSource('etiquetas')) map.removeSource('etiquetas');
-    if (b.etiquetas) {
-      map.addSource('etiquetas', { type: 'raster', tiles: [b.etiquetas], tileSize: 256, maxzoom: 19 });
-      map.addLayer({ id: 'etiquetas', type: 'raster', source: 'etiquetas', paint: { 'raster-opacity': 0.9 } }, 'municipios-relleno');
+    map.addSource('base', { type: 'raster', tiles: b.tiles, tileSize: 256, maxzoom: b.max || 19, attribution: b.attribution });
+    map.addLayer({ id: 'base', type: 'raster', source: 'base', paint: { 'raster-saturation': b.saturacion } }, despues);
+    // En mapas de calles el sombreado del relieve se suaviza para no tapar los nombres de las vías.
+    if (map.getLayer('sombreado')) map.setPaintProperty('sombreado', 'hillshade-exaggeration', nombre === 'satelite' || nombre === 'hibrido' ? 0.35 : 0.12);
+    ponerEtiquetas(b.etiquetas);
+    document.querySelectorAll('[data-base]').forEach((x) => x.classList.toggle('activo', x.dataset.base === nombre));
+    const flot = document.querySelector('.ctrl-bases-btn');
+    if (flot) flot.innerHTML = `${b.icono}<span>${b.nombre}</span>`;
+  }
+
+  /** Control flotante sobre el mapa para elegir el mapa base (más visible que el del panel). */
+  class ControlBases {
+    onAdd() {
+      const c = document.createElement('div');
+      c.className = 'maplibregl-ctrl ctrl-bases';
+      c.innerHTML = `<button class="ctrl-bases-btn" title="Cambiar el tipo de mapa" aria-haspopup="true">${BASES[baseActual].icono}<span>${BASES[baseActual].nombre}</span></button>
+        <div class="ctrl-bases-menu" hidden>${Object.entries(BASES).map(([k, b]) => `<button data-base="${k}" class="${k === baseActual ? 'activo' : ''}">${b.icono} ${b.nombre}</button>`).join('')}</div>`;
+      const menu = c.querySelector('.ctrl-bases-menu');
+      c.querySelector('.ctrl-bases-btn').onclick = () => { menu.hidden = !menu.hidden; };
+      menu.querySelectorAll('[data-base]').forEach((b) => { b.onclick = () => { cambiarBase(b.dataset.base); menu.hidden = true; }; });
+      return c;
     }
+    onRemove() {}
   }
 
   /* ---------- Capas de datos ---------- */
@@ -114,7 +177,7 @@ const Mapa = (() => {
     add('ondas', { type: 'FeatureCollection', features: [] });
 
     map.addLayer({ id: 'municipios-relleno', type: 'fill', source: 'municipios', paint: { 'fill-color': '#fbbf24', 'fill-opacity': ['case', ['boolean', ['feature-state', 'hover'], false], 0.12, 0.02] } });
-    map.addLayer({ id: 'etiquetas', type: 'raster', source: 'etiquetas', paint: { 'raster-opacity': 0.9 } }, 'municipios-relleno');
+    ponerEtiquetas(BASES[baseActual].etiquetas);
     map.addLayer({ id: 'municipios-linea', type: 'line', source: 'municipios', paint: { 'line-color': '#fbbf24', 'line-width': ['interpolate', ['linear'], ['zoom'], 7, 1, 12, 2.5], 'line-dasharray': [3, 2], 'line-opacity': 0.85 } });
     map.addLayer({ id: 'reservas', type: 'fill', source: 'reservas', layout: { visibility: 'none' }, paint: { 'fill-color': '#4ade80', 'fill-opacity': 0.35, 'fill-outline-color': '#bbf7d0' } });
     map.addLayer({ id: 'perimetro', type: 'line', source: 'perimetro', layout: { visibility: 'none' }, paint: { 'line-color': '#38bdf8', 'line-width': 2.5, 'line-blur': 0.5 } });
@@ -123,7 +186,8 @@ const Mapa = (() => {
     const colorComuna = ['match', ['get', 'nombre']];
     nombres.forEach((n, i) => colorComuna.push(n, COLORES_COMUNA[i % COLORES_COMUNA.length]));
     colorComuna.push('#2dd4bf');
-    map.addLayer({ id: 'comunas-relleno', type: 'fill', source: 'comunas', paint: { 'fill-color': colorComuna, 'fill-opacity': ['case', ['boolean', ['feature-state', 'hover'], false], 0.55, 0.3] } });
+    map.addLayer({ id: 'comunas-relleno', type: 'fill', source: 'comunas', paint: { 'fill-color': colorComuna, // Al acercarse el relleno se aclara para que se lean los nombres de calles y carreras del mapa base.
+      'fill-opacity': ['interpolate', ['linear'], ['zoom'], 12, ['case', ['boolean', ['feature-state', 'hover'], false], 0.55, 0.3], 15.5, ['case', ['boolean', ['feature-state', 'hover'], false], 0.3, 0.07]] } });
     map.addLayer({ id: 'comunas-linea', type: 'line', source: 'comunas', paint: { 'line-color': '#ffffff', 'line-width': 1.6, 'line-opacity': 0.9 } });
 
     map.addLayer({ id: 'barrios-relleno', type: 'fill', source: 'barrios', layout: { visibility: 'none' }, paint: { 'fill-color': '#ffffff', 'fill-opacity': ['case', ['boolean', ['feature-state', 'hover'], false], 0.35, 0.03] } });

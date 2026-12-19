@@ -179,8 +179,7 @@ const App = (() => {
     }));
     $('chkRelieve').onchange = (e) => Mapa.relieve(e.target.checked);
     document.querySelectorAll('#baseMapa button').forEach((b) => b.onclick = () => {
-      document.querySelectorAll('#baseMapa button').forEach((x) => x.classList.toggle('activo', x === b));
-      Mapa.cambiarBase(b.dataset.base);
+      Mapa.cambiarBase(b.dataset.base); // también marca el botón activo en todos los selectores
     });
     $('rngMag').oninput = (e) => { Mapa.filtro.magMin = +e.target.value; $('outMag').textContent = Geo.fmtNum(+e.target.value, 1); Mapa.aplicarFiltro(); indicadorSismos(); };
     $('rngAnio').oninput = (e) => { Mapa.filtro.anioDesde = 1970; Mapa.filtro.anioHasta = +e.target.value; $('outAnio').textContent = e.target.value; Mapa.aplicarFiltro(); indicadorSismos(); };

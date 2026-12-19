@@ -77,10 +77,13 @@
     </div>
     <div class="grupo">
       <h3>Mapa base</h3>
-      <div class="segmentado" id="baseMapa">
-        <button data-base="satelite" class="activo">Satélite</button>
-        <button data-base="oscuro">Oscuro</button>
-        <button data-base="calles">Calles</button>
+      <div class="bases-grid" id="baseMapa">
+        <button data-base="satelite" class="activo">🛰️ Satélite</button>
+        <button data-base="hibrido" title="Satélite con nombres de vías">🛣️ Híbrido</button>
+        <button data-base="osm" title="Calles, carreras y avenidas con sus nombres (OpenStreetMap)">🗺️ Calles OSM</button>
+        <button data-base="calles">🚏 Calles Esri</button>
+        <button data-base="topo">⛰️ Topográfico</button>
+        <button data-base="oscuro">🌑 Oscuro</button>
       </div>
       <label class="capa"><input type="checkbox" id="chkRelieve" checked>Relieve 3D</label>
     </div>
