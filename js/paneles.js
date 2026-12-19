@@ -178,18 +178,77 @@ const Paneles = (() => {
     $('fBtnIA').onclick = () => App.preguntar(`Explícame el sismo de magnitud ${p.mag} del ${fecha(p.tiempo)} (${p.lugar}): por qué se sintió o no en Cartago y qué aprendemos de él.`);
   }
 
+  /* ---------- Resumen de una comuna (tooltip y ficha) ----------
+   * Todo se CALCULA con capas verificables; nada se inventa:
+   *  · área: geometría de la Gobernación del Valle (proyección local);
+   *  · barrios: barrios cuyo centro cae dentro de la comuna (Gobernación);
+   *  · instituciones educativas: OSM; equipamientos y parques: inventarios
+   *    del POT publicados por la Gobernación (se cuenta su centro);
+   *  · distancia al río: desde el centro de la comuna al cauce más cercano (OSM).
+   *  · población: la capa oficial NO trae población por comuna y no hay una
+   *    cifra abierta y verificable por comuna; se dice así, sin estimar. */
+  const cacheComunas = {};
+  function resumenComuna(nombre) {
+    if (cacheComunas[nombre]) return cacheComunas[nombre];
+    const E = Datos.estado;
+    const partes = E.comunas.features.filter((f) => f.properties.nombre === nombre);
+    if (!partes.length) return null;
+    const dentro = (p) => p && partes.some((f) => Geo.dentroDe(p, f.geometry));
+    const area = partes.reduce((t, f) => t + f.properties.area_km2, 0);
+    const barrios = E.barrios.features.filter((b) => b.properties.comuna === nombre).map((b) => b.properties.nombre);
+    const instituciones = E.instituciones.features.filter((f) => f.properties.comuna === nombre).map((f) => f.properties.nombre);
+    const equip = (E.equipamientos?.features || []).filter((f) => dentro(Geo.centroide(f.geometry)));
+    const porTipo = {};
+    equip.forEach((f) => { porTipo[f.properties.tipo] = (porTipo[f.properties.tipo] || 0) + 1; });
+    const parques = (E.espacioPublico?.features || []).filter((f) => f.properties.tipo === 'Parque existente' && dentro(Geo.centroide(f.geometry))).length;
+    const mayor = partes.reduce((a, b) => (b.properties.area_km2 > a.properties.area_km2 ? b : a));
+    const centro = Geo.centroide(mayor.geometry);
+    let rio_km = null;
+    if (E.rios && centro) rio_km = Math.min(...E.rios.features.map((f) => Geo.distanciaALineaKm(centro, f.geometry.coordinates)));
+    return (cacheComunas[nombre] = { nombre, area_km2: area, partes: partes.length, barrios, instituciones, equipamientos: equip.length, porTipo, parques, rio_km });
+  }
+
+  /** HTML compacto del tooltip de una comuna. */
+  function tooltipComuna(nombre) {
+    const r = resumenComuna(nombre); if (!r) return '';
+    const tipos = Object.entries(r.porTipo).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([t, n]) => `${n} ${t.toLowerCase()}`).join(' · ');
+    const ejemplo = [...new Set(r.barrios)].sort((a, b) => a.localeCompare(b, 'es')).slice(0, 4).map((b) => b.replace(/^BARRIO\s+/i, '')).join(', ');
+    return `
+      <div class="tip-comuna">
+        <b>${r.nombre} · Cartago</b>
+        <div class="tc-cifras">
+          <span><i>${Geo.fmtNum(r.area_km2, 2)}</i>km²</span>
+          <span><i>${r.barrios.length}</i>barrios</span>
+          <span><i>${r.instituciones.length}</i>colegios/univ.</span>
+          <span><i>${r.parques}</i>parques</span>
+        </div>
+        ${ejemplo ? `<p>Barrios: ${ejemplo}${r.barrios.length > 4 ? '…' : ''}</p>` : ''}
+        ${r.equipamientos ? `<p>Equipamientos POT: ${r.equipamientos}${tipos ? ` (${tipos})` : ''}</p>` : ''}
+        ${r.rio_km != null ? `<p>Centro a ${Geo.fmtNum(r.rio_km, 1)} km del cauce más cercano</p>` : ''}
+        <p class="tc-nota">Población por comuna: sin dato oficial abierto (la capa no la incluye).</p>
+        <small>Gobernación del Valle · OSM · clic para la ficha completa</small>
+      </div>`;
+  }
+
   function fichaComuna(nombre) {
     const E = Datos.estado;
     const partes = E.comunas.features.filter((f) => f.properties.nombre === nombre);
     const area = partes.reduce((t, f) => t + f.properties.area_km2, 0);
     const barrios = E.barrios.features.filter((b) => b.properties.comuna === nombre).map((b) => b.properties.nombre).sort((a, b) => a.localeCompare(b, 'es'));
+    const res = resumenComuna(nombre);
     mostrarFicha(`
       <span class="etq obs">Cartografía oficial · Gobernación del Valle</span>
       <h3>${nombre} · Cartago</h3>
       <dl>
         <dt>Área aproximada</dt><dd>${Geo.fmtNum(area, 2)} km²</dd>
         <dt>Barrios con centro en la comuna</dt><dd>${barrios.length}</dd>
+        <dt>Colegios y universidades (OSM)</dt><dd>${res.instituciones.length}</dd>
+        <dt>Parques existentes (POT)</dt><dd>${res.parques}</dd>
+        <dt>Equipamientos colectivos (POT)</dt><dd>${res.equipamientos}</dd>
+        ${res.rio_km != null ? `<dt>Centro al cauce más cercano</dt><dd>${Geo.fmtNum(res.rio_km, 1)} km</dd>` : ''}
+        <dt>Población</dt><dd><small>Sin dato oficial abierto por comuna</small></dd>
       </dl>
+      ${res.instituciones.length ? `<p class="nota">🏫 ${res.instituciones.join(' · ')}</p>` : ''}
       <div class="lista-barrios">${barrios.map((b) => `<span>${b}</span>`).join('')}</div>
       <div class="botones">
         <button class="btn-fantasma" id="fBtnIA">✨ Plan de prevención para esta comuna</button>
@@ -271,5 +330,5 @@ const Paneles = (() => {
     return res;
   }
 
-  return { temaCharts, enso, clima, rio, sismosPorAnio, fichaSismo, fichaComuna, fichaMunicipio, fichaInstitucion, labEnergia, ondas };
+  return { temaCharts, enso, clima, rio, sismosPorAnio, fichaSismo, fichaComuna, resumenComuna, tooltipComuna, fichaMunicipio, fichaInstitucion, labEnergia, ondas };
 })();

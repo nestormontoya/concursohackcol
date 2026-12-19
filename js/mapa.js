@@ -242,6 +242,21 @@ const Mapa = (() => {
       });
     };
     conHover('comunas-relleno', 'comunas');
+    // Tooltip informativo de comunas: sigue al cursor (escritorio). En pantallas
+    // táctiles no hay "hover": el toque abre la ficha y muestra el mismo resumen.
+    // En la mitad superior del mapa se abre HACIA ABAJO para no quedar bajo los indicadores.
+    const nuevoTip = (anchor) => new maplibregl.Popup({ closeButton: false, closeOnClick: false, maxWidth: '300px', offset: 14, className: 'popup-tip', anchor });
+    let tip = nuevoTip('top'), tipAnchor = 'top', tipNombre = null;
+    map.on('mousemove', 'comunas-relleno', (e) => {
+      if (capturaClic) return;
+      const anchor = e.point.y < map.getCanvas().clientHeight * 0.55 ? 'top' : 'bottom';
+      if (anchor !== tipAnchor) { tip.remove(); tip = nuevoTip(anchor); tipAnchor = anchor; tipNombre = null; }
+      const n = e.features[0].properties.nombre;
+      if (n !== tipNombre) { tip.setHTML(Paneles.tooltipComuna(n)); tipNombre = n; }
+      tip.setLngLat(e.lngLat);
+      if (!tip.isOpen()) tip.addTo(map);
+    });
+    map.on('mouseleave', 'comunas-relleno', () => { tip.remove(); tipNombre = null; });
     conHover('barrios-relleno', 'barrios');
     conHover('municipios-relleno', 'municipios');
     conHover('instituciones', 'instituciones');
@@ -261,7 +276,10 @@ const Mapa = (() => {
         const b = E.barrios.features.find((x) => x.id === f.id);
         return popup(e.lngLat, `<b>${b.properties.nombre}</b><br>${b.properties.comuna}<br><small>Gobernación del Valle</small>`);
       }
-      if (f.layer.id === 'comunas-relleno') return App.fichaComuna(f.properties.nombre);
+      if (f.layer.id === 'comunas-relleno') {
+        if (!matchMedia('(hover: hover)').matches) popup(e.lngLat, Paneles.tooltipComuna(f.properties.nombre));
+        return App.fichaComuna(f.properties.nombre);
+      }
       if (f.layer.id === 'municipios-relleno') return App.fichaMunicipio(E.municipios.features.find((m) => m.id === f.id));
     });
   }
