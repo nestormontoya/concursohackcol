@@ -94,6 +94,23 @@ const Geo = (() => {
     return b;
   }
 
+  /**
+   * Distancia mínima (km) de un punto p=[lon,lat] a una polilínea.
+   * Proyección equirectangular local: error < 0,1 % a escala de ciudad.
+   */
+  function distanciaALineaKm(p, coords) {
+    const kx = 111.32 * Math.cos(rad(p[1])), ky = 110.57;
+    let min = Infinity;
+    for (let i = 1; i < coords.length; i++) {
+      const ax = (coords[i - 1][0] - p[0]) * kx, ay = (coords[i - 1][1] - p[1]) * ky;
+      const bx = (coords[i][0] - p[0]) * kx, by = (coords[i][1] - p[1]) * ky;
+      const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+      const t = l2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2)) : 0;
+      min = Math.min(min, Math.hypot(ax + t * dx, ay + t * dy));
+    }
+    return min;
+  }
+
   /* ---- Física sísmica (modelos educativos) ---- */
   /** Energía radiada aproximada en J: log10(E) = 1.5 M + 4.8 */
   const energiaJ = (M) => 10 ** (1.5 * M + 4.8);
@@ -112,5 +129,5 @@ const Geo = (() => {
     return Number(x).toLocaleString('es-CO', { maximumFractionDigits: dig, minimumFractionDigits: dig });
   }
 
-  return { distanciaKm, destino, circulo, areaKm2, centroide, dentroDe, bbox, energiaJ, TNT_J, VP, VS, fmtCientifico, fmtNum };
+  return { distanciaKm, distanciaALineaKm, destino, circulo, areaKm2, centroide, dentroDe, bbox, energiaJ, TNT_J, VP, VS, fmtCientifico, fmtNum };
 })();

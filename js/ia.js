@@ -10,7 +10,7 @@ const IA = (() => {
   const lista = () => !!config().clave;
 
   /* ---------- Herramientas (esquema neutro) ---------- */
-  const CAPAS_TXT = 'municipios, comunas, barrios, perimetro, reservas, equipamientos, sismos, energia (columnas 3D de energía sísmica), clima';
+  const CAPAS_TXT = 'municipios, comunas, barrios, perimetro, reservas, equipamientos, instituciones, rios, parques, sismos, energia (columnas 3D de energía sísmica), clima';
   const HERRAMIENTAS = [
     { name: 'volar_a', description: 'Mueve la cámara del mapa 3D a un lugar: "Colombia", "Norte del Valle", un municipio (Cartago, Ansermanuevo, Alcalá, Obando, Toro, La Victoria, Ulloa, La Unión, Zarzal, El Cairo, Argelia, El Águila, Versalles, Roldanillo, Pereira, Quimbaya, Filandia), una comuna ("Comuna 1" a "Comuna 8"), un colegio o universidad de Cartago, o un barrio.',
       parameters: { type: 'object', properties: { lugar: { type: 'string', description: 'Nombre del lugar' } }, required: ['lugar'] } },
@@ -38,6 +38,10 @@ const IA = (() => {
       parameters: { type: 'object', properties: { nombre: { type: 'string', description: '"Comuna 1" a "Comuna 8"' } }, required: ['nombre'] } },
     { name: 'buscar_barrio', description: 'Busca un barrio de Cartago en la cartografía oficial, dice su comuna y vuela hasta él.',
       parameters: { type: 'object', properties: { nombre: { type: 'string' } }, required: ['nombre'] } },
+    { name: 'simular_evacuacion', description: 'Simula en el mapa la evacuación a pie desde un colegio o universidad de Cartago ante un sismo (hacia el parque más cercano) o una inundación (lejos de los ríos). Anima el recorrido y devuelve distancia y tiempo. Es una simulación educativa, no un plan oficial.',
+      parameters: { type: 'object', properties: {
+        escenario: { type: 'string', description: 'sismo | inundacion' },
+        institucion: { type: 'string', description: 'Nombre del colegio o universidad de partida; vacío = usar el punto ya elegido' } }, required: ['escenario'] } },
     { name: 'preparar_aviso', description: 'Abre la pestaña Avisos y redacta un comunicado para la comunidad educativa con los datos reales del día, listo para enviar por WhatsApp o correo (el docente revisa y decide si lo envía).',
       parameters: { type: 'object', properties: {
         institucion: { type: 'string', description: 'Nombre del colegio o universidad de Cartago; vacío = todas' },
@@ -154,6 +158,10 @@ const IA = (() => {
       Mapa.setCapa('barrios', true);
       Mapa.map.flyTo({ center: b[0].properties.centro, zoom: 16, pitch: 55, speed: 0.9 });
       return { coincidencias: b.slice(0, 5).map((x) => ({ barrio: x.properties.nombre, comuna: x.properties.comuna })) };
+    },
+    simular_evacuacion: async ({ escenario, institucion }) => {
+      if (institucion && !Evacuacion.origenDesdeInstitucion(institucion)) return { ok: false, error: `No encontré la institución "${institucion}"` };
+      return Evacuacion.simular(escenario === 'inundacion' ? 'inundacion' : 'sismo');
     },
     preparar_aviso: (a) => {
       const r = Avisos.preparar(a, true);
@@ -277,7 +285,7 @@ Reglas:
     volar_a: (a) => `🗺️ Volando a ${a.lugar}`, capas: (a) => `🧭 Capas: ${[...(a.activar || []).map((x) => `+${x}`), ...(a.desactivar || []).map((x) => `−${x}`)].join(' ')}`,
     buscar_sismos: (a) => `📡 Consultando sismos USGS${a.magnitud_min ? ` M≥${a.magnitud_min}` : ''}`, seleccionar_sismo: () => '📍 Seleccionando sismo',
     simular_ondas: () => '🌊 Simulando ondas P y S', consultar_clima: (a) => `🌦️ Clima de ${a.municipio}`, consultar_rio: () => '💧 Caudal del río (GloFAS)',
-    consultar_enso: () => '🌡️ Índice ONI (NOAA)', preparar_aviso: (a) => `📣 Aviso para ${a.audiencia || 'acudientes'}`, info_comuna: (a) => `🏘️ ${a.nombre}`, buscar_barrio: (a) => `🔎 Barrio ${a.nombre}`, laboratorio_energia: (a) => `🧪 Energía de M ${a.magnitud}`,
+    consultar_enso: () => '🌡️ Índice ONI (NOAA)', preparar_aviso: (a) => `📣 Aviso para ${a.audiencia || 'acudientes'}`, simular_evacuacion: (a) => `🚨 Simulacro de ${a.escenario}`, info_comuna: (a) => `🏘️ ${a.nombre}`, buscar_barrio: (a) => `🔎 Barrio ${a.nombre}`, laboratorio_energia: (a) => `🧪 Energía de M ${a.magnitud}`,
   };
 
   async function ejecutar(nombre, args, onAccion) {

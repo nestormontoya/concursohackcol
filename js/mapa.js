@@ -6,6 +6,13 @@ const Mapa = (() => {
   let seleccionado = null; // sismo elegido
   let animOndas = null, animPulso = null, animPlay = null;
   const visibles = new Set(['municipios', 'comunas', 'sismos', 'instituciones']);
+  let capturaClic = null; // callback de un solo uso para el próximo clic en el mapa
+
+  /** Entrega el próximo clic del mapa a `cb(lngLat)` en lugar de abrir fichas. */
+  function capturarClic(cb) {
+    capturaClic = cb;
+    map.getCanvas().style.cursor = 'crosshair';
+  }
 
   const COLORES_COMUNA = ['#2dd4bf', '#a78bfa', '#f472b6', '#fbbf24', '#60a5fa', '#34d399', '#fb923c', '#e879f9', '#22d3ee'];
 
@@ -224,6 +231,8 @@ const Mapa = (() => {
     map.on('mouseleave', 'sismos', () => { map.getCanvas().style.cursor = ''; });
 
     map.on('click', (e) => {
+      // Si otro módulo pidió capturar el siguiente clic (p. ej. elegir origen de evacuación), se le entrega y no se abren fichas.
+      if (capturaClic) { const cb = capturaClic; capturaClic = null; map.getCanvas().style.cursor = ''; return cb(e.lngLat); }
       const capas = ['instituciones', 'sismos', 'equipamientos', 'barrios-relleno', 'comunas-relleno', 'municipios-relleno'].filter((c) => map.getLayer(c) && map.getLayoutProperty(c, 'visibility') !== 'none');
       const f = map.queryRenderedFeatures(e.point, { layers: capas })[0];
       if (!f) return;
@@ -340,6 +349,7 @@ const Mapa = (() => {
     barrios: ['barrios-relleno', 'barrios-linea'],
     perimetro: ['perimetro'], reservas: ['reservas'], equipamientos: ['equipamientos'],
     sismos: ['sismos', 'sismos-pulso'], energia: ['energia'], clima: [], instituciones: ['instituciones'],
+    rios: ['rios'], parques: ['parques'],
   };
 
   function setCapa(nombre, on) {
@@ -396,7 +406,7 @@ const Mapa = (() => {
 
   return {
     crear, agregarCapas, relieve, cambiarBase, setCapa, volarA, filtro, aplicarFiltro, sismosFiltrados,
-    seleccionarSismo, simularOndas, reproducir, marcadoresClima, popup,
+    seleccionarSismo, simularOndas, reproducir, marcadoresClima, popup, capturarClic,
     get seleccionado() { return seleccionado; }, get map() { return map; },
   };
 })();

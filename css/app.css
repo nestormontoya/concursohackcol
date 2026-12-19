@@ -151,6 +151,19 @@ input[type='range'] { width: 100%; accent-color: var(--acento); }
 .archivo { cursor: pointer; }
 .pest { font-size: 12.5px; padding: 9px 4px; }
 
+/* Evacuación */
+.sub { margin: 12px 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--acento); }
+.pasos-seguridad { margin: 6px 0; padding-left: 20px; font-size: 12.5px; line-height: 1.5; color: #e2e8f0; }
+.barra-progreso { height: 6px; background: rgba(255, 255, 255, 0.08); border-radius: 99px; overflow: hidden; margin: 6px 0; }
+.barra-progreso i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--acento), var(--sol)); }
+.resultados b.corto { font-family: Inter, sans-serif; font-size: 12px; line-height: 1.25; }
+.pin-evac { font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 8px; color: #111; box-shadow: 0 3px 12px rgba(0, 0, 0, 0.5); white-space: nowrap; }
+.pin-evac.origen { background: #fbbf24; }
+.pin-evac.destino { background: #4ade80; }
+.caminante { font-size: 30px; filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.7)); }
+#mapa.temblor { animation: temblor 0.12s infinite; }
+@keyframes temblor { 0% { transform: translate(0, 0); } 25% { transform: translate(-6px, 3px); } 50% { transform: translate(5px, -4px); } 75% { transform: translate(-3px, -2px); } 100% { transform: translate(4px, 2px); } }
+
 /* Aviso */
 .aviso { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); padding: 8px 16px; font-size: 11.5px; color: #cbd5e1; z-index: 4; max-width: calc(100% - 720px); text-align: center; border-radius: 12px; }
 .aviso b { color: #fff; }

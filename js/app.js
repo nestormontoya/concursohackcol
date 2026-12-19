@@ -6,7 +6,7 @@ const App = (() => {
 
   const SUGERENCIAS = {
     ciudadano: ['Muéstrame los sismos más fuertes cerca de Cartago', '¿Cómo nos afecta El Niño que estamos viviendo?', 'Llévame a la Universidad del Valle y dime sus riesgos', 'Prepara un aviso para los acudientes sobre el calor'],
-    educativo: ['Simula cómo llegaron a Cartago las ondas del sismo de 1999', 'Explícame la diferencia entre magnitud e intensidad con un sismo real', '¿Cuánta energía liberó el sismo de agosto de 2026?', 'Reto: ¿por qué unos sismos profundos se sienten menos?'],
+    educativo: ['Simula la evacuación del Colegio María Auxiliadora en un sismo', 'Simula cómo llegaron a Cartago las ondas del sismo de 1999', 'Explícame la diferencia entre magnitud e intensidad con un sismo real', '¿Cuánta energía liberó el sismo de agosto de 2026?', 'Reto: ¿por qué unos sismos profundos se sienten menos?'],
     cientifico: ['Compara los sismos superficiales y profundos a menos de 100 km', 'Analiza el ONI de los últimos 3 años', 'Caudal del río: últimos 30 días vs pronóstico', 'Sismos M≥6 desde 1970 ordenados por cercanía'],
     docente: ['Diseña una clase de física de grado 10 con el sismo de 1999', 'Prepara un aviso a los acudientes del Colegio María Auxiliadora para un simulacro', 'Proyecto STEM sobre El Niño y el agua en Cartago', 'Actividad de estadística con los sismos por año'],
   };
@@ -226,6 +226,7 @@ const App = (() => {
     Avisos.conectar();
     Mapa.crear(async () => {
       Mapa.agregarCapas(E);
+      Evacuacion.conectar();
       indicadorSismos();
       Paneles.enso(); Paneles.sismosPorAnio(); Paneles.labEnergia(6);
       const u = Datos.oniActual();

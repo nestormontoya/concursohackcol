@@ -8,6 +8,24 @@ const Datos = (() => {
     vivoSismos: 0, metadatos: {},
   };
 
+  /**
+   * fetch → JSON con reintentos (las redes de eventos suelen cortarse).
+   * @param {string} url
+   * @param {number} intentos  número total de intentos
+   */
+  async function jsonConReintento(url, intentos = 3) {
+    for (let i = 1; ; i++) {
+      try {
+        const r = await fetch(url);
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return await r.json();
+      } catch (e) {
+        if (i >= intentos) throw e;
+        await new Promise((ok) => setTimeout(ok, 1500 * i));
+      }
+    }
+  }
+
   const cargar = (f) => fetch(`data/${f}`).then((r) => {
     if (!r.ok) throw new Error(`${f}: ${r.status}`);
     return r.json();
@@ -20,6 +38,8 @@ const Datos = (() => {
       cargar('equipamientos_colectivos.geojson'), cargar('sismos.geojson'), cargar('oni.json'),
       cargar('instituciones.geojson'),
     ]);
+    const [rios, espacioPublico] = await Promise.all([cargar('rios.geojson'), cargar('espacio_publico.geojson')]);
+    Object.assign(estado, { rios, espacioPublico });
     instituciones.features.forEach((f, i) => {
       f.id = i + 1;
       const com = comunas.features.find((c) => Geo.dentroDe(f.geometry.coordinates, c.geometry));
@@ -70,7 +90,7 @@ const Datos = (() => {
       format: 'geojson', latitude: CARTAGO[1], longitude: CARTAGO[0], maxradiuskm: 200,
       minmagnitude: 4, starttime: new Date(ultimo + 1000).toISOString(),
     });
-    const gj = await fetch(`https://earthquake.usgs.gov/fdsnws/event/1/query?${q}`).then((r) => r.json());
+    const gj = await jsonConReintento(`https://earthquake.usgs.gov/fdsnws/event/1/query?${q}`);
     const ids = new Set(estado.sismos.features.map((f) => f.properties.id));
     let n = 0;
     for (const f of gj.features || []) {
@@ -98,7 +118,7 @@ const Datos = (() => {
       daily: 'temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,uv_index_max',
       past_days: 7, forecast_days: 7, timezone: 'America/Bogota',
     });
-    const r = await fetch(`https://api.open-meteo.com/v1/forecast?${q}`).then((x) => x.json());
+    const r = await jsonConReintento(`https://api.open-meteo.com/v1/forecast?${q}`);
     const arr = Array.isArray(r) ? r : [r];
     estado.clima = {};
     muns.forEach((f, i) => { if (arr[i] && !arr[i].error) estado.clima[f.properties.nombre] = arr[i]; });
@@ -111,7 +131,7 @@ const Datos = (() => {
       latitude: RIO.lat, longitude: RIO.lon,
       daily: 'river_discharge,river_discharge_max,river_discharge_min', past_days: 30, forecast_days: 14,
     });
-    estado.rio = await fetch(`https://flood-api.open-meteo.com/v1/flood?${q}`).then((x) => x.json());
+    estado.rio = await jsonConReintento(`https://flood-api.open-meteo.com/v1/flood?${q}`);
     return estado.rio;
   }
 

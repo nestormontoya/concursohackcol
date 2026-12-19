@@ -11,6 +11,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
 <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
 <link href="css/app.css" rel="stylesheet">
+<link href="css/ui.css" rel="stylesheet">
 </head>
 <body>
 <div id="mapa" aria-label="Mapa interactivo de Cartago y el norte del Valle"></div>
@@ -68,6 +69,7 @@
       <h3>Amenazas y ambiente</h3>
       <label class="capa"><input type="checkbox" data-capa="sismos" checked><i style="--c:#f97316"></i>Epicentros sísmicos <span class="fuente">USGS</span></label>
       <label class="capa"><input type="checkbox" data-capa="energia"><i style="--c:#ef4444"></i>Columnas de energía 3D</label>
+      <label class="capa"><input type="checkbox" data-capa="rios" checked><i style="--c:#38bdf8"></i>Ríos y quebradas <span class="fuente">OSM</span></label>
       <label class="capa"><input type="checkbox" data-capa="clima"><i style="--c:#fde047"></i>Temperatura y lluvia <span class="fuente">Open-Meteo</span></label>
     </div>
     <div class="grupo">
@@ -99,10 +101,11 @@
 <!-- Panel derecho -->
 <aside class="panel der vidrio" id="panelDer">
   <div class="pestanas" role="tablist">
-    <button class="pest activa" data-pest="ia">✨ VIVA IA</button>
-    <button class="pest" data-pest="obs">📈 Observatorio</button>
-    <button class="pest" data-pest="lab">🧪 Lab</button>
-    <button class="pest" data-pest="avisos">📣 Avisos</button>
+    <button class="pest activa" data-pest="ia" title="Asistente VIVA IA">✨ IA</button>
+    <button class="pest" data-pest="obs" title="Observatorio: El Niño, clima, río y sismos">📈 Datos</button>
+    <button class="pest" data-pest="lab" title="Laboratorios de física">🧪 Lab</button>
+    <button class="pest" data-pest="evac" title="Simulación de rutas de evacuación">🚨 Evacuar</button>
+    <button class="pest" data-pest="avisos" title="Avisos a la comunidad educativa">📣 Avisos</button>
     <button class="plegar" data-plegar="panelDer" aria-label="Plegar">–</button>
   </div>
 
@@ -165,6 +168,31 @@
       </div>
       <button class="btn" id="btnOndas">🌊 Simular ondas del sismo elegido</button>
       <p class="nota">Reto: con t<sub>S</sub> − t<sub>P</sub> y las velocidades, despeja la distancia d = (t<sub>S</sub>−t<sub>P</sub>)·V<sub>P</sub>V<sub>S</sub>/(V<sub>P</sub>−V<sub>S</sub>). ¿Coincide con la del mapa?</p>
+    </article>
+  </section>
+
+  <section class="vista" id="vista-evac">
+    <article class="tarjeta">
+      <header><h3>Simulador de evacuación</h3><span class="etq sim">Simulación educativa</span></header>
+      <div class="segmentado" id="evacEscenario">
+        <button data-esc="sismo" class="activo">🌎 Sismo</button>
+        <button data-esc="inundacion">🌊 Inundación</button>
+      </div>
+      <ol class="pasos-seguridad" id="evacPasos"></ol>
+      <h4 class="sub">1. Punto de partida</h4>
+      <label class="campo">Desde un colegio o universidad<select id="evacInst"></select></label>
+      <div class="botones">
+        <button class="btn-fantasma" id="btnEvacMapa">👆 Tocar en el mapa</button>
+        <button class="btn-fantasma" id="btnEvacGPS">📡 Mi ubicación</button>
+      </div>
+      <p class="nota">Partida: <b id="evacOrigen">sin elegir</b></p>
+      <h4 class="sub">2. Simular</h4>
+      <div class="botones">
+        <button class="btn" id="btnEvacuar" disabled>🚨 Iniciar simulacro</button>
+        <button class="btn-fantasma" id="btnEvacLimpiar">🧹 Limpiar</button>
+      </div>
+      <label class="capa"><input type="checkbox" id="chkParques">Ver parques y espacios abiertos (POT)</label>
+      <div id="evacResultado"></div>
     </article>
   </section>
 
@@ -257,6 +285,8 @@
 <script src="js/paneles.js"></script>
 <script src="js/ia.js"></script>
 <script src="js/avisos.js"></script>
+<script src="js/evacuacion.js"></script>
 <script src="js/app.js"></script>
+<script src="js/ui.js"></script>
 </body>
 </html>

@@ -31,6 +31,7 @@ CAPAS_GOB = {
     9: "perimetro_urbano",
     11: "reservas_forestales",
     6: "equipamientos_colectivos",
+    8: "espacio_publico",
 }
 
 MUNICIPIOS = [
@@ -138,6 +139,32 @@ def instituciones():
                                                    "descargado": ahora()}})
 
 
+def rios():
+    """Cauces de ríos y quebradas con nombre alrededor de Cartago (OSM vía Overpass)."""
+    print("OSM ríos y quebradas")
+    consulta = ('[out:json][timeout:60];way["waterway"~"^(river|stream)$"]["name"]'
+                '(4.66,-76.02,4.82,-75.84);out tags geom;')
+    datos = None
+    for espejo in ("https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+                   "https://overpass-api.de/api/interpreter"):
+        try:
+            req = urllib.request.Request(espejo, data=urllib.parse.urlencode({"data": consulta}).encode(),
+                                         headers={**UA, "Accept": "application/json"})
+            with urllib.request.urlopen(req, timeout=90) as r:
+                datos = json.loads(r.read().decode("utf-8"))
+            break
+        except Exception as e:  # noqa: BLE001
+            print(f"  {espejo}: {e}")
+    feats = [{"type": "Feature",
+              "geometry": {"type": "LineString", "coordinates": [[p["lon"], p["lat"]] for p in el["geometry"]]},
+              "properties": {"nombre": el["tags"].get("name"), "tipo": el["tags"].get("waterway")}}
+             for el in (datos or {}).get("elements", []) if el.get("geometry")]
+    print(f"  {len(feats)} tramos")
+    guardar("rios.geojson", {"type": "FeatureCollection", "features": feats,
+                             "metadata": {"fuente": "© OpenStreetMap contributors (ODbL), vía Overpass",
+                                          "descargado": ahora()}})
+
+
 def sismos():
     print("USGS sismos")
     q = urllib.parse.urlencode({
@@ -177,7 +204,7 @@ def oni():
 
 if __name__ == "__main__":
     import sys
-    pasos = {f.__name__: f for f in (capas_gobernacion, sismos, oni, municipios, instituciones)}
+    pasos = {f.__name__: f for f in (capas_gobernacion, sismos, oni, municipios, instituciones, rios)}
     elegidos = [pasos[n] for n in sys.argv[1:] if n in pasos] or list(pasos.values())
     for paso in elegidos:
         try:
