@@ -160,7 +160,7 @@ const IA = (() => {
       const ninas = [...s].sort((a, b) => a.oni - b.oni).filter((x, i, arr) => arr.findIndex((y) => Math.abs(y.anio - x.anio) <= 1) === i).slice(0, 3);
       App.pestanaTemporal('obs');
       return {
-        fuente: Datos.estado.oni.fuente, umbral: '±0.5 °C; intensidad NOAA: débil 0.5–0.9, moderado 1.0–1.4, fuerte 1.5–1.9, muy fuerte ≥2.0',
+        fuente: Datos.estado.oni.fuente, umbral: '±0.5 °C (NOAA); intensidad según convención de uso común, no oficial de la NOAA: débil 0.5–0.9, moderado 1.0–1.4, fuerte 1.5–1.9, muy fuerte ≥2.0. Un episodio requiere 5 trimestres seguidos sobre el umbral',
         actual: { temporada: `${u.temporada} ${u.anio}`, oni: u.oni, clasificacion: `${u.fase} ${u.intensidad}`.trim() },
         ultimas_6: s.slice(-6).map((x) => ({ temporada: `${x.temporada} ${x.anio}`, oni: x.oni })),
         ninos_mas_fuertes: picos.map((x) => ({ temporada: `${x.temporada} ${x.anio}`, oni: x.oni })),

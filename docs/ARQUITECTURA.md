@@ -84,7 +84,7 @@ Para regenerar los datos: `python tools/descargar_datos.py` (todo) o `python too
 | Distancia hipocentral | √(epicentral² + profundidad²) | `Mapa.simularOndas` |
 | Llegada de ondas | t = d / V, con Vp = 6,0 y Vs = 3,5 km/s (medio homogéneo) | `Mapa.simularOndas` |
 | Energía radiada | log₁₀(E/J) ≈ 1,5·Mw + 4,8 | `Geo.energiaJ` |
-| Clasificación ENSO | Umbral NOAA ±0,5 °C; débil, moderado, fuerte (≥1,5), muy fuerte (≥2,0) | `Datos.clasificarOni` |
+| Clasificación ENSO | Umbral NOAA ±0,5 °C; intensidades débil, moderado, fuerte (≥1,5), muy fuerte (≥2,0) por convención de uso común (no oficial de la NOAA) | `Datos.clasificarOni` |
 | Franja de inundación | Distancia fija de 250 m al cauce (geométrica, **no** hidráulica) | `Evacuacion.CONFIG` |
 | Destino en evacuación | Menor tiempo OSRM entre 3 candidatos; en inundación se bonifica la altura (6 s por metro) | `Evacuacion.calcular` |
 

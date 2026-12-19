@@ -154,7 +154,7 @@ const Datos = (() => {
     return estado.rio;
   }
 
-  /** Clasificación NOAA del ONI. */
+  /** Clasificación del ONI: umbral ±0,5 °C de la NOAA; las intensidades (débil…muy fuerte) son una convención de uso común, no oficial de la NOAA. */
   function clasificarOni(v) {
     const a = Math.abs(v);
     if (a < 0.5) return { fase: 'Neutral', intensidad: '', color: '#94a3b8' };
