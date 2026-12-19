@@ -270,6 +270,18 @@ Enseña prevención sísmica y seguridad vial **sin depender del sonido**. Tiene
 | **Sismógrafo** | Usa el acelerómetro del celular (requiere https) o una sacudida simulada. |
 | **Lectura fácil** | Explica un sismo en frases cortas con VIVA IA, o con un texto fijo si no hay clave. |
 
+### Aprender jugando con Sami y Don Óscar
+
+**Sami**, un joven sordo, y **Don Óscar**, rescatista vial con chaleco naranja, acompañan al estudiante en todo el módulo. Son personajes animados originales: respiran, parpadean, saludan, señalan, se agachan durante el sismo y celebran.
+
+- **Historieta «Sami en la vía Cartago–Pereira»** (Lecciones): tiembla mientras Sami viaja en bus. El estudiante decide dónde detenerse y ve la consecuencia: el puente se agrieta, del talud caen rocas o la berma abierta es segura. Don Óscar explica por qué.
+- **Juegos** (30 a 60 s, con puntos, estrellas y niveles): *Detente seguro* (arrastrar el carro a la zona segura), *Arma tu mochila* de emergencia, *Reflejos* (agáchate, cúbrete, sujétate cuando aparece la alerta) y *Memoria* de pictogramas. Los avisos siempre se ven; el sonido es opcional y empieza apagado.
+- **Simulacro:** cronómetro, onda de vibración y tarjetas ilustradas («Bajo un puente vehicular» frente a «Zona abierta y plana»).
+- **Laboratorio geotécnico:** mueva la lluvia y la pendiente de un talud y observe cómo cambia el **factor de seguridad** (modelo de talud infinito): Bajo si es 1,5 o más, Medio entre 1 y 1,5, Alto si es menor que 1. Es una simulación educativa.
+- **Diccionario de emergencias:** palabras clave (sismo, derrumbe, punto seguro, auxilio…) en letra grande, leídas en voz alta y con vibración. El botón **Ver la seña oficial** lleva al INSOR: las señas se aprenden con intérpretes y con la comunidad sorda.
+
+Ilustraciones: Msc. Néstor Fabio Montoya Palacios con Gemini (Google AI Studio).
+
 La alerta también se activa en el **simulacro de evacuación** (casilla de alerta visual, escenario sismo) y con la sacudida simulada del sismógrafo; en esos casos lleva la banda «SIMULACRO».
 
 **Límites importantes**
