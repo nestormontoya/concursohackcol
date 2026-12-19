@@ -85,6 +85,8 @@ if (location.protocol === 'file:') document.addEventListener('DOMContentLoaded',
   <div class="acciones">
     <button id="btnAvisar" class="btn-fantasma btn-avisar" title="Avisar a mi familia: estoy bien, dónde estoy, ubicación en vivo">💬 Avisar</button>
     <button id="btnSenaSegura" class="btn-fantasma btn-ss" title="SeñaSegura: alerta visual, auxilio por pictogramas y seguridad vial para personas sordas" aria-label="SeñaSegura: inclusión para personas sordas">🤟 SeñaSegura</button>
+    <button id="btnAvisos" class="btn-fantasma" title="Centro de avisos: sismos publicados por el SGC y el USGS y avisos del clima" aria-label="Centro de avisos" onclick="CentroAvisos.abrir()">🔔 Avisos</button>
+    <button id="btnRiesgos" class="btn-fantasma" title="Deslizamientos, inundaciones y vendavales: teoría y simulaciones" aria-label="Riesgos: deslizamientos, inundaciones y vendavales" onclick="Riesgos.abrir()">⛰️ Riesgos</button>
     <button id="btnLab3D" class="btn-fantasma" title="Laboratorio 3D: sismos reales bajo Cartago y la Tierra en corte" aria-label="Laboratorio 3D">🧊 3D</button>
     <button id="btnPerfil" class="btn-fantasma" title="Mis lugares y mi familia (se guardan solo en este navegador)">👤 Mi perfil</button>
     <button id="btnInicio" class="btn-fantasma" title="Volver a la vista inicial de Cartago y mostrar los paneles">🏠 Inicio</button>
@@ -403,5 +405,9 @@ if (location.protocol === 'file:') document.addEventListener('DOMContentLoaded',
 <script src="js/ui.js"></script>
 <script src="js/movil.js"></script>
 <script src="js/tutorial-video/cargador.js"></script>
+<script>
+// Distintivo del número de avisos nuevos en el botón 🔔
+addEventListener('cv360:aviso', (e) => { const b = document.getElementById('btnAvisos'); if (b) b.dataset.n = (e.detail && e.detail.nuevos) || ''; });
+</script>
 </body>
 </html>
