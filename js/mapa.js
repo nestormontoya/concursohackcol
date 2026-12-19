@@ -95,6 +95,17 @@ const Mapa = (() => {
     },
   };
   let baseActual = 'satelite';
+  /* Interruptor de tooltips (preferencia guardada en este navegador). */
+  let tooltipsActivos = localStorage.getItem('cv360.tooltips') !== 'no';
+  let cerrarTooltips = () => {};
+  function tooltips(on) {
+    if (on === undefined) return tooltipsActivos;
+    tooltipsActivos = !!on;
+    localStorage.setItem('cv360.tooltips', on ? 'si' : 'no');
+    if (!on) cerrarTooltips();
+    const c = document.getElementById('chkTooltips'); if (c) c.checked = tooltipsActivos;
+    return tooltipsActivos;
+  }
   let estiloVector = null;      // estilo vectorial descargado una sola vez
   let turnoBase = 0;            // evita carreras si se cambia de base muy rápido
 
@@ -143,11 +154,41 @@ const Mapa = (() => {
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right');
     map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right');
     map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: 'Datos: Gobernación del Valle · USGS · NOAA · Open-Meteo/Copernicus · © OpenStreetMap' }), 'bottom-right');
+    arrastreConClicDerecho();
     map.on('load', () => {
       relieve(true);
       onListo(map);
     });
     return map;
+  }
+
+  /**
+   * Clic DERECHO sostenido = arrastrar (mover) el mapa en cualquier dirección.
+   * MapLibre usa por defecto el clic derecho para rotar/inclinar; aquí se
+   * intercepta antes (fase de captura en window) y se mueve con panBy.
+   * Rotar e inclinar siguen disponibles con Ctrl + arrastrar y con la brújula.
+   */
+  function arrastreConClicDerecho() {
+    const cont = map.getCanvasContainer();
+    let ultimo = null;
+    window.addEventListener('mousedown', (e) => {
+      if (e.button !== 2 || e.ctrlKey || !cont.contains(e.target)) return;
+      e.stopPropagation(); e.preventDefault();
+      map.stop();
+      ultimo = [e.clientX, e.clientY];
+      cont.classList.add('arrastrando');
+    }, true);
+    window.addEventListener('mousemove', (e) => {
+      if (!ultimo) return;
+      map.panBy([ultimo[0] - e.clientX, ultimo[1] - e.clientY], { duration: 0 });
+      ultimo = [e.clientX, e.clientY];
+    }, true);
+    window.addEventListener('mouseup', (e) => {
+      if (e.button !== 2 || !ultimo) return;
+      ultimo = null;
+      cont.classList.remove('arrastrando');
+    }, true);
+    cont.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 
   function relieve(on) {
@@ -368,7 +409,7 @@ const Mapa = (() => {
     const nuevoTip = (anchor) => new maplibregl.Popup({ closeButton: false, closeOnClick: false, maxWidth: '300px', offset: 14, className: 'popup-tip', anchor });
     let tip = nuevoTip('top'), tipAnchor = 'top', tipNombre = null;
     map.on('mousemove', 'comunas-relleno', (e) => {
-      if (capturaClic) return;
+      if (capturaClic || !tooltipsActivos) return;
       const anchor = e.point.y < map.getCanvas().clientHeight * 0.55 ? 'top' : 'bottom';
       if (anchor !== tipAnchor) { tip.remove(); tip = nuevoTip(anchor); tipAnchor = anchor; tipNombre = null; }
       const n = e.features[0].properties.nombre;
@@ -384,13 +425,14 @@ const Mapa = (() => {
     // Tooltip de corregimientos (escritorio). En táctil se muestra con el toque (ver clic).
     const tipCorr = new maplibregl.Popup({ closeButton: false, closeOnClick: false, maxWidth: '280px', offset: 12, className: 'popup-tip' });
     map.on('mousemove', 'corregimientos', (e) => {
-      if (capturaClic) return;
+      if (capturaClic || !tooltipsActivos) return;
       const f = E.corregimientos.features.find((x) => x.id === e.features[0].id);
       if (!f) return;
       tipCorr.setLngLat(f.geometry.coordinates).setHTML(Paneles.tooltipCorregimiento(f));
       if (!tipCorr.isOpen()) tipCorr.addTo(map);
     });
     map.on('mouseleave', 'corregimientos', () => tipCorr.remove());
+    cerrarTooltips = () => { tip.remove(); tipNombre = null; tipCorr.remove(); };
     map.on('mouseenter', 'sismos', () => { map.getCanvas().style.cursor = 'pointer'; });
     map.on('mouseleave', 'sismos', () => { map.getCanvas().style.cursor = ''; });
 
@@ -412,7 +454,7 @@ const Mapa = (() => {
         return popup(e.lngLat, `<b>${b.properties.nombre}</b><br>${b.properties.comuna}<br><small>Gobernación del Valle</small>`);
       }
       if (f.layer.id === 'comunas-relleno') {
-        if (!matchMedia('(hover: hover)').matches) popup(e.lngLat, Paneles.tooltipComuna(f.properties.nombre));
+        if (tooltipsActivos && !matchMedia('(hover: hover)').matches) popup(e.lngLat, Paneles.tooltipComuna(f.properties.nombre));
         return App.fichaComuna(f.properties.nombre);
       }
       if (f.layer.id === 'municipios-relleno') return App.fichaMunicipio(E.municipios.features.find((m) => m.id === f.id));
@@ -582,7 +624,7 @@ const Mapa = (() => {
   }
 
   return {
-    crear, agregarCapas, relieve, cambiarBase, baseActual: () => baseActual, setCapa, volarA, filtro, aplicarFiltro, sismosFiltrados,
+    crear, agregarCapas, relieve, cambiarBase, baseActual: () => baseActual, tooltips, setCapa, volarA, filtro, aplicarFiltro, sismosFiltrados,
     seleccionarSismo, simularOndas, reproducir, marcadoresClima, popup, capturarClic,
     get seleccionado() { return seleccionado; }, get map() { return map; },
   };

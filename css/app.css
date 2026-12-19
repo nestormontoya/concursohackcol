@@ -279,3 +279,29 @@ input[type='range'] { width: 100%; accent-color: var(--acento); }
 /* ---- Corregimientos ---- */
 .rotulo.corr { color: #e2e8f0; font-size: 11px; background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(148, 163, 184, 0.5); padding: 1px 6px; border-radius: 6px; text-shadow: none; }
 .rotulo.corr.cartago { color: #ecfccb; border-color: rgba(163, 230, 53, 0.7); }
+
+/* ---- Modelo de movilidad (evacuación) ---- */
+.modelo-evac b { color: #fde68a; }
+.audit-evac { margin: 6px 0; font-size: 12px; }
+.ok-evac { color: #86efac; }
+.formulas-evac { margin: 6px 0 6px 16px; padding: 0; font-size: 11.5px; line-height: 1.5; }
+.formulas-evac li { margin-bottom: 4px; }
+.tabla-evac { width: 100%; border-collapse: collapse; font-size: 11.5px; margin: 8px 0; }
+.tabla-evac th { text-align: left; color: var(--suave); font-weight: 600; border-bottom: 1px solid var(--borde); padding: 4px 3px; }
+.tabla-evac td { padding: 5px 3px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
+.tabla-evac tr.mejor td { background: rgba(52, 211, 153, 0.12); }
+.grafica-evac { background: rgba(255, 255, 255, 0.03); border-radius: 10px; padding: 6px; }
+.fila-hora { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px; margin: 6px 0; }
+.fila-hora select { flex: 1; max-width: 190px; }
+#evacModo { flex-wrap: wrap; }
+
+/* ---- Interruptor (toggle) ---- */
+.interruptor { display: flex; align-items: center; gap: 9px; cursor: pointer; font-size: 13px; padding: 5px 2px; user-select: none; }
+.interruptor input { position: absolute; opacity: 0; width: 0; height: 0; }
+.interruptor .pista { position: relative; width: 36px; height: 20px; border-radius: 99px; background: rgba(148, 163, 184, 0.35); transition: background 0.2s; flex: none; }
+.interruptor .pista::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform 0.2s; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4); }
+.interruptor input:checked + .pista { background: var(--acento); }
+.interruptor input:checked + .pista::after { transform: translateX(16px); }
+.interruptor input:focus-visible + .pista { outline: 2px solid #fff; outline-offset: 2px; }
+
+.maplibregl-canvas-container.arrastrando, .maplibregl-canvas-container.arrastrando canvas { cursor: grabbing !important; }

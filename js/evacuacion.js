@@ -23,7 +23,13 @@
  *       muestra la siguiente indicación, la distancia restante y recalcula
  *       si la persona se sale de la ruta.
  *
- *  DEPENDENCIAS  Geo, Datos, Mapa, App.
+ *    6. MODELO DE MOVILIDAD (módulo Movilidad): tiempos con tráfico BPR,
+ *       densidad peatonal de Weidmann, intersecciones y obstrucciones por
+ *       Monte Carlo (P10/P50/P90), límite legal de velocidad y AUDITORÍA
+ *       DE CONTRAVÍA con los sentidos viales de Cartago (OSM). Moto y carro
+ *       usan el perfil de carro de OSRM, que respeta los sentidos de vía.
+ *
+ *  DEPENDENCIAS  Geo, Datos, Mapa, App, Movilidad, Chart.
  *
  *  SERVICIOS EXTERNOS (sin clave de API)
  *    · Ruteo OSRM de FOSSGIS: https://routing.openstreetmap.de (perfiles foot,
@@ -52,6 +58,8 @@ const Evacuacion = (() => {
     PERFILES: {
       pie: { url: `${OSRM}/routed-foot/route/v1/foot`, icono: '🚶', nombre: 'a pie', google: 'walking' },
       bici: { url: `${OSRM}/routed-bike/route/v1/bike`, icono: '🚲', nombre: 'en bicicleta', google: 'bicycling' },
+      // La moto usa el perfil de carro: mismas normas (sin contravía, sin andenes ni ciclorrutas).
+      moto: { url: `${OSRM}/routed-car/route/v1/driving`, icono: '🏍️', nombre: 'en moto', google: 'driving' },
       carro: { url: `${OSRM}/routed-car/route/v1/driving`, icono: '🚗', nombre: 'en carro', google: 'driving' },
     },
     CANDIDATOS: 3,               // sitios seguros evaluados con ruteo (los más cercanos en línea recta)
@@ -195,7 +203,7 @@ const Evacuacion = (() => {
    * ---------------------------------------------------------------------- */
   /** Devuelve una o más rutas entre a y b ([lon,lat]) para el medio indicado. */
   async function rutas(a, b, modo) {
-    const url = `${CONFIG.PERFILES[modo].url}/${a[0]},${a[1]};${b[0]},${b[1]}?overview=full&geometries=geojson&steps=true&alternatives=true`;
+    const url = `${CONFIG.PERFILES[modo].url}/${a[0]},${a[1]};${b[0]},${b[1]}?overview=full&geometries=geojson&steps=true&alternatives=true&annotations=nodes,distance,speed`;
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), CONFIG.TIEMPO_MAX_RUTA_MS);
     try {
@@ -203,7 +211,8 @@ const Evacuacion = (() => {
       if (!r.ok) throw new Error(`Servicio de rutas: ${r.status}`);
       const j = await r.json();
       if (j.code !== 'Ok' || !j.routes?.length) throw new Error('No se encontró una ruta');
-      return j.routes.map((ruta) => ({ distancia_m: ruta.distance, duracion_s: ruta.duration, coords: ruta.geometry.coordinates, pasos: ruta.legs[0].steps }));
+      // anotacion: nodos OSM, distancia y velocidad de cada tramo (para el modelo y la auditoría de contravía).
+      return j.routes.map((ruta) => ({ distancia_m: ruta.distance, duracion_s: ruta.duration, coords: ruta.geometry.coordinates, pasos: ruta.legs[0].steps, anotacion: ruta.legs[0].annotation }));
     } catch (e) {
       throw e.name === 'AbortError' ? new Error('El servicio de rutas tardó demasiado (revisa la conexión)') : e;
     } finally {
@@ -271,6 +280,7 @@ const Evacuacion = (() => {
       case 'merge': texto = `Incorpórate${por}`; break;
       default: texto = mod === 'straight' ? `Sigue recto${por}` : `Gira ${GIRO[mod] || ''}${por}`;
     }
+    if (paso.mode === 'pushing bike') texto += ' — bájate y camina con la bici (contravía o andén)';
     const icono = m.type === 'arrive' ? '🏁' : m.type === 'depart' ? '🚩' : m.type.includes('roundabout') || m.type === 'rotary' ? '🔄' : FLECHA[mod] || '⬆️';
     return { icono, texto, distancia_m: paso.distance };
   }
@@ -543,6 +553,89 @@ const Evacuacion = (() => {
   }
 
   /** Resumen en el panel: rutas, sitios, avisos, enlaces e indicaciones. */
+  const horaEvento = () => (estado.hora ?? new Date().getHours());
+
+  /** Modelo de movilidad de una ruta (se recalcula si cambia la hora). */
+  function modeloDe(res, r, modo = res.modo) {
+    const clave = `${modo}|${res.escenario}|${horaEvento()}`;
+    r.modelos = r.modelos || {};
+    if (!r.modelos[clave]) r.modelos[clave] = Movilidad.modelar(r, modo, res.escenario, horaEvento());
+    return r.modelos[clave];
+  }
+
+  const fmtRango = (m) => `${Math.round(m.p10 / 60)}–${Math.round(m.p90 / 60)} min`;
+  const HORAS = { 7: '7 a.m. (hora pico)', 12: '12 m.', 18: '6 p.m. (hora pico)', 22: '10 p.m.', 3: '3 a.m.' };
+
+  /** Bloque «Modelo de movilidad» con la auditoría de contravía. */
+  function htmlModelo(res, r) {
+    const m = modeloDe(res, r);
+    const c = m.contravia;
+    const audit = res.modo === 'pie'
+      ? '<span class="ok-evac">🚶 A pie puedes ir en cualquier sentido de la calle (por el andén).</span>'
+      : !c ? '<span class="nota">Auditoría de contravía no disponible.</span>'
+        : c.tramos === 0
+          ? `<span class="ok-evac">✅ Sin contravía: ${c.revisados} tramos revisados contra ${res.modo === 'bici' ? 'los' : 'las'} 561 vías de un solo sentido de Cartago (OSM).</span>`
+          : res.modo === 'bici'
+            ? `<span class="aviso-evac">⚠️ ${Math.round(c.metros)} m en contravía (${c.vias.join(', ')}): en esos tramos bájate y camina con la bici.</span>`
+            : `<span class="aviso-evac">⛔ ${c.tramos} tramo(s) en contravía (${c.vias.join(', ')}). Revisa la ruta.</span>`;
+    return `
+      <h5 class="sub-evac">🧮 Modelo de movilidad <small>(${m.muestras} simulaciones · ${HORAS[m.hora] || `${m.hora} h`})</small></h5>
+      <div class="resultados modelo-evac">
+        <div><small>Tiempo probable (P50)</small><b>${Math.round(m.p50 / 60)} min</b></div>
+        <div><small>Rango P10–P90</small><b>${fmtRango(m)}</b></div>
+        <div><small>Velocidad media</small><b>${Geo.fmtNum(m.v_media_kmh, 1)} km/h</b></div>
+        <div><small>${res.modo === 'pie' ? 'Llegar en ≤ 10 min' : 'Factor de tráfico'}</small><b>${res.modo === 'pie' ? `${Math.round(m.prob_10min * 100)} %` : `×${Geo.fmtNum(m.factor_trafico, 2)}`}</b></div>
+      </div>
+      <p class="audit-evac">${audit}</p>
+      <details class="pasos-evac"><summary>📐 Cómo se calcula</summary>
+        <ul class="formulas-evac">
+          <li><b>A pie</b> (Weidmann, 1993): v(ρ) = 1,34·[1 − e<sup>−1,913(1/ρ − 1/5,4)</sup>] m/s; ρ = personas por m² (${res.escenario === 'sismo' ? '0,3 a 1,8 en salida masiva' : '0,1 a 0,6'}).</li>
+          <li><b>Vehículos</b>: t₀ = Σ dᵢ / min(vᵢ, límite); límite 50 km/h urbano y 30 km/h en zonas escolares y residenciales (Ley 2251 de 2022).</li>
+          <li><b>Tráfico</b> (BPR): t = t₀·(1 + 0,15·x⁴), x = demanda/capacidad de la hora + oleada de la emergencia. Moto 0,6·x y bici 0,4·x (se filtran).</li>
+          <li><b>Caos</b>: demoras en ${m.maniobras} giros (semáforos apagados tras un sismo) y obstrucciones aleatorias tipo Poisson (escombros, carros varados).</li>
+          <li><b>Monte Carlo</b>: ${m.muestras} escenarios; P50 = la mitad llega antes; P90 = 9 de cada 10.</li>
+        </ul>
+        <small>Supuestos didácticos: sin tráfico en vivo y con un perfil de demanda típico, no medido en Cartago.</small>
+      </details>
+      <div class="botones"><button class="btn-fantasma" id="evacComparar">⚖️ Comparar a pie, bici, moto y carro</button></div>
+      <div id="evacComparacion"></div>`;
+  }
+
+  /** Calcula la ruta de los 4 medios al mismo destino y los compara. */
+  async function compararModos(res) {
+    const caja = $('evacComparacion'); if (!caja) return;
+    caja.innerHTML = '<p class="nota">⏳ Calculando las rutas de los 4 medios…</p>';
+    try {
+      const d = res.destino.punto;
+      const [pie, bici, carro] = await Promise.all(['pie', 'bici', 'carro'].map((m) => rutas(res.origen, d, m).then((l) => l[0])));
+      const filas = [['pie', pie], ['bici', bici], ['moto', carro], ['carro', carro]].map(([m, r]) => ({ m, r, mod: modeloDe(res, r, m) }));
+      const mejor = filas.reduce((a, b) => (b.mod.p50 < a.mod.p50 ? b : a));
+      caja.innerHTML = `
+        <table class="tabla-evac">
+          <tr><th>Medio</th><th>Distancia</th><th>P50</th><th>P10–P90</th><th>km/h</th><th>Contravía</th></tr>
+          ${filas.map(({ m, r, mod }) => `<tr class="${mod === mejor.mod ? 'mejor' : ''}"><td>${mod.icono} ${mod.nombre}</td><td>${fmtKm(r.distancia_m)}</td><td><b>${Math.round(mod.p50 / 60)} min</b></td><td>${fmtRango(mod)}</td><td>${Geo.fmtNum(mod.v_media_kmh, 1)}</td><td>${m === 'pie' ? '—' : mod.contravia ? (mod.contravia.tramos ? (m === 'bici' ? `${Math.round(mod.contravia.metros)} m a pie` : '⛔') : '✅ 0') : '?'}</td></tr>`).join('')}
+        </table>
+        <div class="grafica-evac"><canvas id="evacGrafica" height="170"></canvas></div>
+        <p class="nota">La barra va de P10 a P90 (9 de cada 10 simulaciones caen ahí) y el punto es la mediana. ${res.escenario === 'sismo' ? 'Tras un sismo la recomendación oficial es salir <b>a pie</b>: los vehículos bloquean el paso de los organismos de socorro.' : 'En inundación no cruces calles con agua corriendo, en ningún medio.'}</p>`;
+      if (estado.grafica) estado.grafica.destroy();
+      if (window.Chart) {
+        estado.grafica = new Chart($('evacGrafica'), {
+          data: {
+            labels: filas.map((f) => `${f.mod.icono} ${f.mod.nombre}`),
+            datasets: [
+              { type: 'bar', label: 'P10–P90 (min)', data: filas.map((f) => [f.mod.p10 / 60, f.mod.p90 / 60]), backgroundColor: ['#34d399aa', '#60a5faaa', '#fbbf24aa', '#f87171aa'], borderRadius: 6, borderSkipped: false },
+              { type: 'line', label: 'Mediana P50', data: filas.map((f) => f.mod.p50 / 60), showLine: false, pointRadius: 6, pointBackgroundColor: '#fff', pointBorderColor: '#0f172a' },
+            ],
+          },
+          options: { indexAxis: 'y', responsive: true, plugins: { legend: { labels: { color: '#cbd5e1', boxWidth: 12 } } },
+            scales: { x: { title: { display: true, text: 'minutos', color: '#94a3b8' }, ticks: { color: '#94a3b8' }, grid: { color: '#ffffff14' } }, y: { ticks: { color: '#e2e8f0' }, grid: { display: false } } } },
+        });
+      }
+    } catch (e) {
+      caja.innerHTML = `<p class="nota">❌ No se pudo comparar: ${e.message}</p>`;
+    }
+  }
+
   function pintarResultado(res) {
     const esc = ESCENARIOS[res.escenario], perfil = CONFIG.PERFILES[res.modo];
     const r = res.rutas[res.sel];
@@ -551,10 +644,11 @@ const Evacuacion = (() => {
       <div class="resultados">
         <div><small>Destino</small><b class="corto">${res.destino.nombre}</b></div>
         <div><small>Distancia ${perfil.nombre}</small><b>${fmtKm(r.distancia_m)}</b></div>
-        <div><small>Tiempo sin tráfico</small><b>${fmtMin(r.duracion_s)}</b></div>
+        <div><small>Tiempo libre (OSRM)</small><b>${fmtMin(r.duracion_s)}</b></div>
         <div><small>${res.escenario === 'inundacion' ? 'Tu punto está a' : 'Rutas encontradas'}</small><b>${res.escenario === 'inundacion' ? `${Geo.fmtNum(res.origen_dist_rio_m, 0)} m del cauce` : res.rutas.length}</b></div>
       </div>
       ${res.avisos.map((a) => `<p class="aviso-evac">${a}</p>`).join('')}
+      ${htmlModelo(res, r)}
       ${res.rutas.length > 1 ? `<h5 class="sub-evac">Rutas alternativas <small>(toca una o tócala en el mapa)</small></h5>
       <div class="rutas-evac">${res.rutas.map((x, i) => `
         <button data-ruta="${i}" class="${i === res.sel ? 'activo' : ''}"><b>Ruta ${i + 1}</b>${x.etiquetas.map((e) => `<span class="chip-evac">${e}</span>`).join('')}<small>${fmtKm(x.distancia_m)} · ${fmtMin(x.duracion_s)}</small></button>`).join('')}</div>` : ''}
@@ -566,7 +660,7 @@ const Evacuacion = (() => {
         <button class="btn" id="evacRepetir">▶ Simular recorrido</button>
         <button class="btn-fantasma" id="evacEnVivo" title="Sigue tu posición real con el GPS del celular">🧭 Guiarme en vivo</button>
       </div>
-      <p class="nota">🚦 Los tiempos de esta app son <b>sin tráfico</b> (OSRM). Para tráfico en vivo, cierres y la ruta más rápida del momento, abre:</p>
+      <p class="nota">🚦 El modelo estima el tráfico, pero no lo mide en vivo. Para tráfico real, cierres y la ruta más rápida del momento, abre:</p>
       <div class="botones">
         <a class="btn-fantasma" target="_blank" rel="noopener" href="${enlaces.googleMaps(o, d, res.modo, gps)}">🗺️ Google Maps ${gps ? '(navegar)' : ''}</a>
         <a class="btn-fantasma" target="_blank" rel="noopener" href="${enlaces.waze(d)}" title="Waze siempre sale desde donde está tu celular y calcula en carro">🚙 Waze (desde donde estás)</a>
@@ -578,6 +672,7 @@ const Evacuacion = (() => {
       <p class="nota">${esc.icono} Recuerda: ${esc.pasos[2]}${res.modo !== 'pie' && res.escenario === 'sismo' ? ' Tras un sismo, sal primero a pie; el vehículo solo después, si las vías están despejadas.' : ''}</p>
       <p class="fuente-pie">Rutas: OSRM (FOSSGIS) sobre calles de © OpenStreetMap, sin tráfico. Destinos: parques del POT (Gobernación del Valle) e instituciones (OSM); no son puntos de encuentro oficiales.${res.escenario === 'inundacion' ? ` Franja de ${CONFIG.FRANJA_INUNDACION_M} m: simulación geométrica, no el mapa oficial de amenaza.` : ''} Tu ubicación no se guarda ni se envía a la IA.</p>`;
     $('evacRepetir').onclick = () => animarRecorrido(res, progreso);
+    $('evacComparar').onclick = () => compararModos(res);
     $('evacEnVivo').onclick = guiarEnVivo;
     $('evacResultado').querySelectorAll('[data-ruta]').forEach((b) => { b.onclick = () => seleccionarRuta(+b.dataset.ruta); });
     $('evacResultado').querySelectorAll('[data-sitio]').forEach((b) => {
@@ -623,9 +718,12 @@ const Evacuacion = (() => {
   function seleccionarModo(m) {
     estado.modo = CONFIG.PERFILES[m] ? m : 'pie';
     document.querySelectorAll('#evacModo button').forEach((b) => b.classList.toggle('activo', b.dataset.modo === estado.modo));
-    $('evacModoNota').textContent = estado.modo === 'pie'
-      ? 'Recomendado en una emergencia: a pie evitas trancones y llegas a espacios abiertos.'
-      : `Ruta ${CONFIG.PERFILES[estado.modo].nombre}: útil para llegar a un destino que eliges. En emergencia real, no uses vehículo en calles inundadas ni bloquees vías de socorro.`;
+    $('evacModoNota').textContent = {
+      pie: 'Recomendado en una emergencia: a pie evitas trancones y llegas a espacios abiertos. Puedes ir por el andén en cualquier sentido.',
+      bici: 'Bicicleta: respeta el sentido de la vía. Si un tramo va en contravía, la ruta te indica bajarte y caminar con ella.',
+      moto: 'Moto: mismas normas que el carro (Código Nacional de Tránsito): sin contravía, sin andenes ni ciclorrutas. Casco y velocidad ≤ 50 km/h.',
+      carro: 'Carro: la ruta respeta los sentidos viales de Cartago (se audita tramo por tramo). En emergencia no bloquees vías de socorro ni cruces calles inundadas.',
+    }[estado.modo];
   }
 
   /** Limpia rutas, marcadores, animaciones y guía. */
@@ -665,6 +763,7 @@ const Evacuacion = (() => {
         estado.resultado = await calcular(estado.origen, escenario, estado.modo);
       }
       const res = estado.resultado;
+      await Movilidad.cargarSentidos().catch(() => null);
       dibujar(res);
       pintarResultado(res);
       setTimeout(() => animarRecorrido(res, progreso), 1700);
@@ -673,9 +772,10 @@ const Evacuacion = (() => {
         tipo: 'SIMULACIÓN educativa', escenario: ESCENARIOS[escenario].nombre, medio: CONFIG.PERFILES[res.modo].nombre,
         origen: estado.nombreOrigen, destino: res.destino.nombre, tipo_destino: res.destino.tipo,
         distancia_km: +(r.distancia_m / 1000).toFixed(2), tiempo_min_sin_trafico: Math.round(r.duracion_s / 60),
+        modelo_movilidad: (() => { const m = modeloDe(res, r); return { hora: m.hora, tiempo_probable_min: Math.round(m.p50 / 60), rango_p10_p90_min: [Math.round(m.p10 / 60), Math.round(m.p90 / 60)], velocidad_media_kmh: +m.v_media_kmh.toFixed(1), tramos_en_contravia: m.contravia?.tramos ?? null, metodo: 'Monte Carlo con BPR (tráfico), Weidmann (peatones) y límite legal de 50 km/h' }; })(),
         rutas_alternativas: res.rutas.map((x) => ({ km: +(x.distancia_m / 1000).toFixed(2), min: Math.round(x.duracion_s / 60), etiquetas: x.etiquetas })),
         distancia_origen_al_cauce_m: res.origen_dist_rio_m, advertencias: res.avisos,
-        nota: 'Tiempos sin tráfico. En la app hay botones para abrir la ruta en Google Maps o Waze con tráfico en vivo, y para guiarse con el GPS real.',
+        nota: 'tiempo_min_sin_trafico es el de OSRM; modelo_movilidad es la estimación con tráfico y caos. En la app hay botones para abrir la ruta en Google Maps o Waze con tráfico en vivo, y para guiarse con el GPS real.',
         advertencia: 'Destinos no oficiales; franja de inundación hipotética; consultar el plan escolar y municipal de gestión del riesgo.',
       };
     } catch (e) {
@@ -735,6 +835,11 @@ const Evacuacion = (() => {
 
     document.querySelectorAll('#evacEscenario button').forEach((b) => { b.onclick = () => seleccionarEscenario(b.dataset.esc); });
     document.querySelectorAll('#evacModo button').forEach((b) => { b.onclick = () => seleccionarModo(b.dataset.modo); });
+    $('evacHora').onchange = (e) => {
+      estado.hora = e.target.value === '' ? null : +e.target.value;
+      if (estado.resultado) pintarResultado(estado.resultado);   // recalcula el modelo con la nueva hora
+    };
+    Movilidad.cargarSentidos().catch((e) => console.warn('Sentidos viales no disponibles:', e));
     document.querySelectorAll('#evacDestinoModo button').forEach((b) => {
       b.onclick = () => {
         selD.hidden = b.dataset.dest !== 'inst';

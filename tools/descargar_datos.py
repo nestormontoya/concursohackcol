@@ -169,7 +169,8 @@ def _overpass(consulta):
     """Ejecuta una consulta Overpass probando varios espejos."""
     for espejo in ("https://maps.mail.ru/osm/tools/overpass/api/interpreter",
                    "https://overpass-api.de/api/interpreter",
-                   "https://overpass.kumi.systems/api/interpreter"):
+                   "https://overpass.kumi.systems/api/interpreter",
+                   "https://overpass.private.coffee/api/interpreter") * 3:   # 3 vueltas: los espejos se saturan a ratos
         try:
             req = urllib.request.Request(espejo, data=urllib.parse.urlencode({"data": consulta}).encode(),
                                          headers={**UA, "Accept": "application/json"})
@@ -250,6 +251,34 @@ def corregimientos():
                                                     "radio_km": 22, "descargado": ahora()}})
 
 
+def sentidos_viales():
+    """
+    Vías de UN SOLO SENTIDO del área urbana de Cartago (OSM: oneway=yes/-1) y
+    límites de velocidad mapeados (maxspeed). Se guarda, por vía, la lista
+    ORDENADA de nodos OSM: el sentido permitido va del nodo i al nodo i+1
+    (o al revés si oneway=-1). La app compara cada par de nodos consecutivos
+    de una ruta con estas listas para AUDITAR que el vehículo no vaya en contravía.
+    """
+    print("OSM sentidos viales de Cartago")
+    datos = _overpass('[out:json][timeout:90];way["highway"]["oneway"~"^(yes|-1|1|true)$"]'
+                      '(4.70,-75.96,4.79,-75.87);out body;')
+    vias = []
+    for el in datos["elements"]:
+        t = el.get("tags", {})
+        if not el.get("nodes"):
+            continue
+        vias.append({"id": el["id"], "nombre": t.get("name") or t.get("ref") or "vía sin nombre",
+                     "tipo": t.get("highway"), "sentido": -1 if t.get("oneway") == "-1" else 1,
+                     "bici_contraflujo": t.get("oneway:bicycle") == "no" or t.get("cycleway") == "opposite",
+                     "maxspeed": t.get("maxspeed"), "nodos": el["nodes"]})
+    print(f"  {len(vias)} vías de un solo sentido")
+    if not vias:
+        print("  sin datos: se conserva el archivo anterior")
+        return
+    guardar("sentidos_viales.json", {"fuente": "© OpenStreetMap contributors (ODbL), vía Overpass",
+                                     "bbox": [-75.96, 4.70, -75.87, 4.79], "descargado": ahora(), "vias": vias})
+
+
 def sismos():
     print("USGS sismos")
     q = urllib.parse.urlencode({
@@ -289,7 +318,7 @@ def oni():
 
 if __name__ == "__main__":
     import sys
-    pasos = {f.__name__: f for f in (capas_gobernacion, sismos, oni, municipios, instituciones, rios, corregimientos)}
+    pasos = {f.__name__: f for f in (capas_gobernacion, sismos, oni, municipios, instituciones, rios, corregimientos, sentidos_viales)}
     elegidos = [pasos[n] for n in sys.argv[1:] if n in pasos] or list(pasos.values())
     for paso in elegidos:
         try:

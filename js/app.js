@@ -178,6 +178,8 @@ const App = (() => {
       else Mapa.setCapa(i.dataset.capa, i.checked);
     }));
     $('chkRelieve').onchange = (e) => Mapa.relieve(e.target.checked);
+    $('chkTooltips').checked = Mapa.tooltips();
+    $('chkTooltips').onchange = (e) => { Mapa.tooltips(e.target.checked); App.toast(e.target.checked ? '💬 Tooltips activados' : '💬 Tooltips desactivados'); };
     document.querySelectorAll('#baseMapa button').forEach((b) => b.onclick = () => {
       Mapa.cambiarBase(b.dataset.base); // también marca el botón activo en todos los selectores
     });

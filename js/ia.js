@@ -64,7 +64,7 @@ const IA = (() => {
       parameters: { type: 'object', properties: {
         escenario: { type: 'string', description: 'sismo | inundacion' },
         institucion: { type: 'string', description: 'Nombre del colegio o universidad de partida; vacío = usar el punto ya elegido' },
-        modo: { type: 'string', description: 'pie | bici | carro (por defecto pie, lo recomendado en emergencias)' },
+        modo: { type: 'string', description: 'pie | bici | moto | carro (por defecto pie, lo recomendado en emergencias)' },
         destino: { type: 'string', description: 'Nombre de una institución de destino, o «seguro» para el sitio seguro automático; vacío = sin cambios' } }, required: ['escenario'] } },
     { name: 'preparar_aviso', description: 'Abre la pestaña Avisos y redacta un comunicado para la comunidad educativa con los datos reales del día, listo para enviar por WhatsApp o correo (el docente revisa y decide si lo envía).',
       parameters: { type: 'object', properties: {
