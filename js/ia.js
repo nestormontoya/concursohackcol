@@ -227,18 +227,68 @@ Reglas:
     return s;
   };
 
+  /* Parámetros de resiliencia (usados por Gemini, Groq y Mistral). */
+  const ESPERAS_MS = [1500, 4000];      // esperas entre reintentos ante saturación
+  const TIEMPO_MAX_MS = 20000;          // límite por petición antes de pasar al modelo de respaldo
+  // Alias que Google mantiene apuntando siempre a su Flash vigente (sirven para claves nuevas y antiguas).
+  const RESPALDO_GEMINI = ['gemini-flash-latest', 'gemini-flash-lite-latest'];
+  let modelosAnunciados = []; // modelos que la API lista para la clave actual
+  const esPasajero = (status) => status === 429 || status >= 500;
+  const dormir = (ms) => new Promise((ok) => setTimeout(ok, ms));
+
+  /* ------------------------------------------------------------------
+   * Autenticación con Google AI Studio
+   *   Google emite claves de varios formatos: las clásicas «AIza…» y las
+   *   nuevas «AQ.…». Ambas funcionan en el encabezado `x-goog-api-key`
+   *   (verificado el 19-dic-2026; «Authorization: Bearer» responde 401 con
+   *   las «AQ.»). Por seguridad la clave NUNCA va en la URL: así no queda
+   *   en historiales, registros ni capturas de pantalla.
+   * ------------------------------------------------------------------ */
+  const GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta';
+
+  /** fetch a la API de Gemini con la clave en el encabezado. */
+  const fetchGemini = (ruta, clave, opciones = {}) =>
+    fetch(`${GEMINI_URL}/${ruta}`, { ...opciones, headers: { ...(opciones.headers || {}), 'x-goog-api-key': clave } });
+
+  /** Versión numérica de un modelo («gemini-3.5-flash» → 3.5) para ordenar del más nuevo al más antiguo. */
+  const versionModelo = (n) => parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/) || [])[1] || 0);
+  /** Flash de texto estable: excluye vista previa, imagen, voz, audio, etc. */
+  const esFlashEstable = (n) => /^gemini-\d/.test(n) && /flash/.test(n) && !/(image|tts|audio|live|thinking|embedding|exp|preview|8b)/.test(n);
+  /** Orden de preferencia: primero Flash completos, luego «lite»; en cada grupo, el más nuevo. */
+  const ordenFlash = (a, b) => (/lite/.test(a) - /lite/.test(b)) || versionModelo(b) - versionModelo(a) || a.length - b.length;
+
+  /**
+   * Elige el modelo que se adapta a la clave Y responde ahora mismo:
+   * lista los modelos que Google ofrece a esa clave y hace una «carrera»
+   * en paralelo entre los mejores candidatos (ver pasos 1 y 2 abajo).
+   * El ganador se recuerda en memoria para el resto de la sesión. Si más
+   * adelante falla (404 «no disponible para usuarios nuevos» o saturación),
+   * llamarGemini() pasa a los siguientes y a los alias «-latest».
+   */
   async function elegirModeloGemini(clave) {
     if (config().modelo) return config().modelo;
     if (modeloGemini) return modeloGemini;
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key=${encodeURIComponent(clave)}`);
-    if (!r.ok) throw new Error(`Gemini ${r.status}: ${(await r.text()).slice(0, 200)}`);
-    const { models = [] } = await r.json();
-    const ver = (n) => parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/) || [])[1] || 0);
-    const candidatos = models.map((m) => m.name.replace('models/', ''))
-      .filter((n) => /^gemini-\d/.test(n) && /flash/.test(n) && !/(lite|image|tts|audio|live|thinking|embedding|exp|preview|8b)/.test(n));
-    candidatos.sort((a, b) => ver(b) - ver(a) || a.length - b.length);
-    modeloGemini = candidatos[0] || 'gemini-2.5-flash';
-    return modeloGemini;
+    // 1) Listar los modelos que Google ofrece a ESTA clave (valida la clave; ~0,5 s).
+    const r = await fetchGemini('models?pageSize=200', clave, { signal: AbortSignal.timeout(15000) });
+    if (!r.ok) throw new Error(`Gemini ${r.status}: ${(await r.text()).slice(0, 220)}`);
+    modelosAnunciados = ((await r.json()).models || []).map((m) => m.name.replace('models/', ''));
+    // 2) «Carrera»: los 2 Flash completos y los 2 «lite» más nuevos + alias, probados A LA VEZ
+    //    con un mensaje mínimo. Gana el MEJOR CLASIFICADO que responda antes de 10 s.
+    //    (Medido el 19-dic-2026: gemini-3.5-flash saturado > 40 s; 3.1-flash-lite responde en < 1 s.)
+    const flash = modelosAnunciados.filter(esFlashEstable).sort(ordenFlash);
+    const candidatos = [...new Set([
+      ...flash.filter((n) => !/lite/.test(n)).slice(0, 2), ...flash.filter((n) => /lite/.test(n)).slice(0, 2), ...RESPALDO_GEMINI,
+    ])];
+    const prueba = JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'Responde solo: ok' }] }] });
+    const resultados = await Promise.all(candidatos.map((modelo) =>
+      fetchGemini(`models/${encodeURIComponent(modelo)}:generateContent`, clave, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: prueba, signal: AbortSignal.timeout(10000),
+      }).then(async (x) => ({ modelo, ok: x.ok, status: x.status, txt: x.ok ? '' : (await x.text()).slice(0, 200) }))
+        .catch(() => ({ modelo, ok: false, status: 0, txt: 'sin respuesta en 10 s' }))));
+    const ganador = resultados.find((x) => x.ok); // `candidatos` ya va en orden de preferencia
+    if (ganador) { modeloGemini = ganador.modelo; return modeloGemini; }
+    const resumen = resultados.map((x) => `${x.modelo}: ${x.status || '⏱'}`).join(' · ');
+    throw new Error(`Ningún modelo Gemini respondió ahora (${resumen}). Google puede estar saturado: intenta en un minuto o usa Groq.`);
   }
 
   /* ------------------------------------------------------------------
@@ -249,24 +299,21 @@ Reglas:
    *     lista de respaldo (todos gratuitos en Google AI Studio).
    *   · 400/401/403 (clave o petición inválida) NO se reintentan.
    * ------------------------------------------------------------------ */
-  const ESPERAS_MS = [1500, 4000];
-  const TIEMPO_MAX_MS = 25000; // límite por petición antes de pasar al modelo de respaldo
-  const RESPALDO_GEMINI = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.5-flash-lite'];
-  const esPasajero = (status) => status === 429 || status >= 500;
-  const dormir = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
   /**
    * POST a generateContent con reintentos y modelos de respaldo.
    * @returns {Promise<{json: object, modelo: string}>}
    */
   async function llamarGemini(clave, modeloPreferido, cuerpo) {
-    const modelos = [modeloPreferido, ...RESPALDO_GEMINI.filter((m) => m !== modeloPreferido)];
+    // Orden: el preferido → otros Flash anunciados para esta clave → alias «-latest».
+    const otrosFlash = modelosAnunciados.filter(esFlashEstable).sort(ordenFlash);
+    const modelos = [...new Set([modeloPreferido, ...otrosFlash, ...RESPALDO_GEMINI])].slice(0, 5);
     let ultimoError;
     for (const modelo of modelos) {
       for (let intento = 0; intento <= ESPERAS_MS.length; intento++) {
         let r;
         try {
-          r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:generateContent?key=${encodeURIComponent(clave)}`, {
+          r = await fetchGemini(`models/${encodeURIComponent(modelo)}:generateContent`, clave, {
             method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo),
             signal: AbortSignal.timeout(TIEMPO_MAX_MS), // una petición colgada cuenta como saturación pasajera
           });
@@ -274,7 +321,10 @@ Reglas:
           ultimoError = new Error(`Gemini no respondió en ${TIEMPO_MAX_MS / 1000} s (${modelo})`);
           break; // pasar directo al modelo de respaldo
         }
-        if (r.ok) return { json: await r.json(), modelo };
+        if (r.ok) {
+          if (!config().modelo) modeloGemini = modelo; // recordar el que funcionó para los siguientes turnos
+          return { json: await r.json(), modelo };
+        }
         ultimoError = new Error(`Gemini ${r.status}: ${(await r.text()).slice(0, 300)}`);
         if (r.status === 404) break;                 // modelo no disponible para esta clave → siguiente
         if (!esPasajero(r.status)) throw ultimoError; // clave inválida u otra falla definitiva
@@ -404,9 +454,13 @@ Reglas:
 
   async function probar(c) {
     if (c.proveedor === 'gemini' || !c.proveedor) {
+      // La «carrera» de elegirModeloGemini ya envía un mensaje real a cada candidato.
       modeloGemini = null;
-      const m = await elegirModeloGemini(c.clave);
-      return `Conectado a Gemini · modelo ${m}`;
+      if (c.modelo) {
+        const { modelo } = await llamarGemini(c.clave, c.modelo, { contents: [{ role: 'user', parts: [{ text: 'Responde solo: ok' }] }] });
+        return `Conectado a Gemini · modelo ${modelo}`;
+      }
+      return `Conectado a Gemini · modelo ${await elegirModeloGemini(c.clave)}`;
     }
     const p = OPENAI_COMPAT[c.proveedor];
     const r = await fetch(p.url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${c.clave}` }, body: JSON.stringify({ model: c.modelo || p.modelo, messages: [{ role: 'user', content: 'Responde solo: ok' }], max_tokens: 5 }) });
@@ -414,5 +468,5 @@ Reglas:
     return `Conectado a ${c.proveedor} · modelo ${c.modelo || p.modelo}`;
   }
 
-  return { config, guardarConfig, lista, preguntar, probar, redactar, reiniciarModelo: () => { modeloGemini = null; } };
+  return { config, guardarConfig, lista, preguntar, probar, redactar, reiniciarModelo: () => { modeloGemini = null; modelosAnunciados = []; } };
 })();
