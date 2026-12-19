@@ -256,7 +256,353 @@ const ModoCientifico = (() => {
     return { min: Math.min(...v), max: Math.max(...v), media: v.reduce((a, x) => a + x, 0) / v.length, n: v.length };
   }
 
-  const CALC = { haversineKm, claseProf, prepararSismos, resumenSismos, histogramaMag, mcMaxCurvatura, gutenbergRichter, poissonAlMenosUno, catalogoSintetico, aleatorio, faseOni, episodiosOni, puestoOni, regresionCerrada, regresionNormal, estad };
+
+  /* --------------------------------------------------------------------------
+   * 1b. AMPLIACIÓN: inferencia estadística, pronósticos y simulación física
+   *     (todo puro y verificable en Node; ver _calc)
+   * ------------------------------------------------------------------------ */
+  const media = (v) => v.reduce((a, x) => a + x, 0) / v.length;
+  /** Varianza muestral (divide entre n − 1). */
+  function varianza(v) { const m = media(v); return v.reduce((a, x) => a + (x - m) ** 2, 0) / (v.length - 1); }
+  /** Cuantil por interpolación lineal (tipo 7, el de R y numpy). `ord` debe venir ordenado. */
+  function cuantil(ord, p) {
+    const n = ord.length; if (!n) return NaN;
+    const h = (n - 1) * p, i = Math.floor(h);
+    return i + 1 < n ? ord[i] + (h - i) * (ord[i + 1] - ord[i]) : ord[n - 1];
+  }
+  /** Estadística descriptiva completa de un arreglo. */
+  function descriptiva(v0) {
+    const v = v0.filter(Number.isFinite), n = v.length;
+    if (!n) return null;
+    const o = v.slice().sort((a, b) => a - b), m = media(v), s = n > 1 ? Math.sqrt(varianza(v)) : 0;
+    const asim = n > 2 && s > 0 ? v.reduce((a, x) => a + ((x - m) / s) ** 3, 0) * n / ((n - 1) * (n - 2)) : NaN;
+    return { n, media: m, de: s, ee: s / Math.sqrt(n), min: o[0], q1: cuantil(o, 0.25), mediana: cuantil(o, 0.5), q3: cuantil(o, 0.75), max: o[n - 1], asimetria: asim };
+  }
+
+  /** ln Γ(x) por la aproximación de Lanczos (g = 7, 9 coeficientes; error < 1e-13). */
+  function lnGamma(x) {
+    const C = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+    if (x < 0.5) return Math.log(Math.PI / Math.sin(Math.PI * x)) - lnGamma(1 - x);
+    x -= 1;
+    let a = C[0]; const t = x + 7.5;
+    for (let i = 1; i < 9; i++) a += C[i] / (x + i);
+    return 0.5 * Math.log(2 * Math.PI) + (x + 0.5) * Math.log(t) - t + Math.log(a);
+  }
+  /** Gamma incompleta regularizada inferior P(a, x): serie si x < a+1, fracción continua si no (Numerical Recipes §6.2). */
+  function gammaP(a, x) {
+    if (x <= 0) return 0;
+    const gln = lnGamma(a);
+    if (x < a + 1) {
+      let ap = a, sum = 1 / a, del = sum;
+      for (let n = 0; n < 500; n++) { ap += 1; del *= x / ap; sum += del; if (Math.abs(del) < Math.abs(sum) * 1e-15) break; }
+      return sum * Math.exp(-x + a * Math.log(x) - gln);
+    }
+    let b = x + 1 - a, c = 1 / 1e-300, d = 1 / b, h = d;
+    for (let i = 1; i < 500; i++) {
+      const an = -i * (i - a); b += 2;
+      d = an * d + b; if (Math.abs(d) < 1e-300) d = 1e-300;
+      c = b + an / c; if (Math.abs(c) < 1e-300) c = 1e-300;
+      d = 1 / d; const del = d * c; h *= del;
+      if (Math.abs(del - 1) < 1e-15) break;
+    }
+    return 1 - Math.exp(-x + a * Math.log(x) - gln) * h;
+  }
+  /** Cuantil de la distribución Gamma(a, 1) por bisección (60 iteraciones: precisión de máquina). */
+  function cuantilGamma(p, a) {
+    let lo = 0, hi = Math.max(10, a * 3 + 30);
+    while (gammaP(a, hi) < p) hi *= 2;
+    for (let i = 0; i < 100; i++) { const m = (lo + hi) / 2; if (gammaP(a, m) < p) lo = m; else hi = m; }
+    return (lo + hi) / 2;
+  }
+  /** Chi-cuadrado: cuantil y probabilidad de cola superior P(X ≥ x) con k grados de libertad. */
+  const chi2Cuantil = (p, k) => 2 * cuantilGamma(p, k / 2);
+  const chi2Cola = (x, k) => 1 - gammaP(k / 2, x / 2);
+
+  /**
+   * Intervalo de confianza EXACTO para la media de Poisson dado un conteo n
+   * (Garwood, 1936): [χ²(α/2; 2n)/2 ; χ²(1−α/2; 2n+2)/2]. Con n = 0 el límite inferior es 0.
+   * Referencia: n = 10 → [4,795 ; 18,39] al 95 %.
+   */
+  function icPoisson(n, nivel = 0.95) {
+    const a = 1 - nivel;
+    return { n, inf: n === 0 ? 0 : chi2Cuantil(a / 2, 2 * n) / 2, sup: chi2Cuantil(1 - a / 2, 2 * n + 2) / 2 };
+  }
+
+  /**
+   * Pronóstico estadístico de sismicidad (modelo de Poisson con tasa estimada).
+   * n eventos observados en tObs años → λ̂ = n/tObs con IC de Garwood; para una
+   * ventana futura tFut: conteo esperado, intervalo de PREDICCIÓN (binomial
+   * negativa: Poisson con λ incierto, a posteriori Gamma(n+½, tObs) de Jeffreys)
+   * y periodo de retorno 1/λ con su IC (extremos invertidos).
+   */
+  function pronosticoSismico(n, tObs, tFut, nivel = 0.95) {
+    const ic = icPoisson(n, nivel), lam = n / tObs;
+    const r = n + 0.5, q = tObs / (tObs + tFut);           // binomial negativa: P(K=k) = Γ(k+r)/(k!Γ(r)) q^r (1−q)^k
+    const a = (1 - nivel) / 2;
+    let acum = 0, kInf = null, kSup = null;
+    for (let k = 0; k < 100000; k++) {
+      acum += Math.exp(lnGamma(k + r) - lnGamma(k + 1) - lnGamma(r) + r * Math.log(q) + k * Math.log(1 - q));
+      if (kInf === null && acum >= a) kInf = k;
+      if (acum >= 1 - a) { kSup = k; break; }
+    }
+    return {
+      n, tObs, tFut, lam, lamInf: ic.inf / tObs, lamSup: ic.sup / tObs,
+      esperado: lam * tFut, espInf: (ic.inf / tObs) * tFut, espSup: (ic.sup / tObs) * tFut,
+      predInf: kInf, predSup: kSup,
+      pAlMenosUno: 1 - Math.exp(-lam * tFut),                // con λ̂ fijo («plug-in»)
+      pAlMenosUnoPred: 1 - q ** r,                           // integrando la incertidumbre de λ
+      retorno: n ? tObs / n : Infinity, retornoInf: ic.sup ? tObs / ic.sup : Infinity, retornoSup: ic.inf ? tObs / ic.inf : Infinity,
+    };
+  }
+
+  /**
+   * Desagrupamiento de réplicas con las ventanas de Gardner y Knopoff (1974),
+   * en la forma ajustada que citan van Stiphout et al. (2012):
+   *   L(M) = 10^(0,1238·M + 0,983) km ;  T(M) = 10^(0,032·M + 2,7389) d si M ≥ 6,5, si no 10^(0,5409·M − 0,547) d.
+   * Del mayor al menor, cada sismo principal marca como réplicas los menores que
+   * ocurren DESPUÉS dentro de su ventana. Devuelve los sismos principales.
+   */
+  function desagrupar(S) {
+    const orden = S.map((s, i) => i).sort((i, j) => S[j].mag - S[i].mag || S[i].tiempo - S[j].tiempo);
+    const replica = new Uint8Array(S.length);
+    for (const i of orden) {
+      if (replica[i]) continue;
+      const s = S[i], L = 10 ** (0.1238 * s.mag + 0.983), T = (s.mag >= 6.5 ? 10 ** (0.032 * s.mag + 2.7389) : 10 ** (0.5409 * s.mag - 0.547)) * 864e5;
+      for (let j = 0; j < S.length; j++) {
+        if (j === i || replica[j]) continue;
+        const o = S[j], dt = o.tiempo - s.tiempo;
+        if (dt >= 0 && dt <= T && o.mag <= s.mag && haversineKm([s.lon, s.lat], [o.lon, o.lat]) <= L) replica[j] = 1;
+      }
+    }
+    return S.filter((s, i) => !replica[i]);
+  }
+
+  /** b de Aki con Mc fijo (décimas enteras) para un arreglo de magnitudes en décimas. */
+  function bAki(decs, mcDec, dM = 0.1) {
+    const v = decs.filter((d) => d >= mcDec);
+    if (v.length < 2) return NaN;
+    return LOG10E / (v.reduce((a, d) => a + d / 10, 0) / v.length - (mcDec / 10 - dM / 2));
+  }
+
+  /** Bootstrap no paramétrico: B remuestras con reemplazo y semilla fija → distribución, IC percentil y error estándar. */
+  function bootstrap(v, estadistico, B = 1000, semilla = 11, nivel = 0.95) {
+    const r = aleatorio(semilla), n = v.length, res = [], tmp = new Array(n);
+    for (let b = 0; b < B; b++) {
+      for (let i = 0; i < n; i++) tmp[i] = v[Math.floor(r() * n)];
+      const e = estadistico(tmp);
+      if (Number.isFinite(e)) res.push(e);
+    }
+    res.sort((a, b) => a - b);
+    const a = (1 - nivel) / 2;
+    return { valores: res, inf: cuantil(res, a), sup: cuantil(res, 1 - a), ee: Math.sqrt(varianza(res)), media: media(res), original: estadistico(v) };
+  }
+
+  /** Prueba de permutación (dos colas) para la diferencia de medias entre dos grupos. p = (k+1)/(B+1). */
+  function permutacion(a, b, B = 5000, semilla = 5) {
+    const obs = media(a) - media(b), todo = a.concat(b), n = todo.length, na = a.length, r = aleatorio(semilla), x = todo.slice();
+    let k = 0;
+    for (let i = 0; i < B; i++) {
+      for (let j = n - 1; j > 0; j--) { const u = Math.floor(r() * (j + 1)); [x[j], x[u]] = [x[u], x[j]]; }   // Fisher-Yates
+      let sa = 0; for (let j = 0; j < na; j++) sa += x[j];
+      const d = sa / na - (todo.reduce((s, v) => s + v, 0) - sa) / (n - na);
+      if (Math.abs(d) >= Math.abs(obs) - 1e-12) k++;
+    }
+    return { diferencia: obs, p: (k + 1) / (B + 1), B };
+  }
+
+  /** Prueba χ² de bondad de ajuste: conteos observados contra proporciones esperadas (p. ej., años de cada fase). */
+  function chi2Bondad(obs, pesos) {
+    const N = obs.reduce((a, v) => a + v, 0), W = pesos.reduce((a, v) => a + v, 0);
+    const esp = pesos.map((w) => (N * w) / W);
+    const x2 = obs.reduce((a, o, i) => a + (o - esp[i]) ** 2 / esp[i], 0), gl = obs.length - 1;
+    return { x2, gl, p: chi2Cola(x2, gl), esperados: esp };
+  }
+
+  /** Función de supervivencia de Kolmogorov Q(λ) = 2 Σ (−1)^(k−1) e^(−2k²λ²). */
+  function qKS(l) {
+    if (l < 0.2) return 1;
+    let s = 0;
+    for (let k = 1; k <= 100; k++) { const t = 2 * (k % 2 ? 1 : -1) * Math.exp(-2 * k * k * l * l); s += t; if (Math.abs(t) < 1e-12) break; }
+    return Math.max(0, Math.min(1, s));
+  }
+  /** Estadístico D de Kolmogorov-Smirnov contra una exponencial de tasa λ. */
+  function dKSExp(ord, lam) {
+    const n = ord.length; let D = 0;
+    for (let i = 0; i < n; i++) { const F = 1 - Math.exp(-lam * ord[i]); D = Math.max(D, (i + 1) / n - F, F - i / n); }
+    return D;
+  }
+  /**
+   * ¿Los tiempos entre sismos son exponenciales (proceso de Poisson)? KS con λ = 1/media.
+   * Como λ se estima con la MISMA muestra, el p-valor asintótico es optimista; se da
+   * además un p-valor por bootstrap paramétrico (tipo Lilliefors) con semilla fija.
+   */
+  function ksExponencial(intervalos, { B = 400, semilla = 3 } = {}) {
+    const ord = intervalos.filter((x) => x > 0).sort((a, b) => a - b), n = ord.length;
+    if (n < 5) return null;
+    const lam = n / ord.reduce((a, v) => a + v, 0), D = dKSExp(ord, lam), rn = Math.sqrt(n);
+    const pAsint = qKS((rn + 0.12 + 0.11 / rn) * D);
+    const r = aleatorio(semilla); let k = 0;
+    for (let b = 0; b < B; b++) {
+      const sim = Array.from({ length: n }, () => -Math.log(1 - r())).sort((x, y) => x - y);
+      if (dKSExp(sim, n / sim.reduce((a, v) => a + v, 0)) >= D) k++;
+    }
+    const m = 1 / lam, de = Math.sqrt(varianza(ord));
+    return { n, lam, media: m, cv: de / m, D, pAsint, pBoot: (k + 1) / (B + 1), B, ord };
+  }
+
+  /** Resuelve A·x = b por eliminación gaussiana con pivoteo parcial (A pequeña). */
+  function resolverLineal(A0, b0) {
+    const n = b0.length, A = A0.map((f, i) => [...f, b0[i]]);
+    for (let c = 0; c < n; c++) {
+      let piv = c; for (let f = c + 1; f < n; f++) if (Math.abs(A[f][c]) > Math.abs(A[piv][c])) piv = f;
+      [A[c], A[piv]] = [A[piv], A[c]];
+      for (let f = c + 1; f < n; f++) { const k = A[f][c] / A[c][c]; for (let j = c; j <= n; j++) A[f][j] -= k * A[c][j]; }
+    }
+    const x = new Array(n).fill(0);
+    for (let f = n - 1; f >= 0; f--) { let s = A[f][n]; for (let j = f + 1; j < n; j++) s -= A[f][j] * x[j]; x[f] = s / A[f][f]; }
+    return x;
+  }
+
+  /**
+   * Modelo AUTORREGRESIVO AR(p) con intercepto por MÍNIMOS CUADRADOS:
+   *   x_t = c + φ₁x_{t−1} + … + φ_p x_{t−p} + ε_t ,  ε_t ~ N(0, σ²)
+   * Ecuaciones normales (XᵀX)β = Xᵀy. σ² = SSE/(m − p − 1). AIC = m·ln(SSE/m) + 2(p+1).
+   */
+  function ajusteAR(x, p) {
+    const m = x.length - p, k = p + 1;
+    const XtX = Array.from({ length: k }, () => new Array(k).fill(0)), Xty = new Array(k).fill(0);
+    for (let t = p; t < x.length; t++) {
+      const fila = [1]; for (let i = 1; i <= p; i++) fila.push(x[t - i]);
+      for (let i = 0; i < k; i++) { Xty[i] += fila[i] * x[t]; for (let j = 0; j < k; j++) XtX[i][j] += fila[i] * fila[j]; }
+    }
+    const beta = resolverLineal(XtX, Xty), c = beta[0], phi = beta.slice(1);
+    let sse = 0; const resid = [];
+    for (let t = p; t < x.length; t++) { let f = c; for (let i = 1; i <= p; i++) f += phi[i - 1] * x[t - i]; resid.push(x[t] - f); sse += (x[t] - f) ** 2; }
+    return { p, c, phi, sigma: Math.sqrt(sse / (m - k)), sse, m, aic: m * Math.log(sse / m) + 2 * k, resid, mu: c / (1 - phi.reduce((a, v) => a + v, 0)) };
+  }
+  /** Segundo método: ecuaciones de Yule-Walker con la recursión de Levinson-Durbin (autocovarianzas sesgadas). */
+  function yuleWalker(x, p) {
+    const n = x.length, mu = media(x), g = [];
+    for (let k = 0; k <= p; k++) { let s = 0; for (let t = k; t < n; t++) s += (x[t] - mu) * (x[t - k] - mu); g.push(s / n); }
+    let phi = [], v = g[0];
+    for (let k = 1; k <= p; k++) {
+      let num = g[k]; for (let j = 1; j < k; j++) num -= phi[j - 1] * g[k - j];
+      const kk = num / v, nuevo = phi.map((f, j) => f - kk * phi[k - 2 - j]);
+      nuevo.push(kk); phi = nuevo; v *= 1 - kk * kk;
+    }
+    return { phi, sigma: Math.sqrt(v), mu, c: mu * (1 - phi.reduce((a, b) => a + b, 0)) };
+  }
+  /** Pesos ψ_j de la representación MA(∞): ψ₀ = 1, ψ_j = Σ φ_i ψ_{j−i}. */
+  function pesosPsi(phi, h) {
+    const psi = [1];
+    for (let j = 1; j < h; j++) { let s = 0; for (let i = 1; i <= Math.min(j, phi.length); i++) s += phi[i - 1] * psi[j - i]; psi.push(s); }
+    return psi;
+  }
+  /** Pronóstico AR h pasos con banda de predicción: σ_h² = σ²·Σ_{j<h} ψ_j² (crece con el horizonte). */
+  function pronosticarAR(mod, hist, H, z = 1.96) {
+    const y = hist.slice(), psi = pesosPsi(mod.phi, H), out = [];
+    let acum = 0;
+    for (let h = 1; h <= H; h++) {
+      let f = mod.c; for (let i = 1; i <= mod.p; i++) f += mod.phi[i - 1] * y[y.length - i];
+      y.push(f); acum += psi[h - 1] ** 2;
+      const sd = mod.sigma * Math.sqrt(acum);
+      out.push({ h, media: f, sd, inf: f - z * sd, sup: f + z * sd });
+    }
+    return out;
+  }
+  /**
+   * Verificación retrospectiva (hindcast): el modelo se ajusta SOLO con x[0..corte−1]
+   * y se pronostica desde cada origen posterior; se compara con la persistencia
+   * (x̂_{t+h} = x_t) y la climatología (media del entrenamiento). RMSE por horizonte.
+   */
+  function hindcastAR(x, p, corte, H = 6) {
+    const mod = ajusteAR(x.slice(0, corte), p), clim = media(x.slice(0, corte));
+    const e = { ar: Array(H).fill(0), per: Array(H).fill(0), clim: Array(H).fill(0), n: Array(H).fill(0) };
+    for (let o = corte - 1; o < x.length - 1; o++) {
+      const f = pronosticarAR(mod, x.slice(Math.max(0, o + 1 - p), o + 1), H);
+      for (let h = 1; h <= H && o + h < x.length; h++) {
+        const real = x[o + h];
+        e.ar[h - 1] += (f[h - 1].media - real) ** 2; e.per[h - 1] += (x[o] - real) ** 2; e.clim[h - 1] += (clim - real) ** 2; e.n[h - 1]++;
+      }
+    }
+    const rmse = (k) => e[k].map((s, i) => Math.sqrt(s / e.n[i]));
+    return { mod, rmseAR: rmse('ar'), rmsePer: rmse('per'), rmseClim: rmse('clim'), n: e.n };
+  }
+
+  /**
+   * Modelo armónico de la lluvia mensual (ciclo anual + semianual) por mínimos cuadrados:
+   *   P(m) = a₀ + a₁cos ωm + b₁sen ωm + a₂cos 2ωm + b₂sen 2ωm ,  ω = 2π/12, m = 0,5…11,5 (centro del mes).
+   */
+  function armonicoMensual(v) {
+    const w = (2 * Math.PI) / 12, base = (m) => [1, Math.cos(w * m), Math.sin(w * m), Math.cos(2 * w * m), Math.sin(2 * w * m)];
+    const A = Array.from({ length: 5 }, () => new Array(5).fill(0)), y = new Array(5).fill(0);
+    v.forEach((val, i) => { const f = base(i + 0.5); for (let a = 0; a < 5; a++) { y[a] += f[a] * val; for (let b = 0; b < 5; b++) A[a][b] += f[a] * f[b]; } });
+    const c = resolverLineal(A, y), f = (m) => base(m).reduce((s, b, i) => s + b * c[i], 0);
+    const mv = media(v), sst = v.reduce((s, x) => s + (x - mv) ** 2, 0), sse = v.reduce((s, x, i) => s + (x - f(i + 0.5)) ** 2, 0);
+    return { coef: c, f, r2: 1 - sse / sst, rmse: Math.sqrt(sse / v.length) };
+  }
+
+  /**
+   * Oscilador de UN grado de libertad (edificio sobre el suelo) excitado por la base:
+   *   ü + 2ζω_n u̇ + ω_n² u = −a_g(t)
+   * u = desplazamiento RELATIVO del techo. Integración de Newmark, aceleración media
+   * (γ = ½, β = ¼: incondicionalmente estable), paso fijo dt.
+   * Devuelve un «paso» con estado { u, v, a } para animar en tiempo real.
+   */
+  function osciladorNewmark(Tn, zeta, dt = 0.005) {
+    const wn = (2 * Math.PI) / Tn, k = wn * wn, c = 2 * zeta * wn, g = 0.5, b = 0.25;
+    const kEf = k + g / (b * dt) * c + 1 / (b * dt * dt);
+    const est = { u: 0, v: 0, a: 0, t: 0 };
+    return {
+      est, dt, wn,
+      paso(ag) {                       // ag = aceleración del suelo en t + dt (m/s²)
+        const { u, v, a } = est;
+        const p = -ag + (u / (b * dt * dt) + v / (b * dt) + (1 / (2 * b) - 1) * a) + c * (g * u / (b * dt) + (g / b - 1) * v + dt * (g / (2 * b) - 1) * a);
+        const un = p / kEf;
+        const an = (un - u) / (b * dt * dt) - v / (b * dt) - (1 / (2 * b) - 1) * a;
+        const vn = v + dt * ((1 - g) * a + g * an);
+        est.u = un; est.v = vn; est.a = an; est.t += dt;
+        return est;
+      },
+    };
+  }
+  /** Factor de amplificación dinámica del desplazamiento relativo: R_d = 1/√((1−r²)² + (2ζr)²), r = ω/ω_n. */
+  const amplificacion = (r, zeta) => 1 / Math.sqrt((1 - r * r) ** 2 + (2 * zeta * r) ** 2);
+  /**
+   * Acelerograma SINTÉTICO (no es un registro real): ruido blanco filtrado por un
+   * filtro de Kanai-Tajimi discreto (ω_g, ζ_g) con envolvente de Amin y Ang.
+   * Semilla fija → siempre el mismo «sismo» de ejemplo. Escalado a la aceleración pico pga (m/s²).
+   */
+  function acelerogramaSintetico({ dur = 20, dt = 0.005, Tg = 0.4, zg = 0.6, pga = 2, semilla = 21 } = {}) {
+    const r = aleatorio(semilla), n = Math.round(dur / dt), wg = (2 * Math.PI) / Tg, out = new Float64Array(n);
+    let x = 0, v = 0;
+    for (let i = 0; i < n; i++) {
+      const t = i * dt, w = Math.sqrt(-2 * Math.log(r() || 1e-12)) * Math.cos(2 * Math.PI * r()) / Math.sqrt(dt);
+      const acc = -2 * zg * wg * v - wg * wg * x - w; v += acc * dt; x += v * dt;   // Euler semi-implícito del filtro
+      const env = t < 2 ? (t / 2) ** 2 : t < 8 ? 1 : Math.exp(-0.35 * (t - 8));
+      out[i] = (-2 * zg * wg * v - wg * wg * x) * env;
+    }
+    let mx = 0; for (let i = 0; i < n; i++) mx = Math.max(mx, Math.abs(out[i]));
+    for (let i = 0; i < n; i++) out[i] *= pga / mx;
+    return { ag: out, dt, dur };
+  }
+  /** Espectro de respuesta: Sa(T) = ω_n²·máx|u| (pseudoaceleración) para cada periodo T. */
+  function espectroRespuesta(ag, dt, periodos, zeta) {
+    return periodos.map((T) => {
+      const o = osciladorNewmark(T, zeta, dt); let mx = 0;
+      for (let i = 0; i < ag.length; i++) { o.paso(ag[i]); mx = Math.max(mx, Math.abs(o.est.u)); }
+      return { T, sd: mx, sa: o.wn * o.wn * mx };
+    });
+  }
+
+  /** CSV (RFC 4180): comillas dobles si hay coma, comilla o salto de línea; las comillas se duplican. */
+  function aCSV(columnas, filas) {
+    const celda = (v) => { const s = v === null || v === undefined ? '' : String(v); return /[",\n\r;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+    return [columnas.map((c) => celda(c.titulo)).join(','), ...filas.map((f) => columnas.map((c) => celda(c.valor(f))).join(','))].join('\r\n');
+  }
+
+  const CALC = { haversineKm, claseProf, prepararSismos, resumenSismos, histogramaMag, mcMaxCurvatura, gutenbergRichter, poissonAlMenosUno, catalogoSintetico, aleatorio, faseOni, episodiosOni, puestoOni, regresionCerrada, regresionNormal, estad,
+    media, varianza, cuantil, descriptiva, lnGamma, gammaP, cuantilGamma, chi2Cuantil, chi2Cola, icPoisson, pronosticoSismico, desagrupar, bAki, bootstrap, permutacion, chi2Bondad, qKS, dKSExp, ksExponencial, resolverLineal, ajusteAR, yuleWalker, pesosPsi, pronosticarAR, hindcastAR, armonicoMensual, osciladorNewmark, amplificacion, acelerogramaSintetico, espectroRespuesta, aCSV };
 
   /* ==========================================================================
    * 2. UTILIDADES (formato, etiquetas de naturaleza del dato, lienzos)

@@ -249,7 +249,190 @@ const ModoDocente = (() => {
     return out;
   }
 
-  const PURAS = { esc, redondear1, NIVELES, desempenoDe, notaRubrica, limitarNota, fmtCrono, fmtMinSeg, parseTiempo, estadisticasSimulacro, nivelCalor, nivelUV, nivelLluvia, nivelOni, nivelSismos, peorNivel, maxDato, nivelGeneral, leerCondiciones, recomendaciones, temaAviso, picosOni };
+  /* ---- Generador de actividades: azar reproducible ---- */
+
+  /** Generador pseudoaleatorio con semilla (mulberry32): la misma semilla da el mismo taller y la misma clave. */
+  function azar(semilla) {
+    let a = (semilla >>> 0) || 1;
+    return () => {
+      a = (a + 0x6D2B79F5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  /** Baraja (Fisher-Yates) una copia del arreglo con el generador dado. */
+  function barajar(arr, rnd) {
+    const a = [...arr];
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+    return a;
+  }
+  /** Palabra para la cuadrícula: MAYÚSCULAS, sin tildes ni espacios, pero la Ñ se conserva (Ñ ≠ N). */
+  function normalizarPalabra(p) {
+    return String(p || '').toUpperCase().replace(/Ñ/g, '\u0001').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\u0001/g, 'Ñ').replace(/[^A-ZÑ]/g, '');
+  }
+
+  /**
+   * Temas del generador y de las guías → temas del banco de preguntas (js/banco-preguntas.js).
+   * El banco no tiene un tema «vientos»: sus preguntas de presión, viento y brisas están en «clima».
+   */
+  const TEMAS_ACT = [
+    { id: 'sismos', nombre: 'Sismos', icono: '🌎', banco: ['sismos'] },
+    { id: 'placas', nombre: 'Placas tectónicas', icono: '🧩', banco: ['tectonica'] },
+    { id: 'vientos', nombre: 'Vientos y presión', icono: '🌬️', banco: ['clima'] },
+    { id: 'lluvias', nombre: 'Lluvias y ciclo del agua', icono: '🌧️', banco: ['agua', 'clima'] },
+    { id: 'climas', nombre: 'Climas, El Niño y La Niña', icono: '🌡️', banco: ['clima', 'enso'] },
+    { id: 'riesgo', nombre: 'Gestión del riesgo', icono: '🚨', banco: ['riesgo'] },
+    { id: 'todos', nombre: 'Todos los temas', icono: '🌐', banco: null },
+  ];
+  const temaAct = (id) => TEMAS_ACT.find((t) => t.id === id) || TEMAS_ACT[0];
+
+  /** Preguntas del banco que cumplen tema y nivel ('mixto' = todos los niveles). */
+  function filtrarPreguntas(preguntas, temaId, nivel) {
+    const t = temaAct(temaId);
+    return (preguntas || []).filter((q) => (!t.banco || t.banco.includes(q.tema)) && (nivel === 'mixto' || q.nivel === Number(nivel)));
+  }
+
+  /**
+   * Taller imprimible: n preguntas sin repetir, con las opciones barajadas y la
+   * clave ajustada. Si el nivel pedido no alcanza, completa con otros niveles
+   * del mismo tema y lo avisa (ampliado = true). Nunca inventa preguntas.
+   */
+  function generarTaller(preguntas, temaId, nivel, n, semilla) {
+    const rnd = azar(semilla);
+    const exactas = barajar(filtrarPreguntas(preguntas, temaId, nivel), rnd);
+    let elegidas = exactas.slice(0, n), ampliado = false;
+    if (elegidas.length < n && nivel !== 'mixto') {
+      const ids = new Set(elegidas.map((q) => q.id));
+      const extra = barajar(filtrarPreguntas(preguntas, temaId, 'mixto').filter((q) => !ids.has(q.id)), rnd);
+      if (extra.length) { elegidas = elegidas.concat(extra.slice(0, n - elegidas.length)); ampliado = true; }
+    }
+    const items = elegidas.map((q) => {
+      const orden = barajar(q.opciones.map((_, i) => i), rnd);
+      return { ...q, opciones: orden.map((i) => q.opciones[i]), correcta: orden.indexOf(q.correcta) };
+    });
+    return { items, ampliado, disponibles: exactas.length, semilla };
+  }
+
+  /** Direcciones de la sopa de letras según el nivel (1: → ↓ · 2: + diagonales · 3: + al revés). */
+  const DIRS = {
+    1: [[0, 1], [1, 0]],
+    2: [[0, 1], [1, 0], [1, 1], [-1, 1]],
+    3: [[0, 1], [1, 0], [1, 1], [-1, 1], [0, -1], [-1, 0], [-1, -1], [1, -1]],
+  };
+  /**
+   * Sopa de letras. palabras: [{palabra, pista}]. Devuelve { tam, grid (filas de letras),
+   * puestas: [{palabra, original, pista, f, c, df, dc}] }. Reproducible con la semilla.
+   */
+  function generarSopa(palabras, tam, nivel, semilla) {
+    const rnd = azar(semilla), dirs = DIRS[nivel] || DIRS[2];
+    const grid = Array.from({ length: tam }, () => Array(tam).fill(''));
+    const puestas = [];
+    const lista = barajar(palabras, rnd).map((p) => ({ ...p, norm: normalizarPalabra(p.palabra) })).filter((p) => p.norm.length >= 3 && p.norm.length <= tam);
+    for (const p of lista) {
+      if (puestas.length >= 10) break;
+      let ok = false;
+      for (let intento = 0; intento < 300 && !ok; intento++) {
+        const [df, dc] = dirs[Math.floor(rnd() * dirs.length)];
+        const f = Math.floor(rnd() * tam), c = Math.floor(rnd() * tam), L = p.norm.length;
+        const ff = f + df * (L - 1), cf = c + dc * (L - 1);
+        if (ff < 0 || ff >= tam || cf < 0 || cf >= tam) continue;
+        let cabe = true;
+        for (let k = 0; k < L && cabe; k++) { const x = grid[f + df * k][c + dc * k]; if (x && x !== p.norm[k]) cabe = false; }
+        if (!cabe) continue;
+        for (let k = 0; k < L; k++) grid[f + df * k][c + dc * k] = p.norm[k];
+        puestas.push({ palabra: p.norm, original: p.palabra, pista: p.pista, f, c, df, dc });
+        ok = true;
+      }
+    }
+    const ABC = 'ABCDEFGHIJKLMNÑOPQRSTUVWXYZ';
+    const llenas = grid.map((fila) => fila.map((x) => x || ABC[Math.floor(rnd() * ABC.length)]));
+    return { tam, grid: llenas, puestas };
+  }
+
+  /**
+   * Crucigrama sencillo por cruces (voraz): cada palabra nueva debe cruzar una ya puesta
+   * en una letra igual, sin tocar otras palabras de lado. Devuelve celdas en coordenadas
+   * normalizadas (desde 0), números y pistas horizontales y verticales.
+   */
+  function generarCrucigrama(palabras, maxPal, semilla) {
+    const rnd = azar(semilla);
+    const lista = barajar(palabras, rnd).map((p) => ({ ...p, norm: normalizarPalabra(p.palabra) })).filter((p) => p.norm.length >= 3 && p.norm.length <= 14)
+      .sort((a, b) => b.norm.length - a.norm.length);
+    const celdas = new Map();                 // "f,c" → letra
+    const puestas = [];
+    const k = (f, c) => `${f},${c}`;
+    const libre = (f, c) => !celdas.has(k(f, c));
+    function puede(p, f, c, hor) {
+      const L = p.length, df = hor ? 0 : 1, dc = hor ? 1 : 0;
+      if (!libre(f - df, c - dc) || !libre(f + df * L, c + dc * L)) return false;   // no se pega a otra por los extremos
+      let cruces = 0;
+      for (let i = 0; i < L; i++) {
+        const ff = f + df * i, cc = c + dc * i, x = celdas.get(k(ff, cc));
+        if (x) { if (x !== p[i]) return false; cruces++; continue; }
+        // celda nueva: sin vecinos de lado (evita palabras accidentales)
+        if (hor && (!libre(ff - 1, cc) || !libre(ff + 1, cc))) return false;
+        if (!hor && (!libre(ff, cc - 1) || !libre(ff, cc + 1))) return false;
+      }
+      return cruces > 0 && cruces < L;
+    }
+    function poner(p, f, c, hor) {
+      for (let i = 0; i < p.norm.length; i++) celdas.set(k(f + (hor ? 0 : i), c + (hor ? i : 0)), p.norm[i]);
+      puestas.push({ palabra: p.norm, original: p.palabra, pista: p.pista, f, c, hor });
+    }
+    if (!lista.length) return { celdas: [], puestas: [], filas: 0, cols: 0 };
+    poner(lista[0], 0, 0, true);
+    for (const p of lista.slice(1)) {
+      if (puestas.length >= maxPal) break;
+      const opciones = [];
+      for (const q of puestas) {
+        for (let i = 0; i < q.palabra.length; i++) {
+          for (let j = 0; j < p.norm.length; j++) {
+            if (q.palabra[i] !== p.norm[j]) continue;
+            const hor = !q.hor;
+            const f = q.hor ? q.f - j : q.f + i, c = q.hor ? q.c + i : q.c - j;
+            if (puede(p.norm, f, c, hor)) opciones.push([f, c, hor]);
+          }
+        }
+      }
+      if (opciones.length) { const [f, c, hor] = opciones[Math.floor(rnd() * opciones.length)]; poner(p, f, c, hor); }
+    }
+    // Normalizar coordenadas y numerar por posición de lectura
+    const fs = [...celdas.keys()].map((x) => +x.split(',')[0]), cs = [...celdas.keys()].map((x) => +x.split(',')[1]);
+    const f0 = Math.min(...fs), c0 = Math.min(...cs);
+    puestas.forEach((p) => { p.f -= f0; p.c -= c0; });
+    const inicios = [...new Set(puestas.map((p) => `${p.f},${p.c}`))].sort((a, b) => { const [fa, ca] = a.split(',').map(Number), [fb, cb] = b.split(',').map(Number); return fa - fb || ca - cb; });
+    puestas.forEach((p) => { p.num = inicios.indexOf(`${p.f},${p.c}`) + 1; });
+    return {
+      filas: Math.max(...fs) - f0 + 1, cols: Math.max(...cs) - c0 + 1,
+      celdas: [...celdas.entries()].map(([key, letra]) => { const [f, c] = key.split(',').map(Number); return { f: f - f0, c: c - c0, letra }; }),
+      puestas,
+    };
+  }
+
+  /* ---- Datos de hoy para abrir la clase (sin inventar: si falta, null) ---- */
+
+  /** Distancia hipocentral (km) y tiempos de llegada de las ondas P y S con Vp = 6,0 y Vs = 3,5 km/s (modelo escolar de la app). */
+  function llegadaOndas(distKm, profKm, vp = 6.0, vs = 3.5) {
+    if (!isFinite(distKm) || !isFinite(profKm)) return null;
+    const d = Math.hypot(distKm, profKm);
+    return { d, tP: d / vp, tS: d / vs, sp: d / vs - d / vp };
+  }
+  /** Último sismo del catálogo (mayor tiempo), clima de hoy y último ONI. */
+  function datosClase(E, hoy, ahora) {
+    const feats = E?.sismos?.features || [];
+    let sismo = null;
+    feats.forEach((f) => { const p = f.properties; if (p && isFinite(p.tiempo) && p.tiempo <= ahora && (!sismo || p.tiempo > sismo.tiempo)) sismo = p; });
+    if (sismo) sismo = { ...sismo, dias: Math.floor((ahora - sismo.tiempo) / 864e5), ondas: llegadaOndas(sismo.dist_km, sismo.prof_km) };
+    const cond = leerCondiciones(E, hoy, ahora);
+    const cur = E?.clima?.Cartago?.current;
+    const clima = cond.clima ? { ...cond.clima, viento: cur?.wind_speed_10m ?? null, rafaga: cur?.wind_gusts_10m ?? null } : null;
+    return { sismo, clima, oni: cond.oni ? { ...cond.oni, ...nivelOni(cond.oni.oni) } : null };
+  }
+
+  const PURAS = { esc, redondear1, NIVELES, desempenoDe, notaRubrica, limitarNota, fmtCrono, fmtMinSeg, parseTiempo, estadisticasSimulacro, nivelCalor, nivelUV, nivelLluvia, nivelOni, nivelSismos, peorNivel, maxDato, nivelGeneral, leerCondiciones, recomendaciones, temaAviso, picosOni,
+    azar, barajar, normalizarPalabra, TEMAS_ACT, filtrarPreguntas, generarTaller, generarSopa, generarCrucigrama, llegadaOndas, datosClase };
 
   /* ==========================================================================
    * 2. CONTENIDOS
