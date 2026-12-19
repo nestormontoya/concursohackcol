@@ -6,6 +6,8 @@
 <title>Cartago Viva 360 IA · Nuestro territorio, nuestro laboratorio</title>
 <meta name="description" content="Atlas vivo de Cartago y el norte del Valle: sismos, clima, El Niño y ríos con datos reales, laboratorios y una IA que maneja el mapa.">
 <meta name="theme-color" content="#0b1620">
+<!-- Tema de color (js/temas.js): «Oscuro» por defecto; claro/contraste solo si el usuario lo eligió. Se aplica ANTES del primer pintado. -->
+<script>try{var t=localStorage.getItem('cv360.tema');if(t==='claro'||t==='contraste')document.documentElement.setAttribute('data-tema',t)}catch(e){}</script>
 <!-- App instalable (PWA): js/movil.js registra sw.js (red primero) -->
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="img/icono-192.png">
@@ -44,6 +46,8 @@
 <link href="css/ia-config.css" rel="stylesheet">
 <link href="css/centro-avisos.css" rel="stylesheet">
 <link href="css/viva-chat.css" rel="stylesheet">
+<!-- Temas de color (claro y alto contraste): SIEMPRE el último CSS -->
+<link href="css/temas.css" rel="stylesheet">
 </head>
 <body>
 <!-- Si se abre con doble clic (file://), el navegador bloquea datos, mapas y módulos: se explica cómo abrirla bien. -->
@@ -365,6 +369,7 @@ if (location.protocol === 'file:') document.addEventListener('DOMContentLoaded',
 
 <script src="vendor/maplibre-gl/maplibre-gl.js"></script>
 <script src="vendor/chart.js/chart.umd.js"></script>
+<script src="js/temas.js"></script>
 <!-- KaTeX: ecuaciones como en los libros. Escribir \( … \) en línea y $$ … $$ en bloque; Modos.tex(el) las dibuja. -->
 <script defer src="vendor/katex/katex.min.js"></script>
 <script defer src="vendor/katex/contrib/auto-render.min.js"></script>

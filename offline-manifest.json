@@ -1,13 +1,13 @@
 {
  "nombre": "Cartago Viva 360 IA — paquete sin conexión",
- "version": "6d4d7bf78443",
- "generado": "2026-12-19T14:30:27",
- "total_archivos": 1012,
- "total_bytes": 39056917,
+ "version": "5215e1b0c9b3",
+ "generado": "2026-12-19T14:35:31",
+ "total_archivos": 1013,
+ "total_bytes": 39070851,
  "total_mb": 39.1,
  "por_carpeta_mb": {
   "(raíz)": 0.03,
-  "assets": 4.17,
+  "assets": 4.19,
   "css": 0.78,
   "data": 4.29,
   "figuras": 1.16,
@@ -20,7 +20,7 @@
  "archivos": [
   {
    "url": "index.html",
-   "bytes": 26686
+   "bytes": 26665
   },
   {
    "url": "manifest.webmanifest",
@@ -108,7 +108,7 @@
   },
   {
    "url": "css/temas.css",
-   "bytes": 290173
+   "bytes": 290602
   },
   {
    "url": "css/tutorial-video.css",
@@ -256,7 +256,7 @@
   },
   {
    "url": "js/temas.js",
-   "bytes": 6880
+   "bytes": 6603
   },
   {
    "url": "js/ui.js",
@@ -441,6 +441,10 @@
   {
    "url": "assets/ilustraciones/modos/educativo-atmosfera-sismos.webp",
    "bytes": 70078
+  },
+  {
+   "url": "assets/ilustraciones/rotulos.json",
+   "bytes": 13803
   },
   {
    "url": "assets/ilustraciones/sena-segura/bienvenida.webp",
