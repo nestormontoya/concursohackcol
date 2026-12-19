@@ -1,0 +1,20 @@
+/* Botón «⌂ Inicio»: salida garantizada a la pantalla principal (js/volver.js). Encima de todo. */
+.vv-inicio { position: fixed; left: calc(12px + env(safe-area-inset-left)); bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 2147483000;
+  display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 18px; border-radius: 999px;
+  border: 2px solid #76eddb; background: rgba(8, 25, 41, 0.92); color: #fff; font: 800 16px/1 system-ui, sans-serif;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), 0 0 0 4px rgba(118, 237, 219, 0.18); cursor: pointer; backdrop-filter: blur(6px); }
+.vv-inicio span { font-size: 22px; line-height: 1; color: #76eddb; }
+.vv-inicio:hover { background: #0f2c44; }
+.vv-inicio:focus-visible { outline: 3px solid #ffca80; outline-offset: 3px; }
+.vv-inicio[hidden] { display: none; }
+.vv-inicio.vv-entra { animation: vvEntra 0.35s ease-out; }
+@keyframes vvEntra { from { transform: translateY(20px) scale(0.9); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .vv-inicio.vv-entra { animation: none; } }
+[data-tema="claro"] .vv-inicio { background: #ffffff; color: #0b1620; border-color: #0f766e; }
+[data-tema="claro"] .vv-inicio span { color: #0f766e; }
+[data-tema="contraste"] .vv-inicio { background: #000; color: #fff; border-color: #ffff00; }
+
+/* Alerta de SeñaSegura: la franja «no es una alerta oficial» queda fija arriba y el contenido
+   se desplaza debajo sin montarse sobre ella (antes, al centrar, se salía por arriba). */
+.ss-alerta > .ss-al-banda { position: sticky; top: 0; z-index: 4; }
+.ss-alerta > .ss-al-cuerpo { flex: 1 0 auto; justify-content: safe center; padding-bottom: 84px; }

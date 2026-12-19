@@ -1,18 +1,18 @@
 {
  "nombre": "Cartago Viva 360 IA — paquete sin conexión",
- "version": "5215e1b0c9b3",
- "generado": "2026-12-19T14:35:31",
- "total_archivos": 1013,
- "total_bytes": 39070851,
+ "version": "d97d88213b00",
+ "generado": "2026-12-19T14:42:05",
+ "total_archivos": 1018,
+ "total_bytes": 39108937,
  "total_mb": 39.1,
  "por_carpeta_mb": {
   "(raíz)": 0.03,
   "assets": 4.19,
-  "css": 0.78,
+  "css": 0.8,
   "data": 4.29,
   "figuras": 1.16,
   "img": 0.12,
-  "js": 2.55,
+  "js": 2.56,
   "tiles": 21.98,
   "vendor": 3.98
  },
@@ -20,11 +20,15 @@
  "archivos": [
   {
    "url": "index.html",
-   "bytes": 26665
+   "bytes": 26932
   },
   {
    "url": "manifest.webmanifest",
    "bytes": 885
+  },
+  {
+   "url": "css/apariencia.css",
+   "bytes": 10245
   },
   {
    "url": "css/app.css",
@@ -103,6 +107,10 @@
    "bytes": 15546
   },
   {
+   "url": "css/rotulos.css",
+   "bytes": 6276
+  },
+  {
    "url": "css/sena-segura.css",
    "bytes": 56792
   },
@@ -121,6 +129,10 @@
   {
    "url": "css/viva-chat.css",
    "bytes": 20622
+  },
+  {
+   "url": "css/volver.css",
+   "bytes": 1703
   },
   {
    "url": "js/app.js",
@@ -239,6 +251,10 @@
    "bytes": 94951
   },
   {
+   "url": "js/rotulos.js",
+   "bytes": 14255
+  },
+  {
    "url": "js/sena-segura-juegos.js",
    "bytes": 52710
   },
@@ -265,6 +281,10 @@
   {
    "url": "js/viva-chat.js",
    "bytes": 79164
+  },
+  {
+   "url": "js/volver.js",
+   "bytes": 5300
   },
   {
    "url": "data/barrios.geojson",
@@ -444,7 +464,7 @@
   },
   {
    "url": "assets/ilustraciones/rotulos.json",
-   "bytes": 13803
+   "bytes": 13843
   },
   {
    "url": "assets/ilustraciones/sena-segura/bienvenida.webp",

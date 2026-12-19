@@ -1,0 +1,124 @@
+/* =====================================================================
+ * css/rotulos.css · Rótulos numerados y leyendas de las ilustraciones
+ * (componente js/rotulos.js; todo con prefijo rt-). Respeta los temas de
+ * js/temas.js vía variables: [data-tema="claro"] y [data-tema="contraste"].
+ * ===================================================================== */
+:root {
+  --rt-marca: #76eddb;          /* aguamarina */
+  --rt-marca-borde: #081929;    /* azul noche */
+  --rt-marca-txt: #081929;
+  --rt-on: #ffca80;             /* dorado para el activo */
+  --rt-globo-fondo: rgba(8, 25, 41, 0.96);
+  --rt-globo-txt: #e2e8f0;
+  --rt-globo-tit: #76eddb;
+  --rt-globo-borde: rgba(118, 237, 219, 0.55);
+  --rt-ley-fondo: rgba(8, 25, 41, 0.55);
+  --rt-ley-txt: #cbd5e1;
+  --rt-ley-tit: #e2e8f0;
+  --rt-ley-borde: rgba(118, 237, 219, 0.22);
+  --rt-ley-hover: rgba(118, 237, 219, 0.12);
+  --rt-foco: #ffca80;
+}
+[data-tema="claro"] {
+  --rt-globo-fondo: rgba(255, 255, 255, 0.97);
+  --rt-globo-txt: #1e293b;
+  --rt-globo-tit: #0f5f57;
+  --rt-globo-borde: rgba(15, 95, 87, 0.45);
+  --rt-ley-fondo: #f8fafc;
+  --rt-ley-txt: #334155;
+  --rt-ley-tit: #0f172a;
+  --rt-ley-borde: rgba(15, 23, 42, 0.15);
+  --rt-ley-hover: rgba(15, 95, 87, 0.10);
+  --rt-foco: #b45309;
+}
+[data-tema="contraste"] {
+  --rt-marca: #ffff00;
+  --rt-marca-borde: #000000;
+  --rt-marca-txt: #000000;
+  --rt-on: #ffffff;
+  --rt-globo-fondo: #000000;
+  --rt-globo-txt: #ffffff;
+  --rt-globo-tit: #ffff00;
+  --rt-globo-borde: #ffffff;
+  --rt-ley-fondo: #000000;
+  --rt-ley-txt: #ffffff;
+  --rt-ley-tit: #ffff00;
+  --rt-ley-borde: #ffffff;
+  --rt-ley-hover: #1a1a1a;
+  --rt-foco: #ffff00;
+}
+
+.rt-caja { position: relative; max-width: 100%; }
+.rt-capa { position: absolute; z-index: 3; pointer-events: none; }
+.rt-caja.rt-sin > .rt-capa, .rt-sin > .rt-capa { display: none; }
+
+/* Marcador: 28 px visibles, 44 px de área táctil */
+.rt-marca {
+  position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; padding: 0;
+  border: 0; background: transparent; cursor: pointer; pointer-events: auto;
+  display: grid; place-items: center; font: 800 14px/1 system-ui, 'Segoe UI', sans-serif; color: var(--rt-marca-txt);
+  -webkit-tap-highlight-color: transparent;
+}
+.rt-marca::before {
+  content: ''; position: absolute; left: 8px; top: 8px; width: 28px; height: 28px; border-radius: 50%;
+  background: var(--rt-marca); border: 2.5px solid var(--rt-marca-borde); box-sizing: border-box;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55), 0 0 0 2px rgba(255, 255, 255, 0.35);
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+.rt-marca { z-index: 1; }
+.rt-marca::after { content: ''; position: absolute; inset: 8px; border-radius: 50%; animation: rtPulso 2.4s ease-out infinite; pointer-events: none; }
+.rt-marca { isolation: isolate; }
+.rt-marca:hover::before, .rt-marca.rt-on::before { transform: scale(1.18); background: var(--rt-on); }
+.rt-marca.rt-on { z-index: 2; }
+.rt-marca:focus-visible { outline: none; }
+.rt-marca:focus-visible::before { box-shadow: 0 0 0 3px var(--rt-marca-borde), 0 0 0 6px var(--rt-foco); }
+/* El número va por encima del círculo */
+.rt-marca::before { z-index: -1; }
+@keyframes rtPulso { 0% { box-shadow: 0 0 0 0 rgba(118, 237, 219, 0.55); } 100% { box-shadow: 0 0 0 12px rgba(118, 237, 219, 0); } }
+
+/* Globo: siempre dentro de la imagen (js/rotulos.js lo acota) */
+.rt-globo {
+  position: absolute; z-index: 4; pointer-events: none; box-sizing: border-box;
+  padding: 8px 11px; border-radius: 10px; background: var(--rt-globo-fondo); color: var(--rt-globo-txt);
+  border: 1px solid var(--rt-globo-borde); box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+  font: 13px/1.4 system-ui, 'Segoe UI', sans-serif; text-align: left;
+}
+.rt-globo b { display: flex; align-items: center; gap: 6px; color: var(--rt-globo-tit); font-size: 13.5px; margin-bottom: 2px; }
+.rt-globo span:last-child { display: block; }
+
+/* Número reutilizado en globo y leyenda */
+.rt-num {
+  flex: 0 0 auto; display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;
+  background: var(--rt-marca); color: var(--rt-marca-txt); border: 2px solid var(--rt-marca-borde);
+  font: 800 11.5px/1 system-ui, 'Segoe UI', sans-serif; box-sizing: border-box;
+}
+
+/* Leyenda plegable bajo la imagen */
+.rt-leyenda { margin: 6px 0 8px; padding: 6px 8px 4px; border-radius: 12px; background: var(--rt-ley-fondo); border: 1px solid var(--rt-ley-borde); color: var(--rt-ley-txt); text-align: left; }
+.rt-boton {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 4px 12px; border-radius: 999px;
+  border: 1px solid var(--rt-ley-borde); background: transparent; color: var(--rt-ley-tit); font: 700 13px/1 system-ui, 'Segoe UI', sans-serif; cursor: pointer;
+}
+.rt-boton[aria-expanded="false"] { opacity: 0.85; }
+.rt-boton:hover { background: var(--rt-ley-hover); }
+.rt-cuenta { min-width: 20px; padding: 2px 6px; border-radius: 999px; background: var(--rt-marca); color: var(--rt-marca-txt); font-size: 11px; }
+.rt-lista { list-style: none; margin: 6px 0 2px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 2px 10px; }
+.rt-lista[hidden] { display: none; }
+.rt-item {
+  display: flex; align-items: flex-start; gap: 8px; width: 100%; min-height: 36px; padding: 5px 6px; border: 0; border-radius: 8px;
+  background: transparent; color: var(--rt-ley-txt); font: 12.5px/1.4 system-ui, 'Segoe UI', sans-serif; text-align: left; cursor: pointer;
+}
+.rt-item b { color: var(--rt-ley-tit); }
+.rt-item:hover, .rt-item.rt-on { background: var(--rt-ley-hover); }
+.rt-item.rt-on .rt-num { background: var(--rt-on); }
+.rt-boton:focus-visible, .rt-item:focus-visible { outline: 3px solid var(--rt-foco); outline-offset: 1px; }
+
+@media (max-width: 600px) {
+  .rt-lista { grid-template-columns: 1fr; max-height: 172px; overflow-y: auto; overscroll-behavior: contain; }
+  .rt-globo { font-size: 12.5px; padding: 7px 9px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rt-marca::after { animation: none; }
+  .rt-marca::before { transition: none; }
+}
+@media print { .rt-capa, .rt-boton { display: none; } }
