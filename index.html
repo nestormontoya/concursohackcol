@@ -61,6 +61,7 @@
       <label class="capa"><input type="checkbox" data-capa="barrios"><i style="--c:#e2e8f0"></i>Barrios</label>
       <label class="capa"><input type="checkbox" data-capa="perimetro"><i style="--c:#38bdf8"></i>Perímetro urbano</label>
       <label class="capa"><input type="checkbox" data-capa="reservas"><i style="--c:#4ade80"></i>Reservas forestales</label>
+      <label class="capa"><input type="checkbox" data-capa="instituciones" checked><i style="--c:#f472b6"></i>Colegios y universidades <span class="fuente">OSM</span></label>
       <label class="capa"><input type="checkbox" data-capa="equipamientos"><i style="--c:#c084fc"></i>Equipamientos colectivos</label>
     </div>
     <div class="grupo">
@@ -100,7 +101,8 @@
   <div class="pestanas" role="tablist">
     <button class="pest activa" data-pest="ia">✨ VIVA IA</button>
     <button class="pest" data-pest="obs">📈 Observatorio</button>
-    <button class="pest" data-pest="lab">🧪 Laboratorio</button>
+    <button class="pest" data-pest="lab">🧪 Lab</button>
+    <button class="pest" data-pest="avisos">📣 Avisos</button>
     <button class="plegar" data-plegar="panelDer" aria-label="Plegar">–</button>
   </div>
 
@@ -165,6 +167,56 @@
       <p class="nota">Reto: con t<sub>S</sub> − t<sub>P</sub> y las velocidades, despeja la distancia d = (t<sub>S</sub>−t<sub>P</sub>)·V<sub>P</sub>V<sub>S</sub>/(V<sub>P</sub>−V<sub>S</sub>). ¿Coincide con la del mapa?</p>
     </article>
   </section>
+
+  <section class="vista" id="vista-avisos">
+    <article class="tarjeta">
+      <header><h3>Aviso para la comunidad educativa</h3><span class="etq obs">Datos de hoy</span></header>
+      <label class="campo">Institución<select id="selInst"></select></label>
+      <div class="dos">
+        <label class="campo">Para<select id="selAud">
+          <option value="acudientes">Padres y acudientes</option>
+          <option value="estudiantes">Estudiantes</option>
+          <option value="docentes">Docentes y directivos</option>
+          <option value="universitaria">Comunidad universitaria</option>
+        </select></label>
+        <label class="campo">Tema<select id="selTema">
+          <option value="calor">☀️ Calor y El Niño</option>
+          <option value="lluvia">🌧️ Lluvias y río</option>
+          <option value="sismo">🌎 Sismos y simulacro</option>
+          <option value="libre">✏️ Tema libre</option>
+        </select></label>
+      </div>
+      <input id="txtTemaLibre" class="campo-txt" placeholder="Ej.: simulacro de evacuación el viernes a las 9 a. m." hidden>
+      <div class="botones">
+        <button class="btn" id="btnRedactar">✨ Redactar con VIVA IA</button>
+        <button class="btn-fantasma" id="btnPlantilla">📄 Plantilla con datos de hoy</button>
+      </div>
+      <textarea id="txtAviso" rows="9" placeholder="El mensaje aparecerá aquí; puedes editarlo antes de enviarlo."></textarea>
+      <div class="botones">
+        <button class="btn" id="btnCompartir">📲 Compartir (grupos de WhatsApp)</button>
+        <button class="btn-fantasma" id="btnWaGrupo">🟢 Abrir en WhatsApp</button>
+        <button class="btn-fantasma" id="btnCorreoTodos">✉️ Correo a todos (CCO)</button>
+      </div>
+    </article>
+    <article class="tarjeta">
+      <header><h3>Contactos</h3><small id="cuentaContactos"></small></header>
+      <p class="nota">🔒 Los contactos se guardan <b>solo en este dispositivo</b>: no se suben a ningún servidor. Úsalos con autorización de los titulares (Ley 1581 de 2012). WhatsApp y el correo se abren con el mensaje listo; tú decides si lo envías.</p>
+      <ul id="listaContactos" class="contactos"></ul>
+      <form id="formContacto" class="form-contacto">
+        <input id="cNombre" placeholder="Nombre">
+        <select id="cRol"><option>Acudiente</option><option>Estudiante</option><option>Docente</option><option>Directivo</option></select>
+        <input id="cTel" placeholder="Celular (ej. 3001234567)" inputmode="tel">
+        <input id="cCorreo" placeholder="Correo" type="email">
+        <button class="btn-fantasma" type="submit">➕ Agregar</button>
+      </form>
+      <div class="botones">
+        <label class="btn-fantasma archivo">📥 Importar CSV<input type="file" id="inpCSV" accept=".csv,.txt" hidden></label>
+        <button class="btn-fantasma" id="btnEjemplo">🧪 Contactos ficticios</button>
+        <button class="btn-fantasma" id="btnBorrarContactos">🗑️ Borrar</button>
+      </div>
+      <p class="fuente-pie">CSV: nombre; rol; celular; correo (una persona por línea).</p>
+    </article>
+  </section>
 </aside>
 
 <!-- Aviso -->
@@ -204,6 +256,7 @@
 <script src="js/mapa.js"></script>
 <script src="js/paneles.js"></script>
 <script src="js/ia.js"></script>
+<script src="js/avisos.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

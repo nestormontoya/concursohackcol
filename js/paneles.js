@@ -179,6 +179,32 @@ const Paneles = (() => {
     $('fBtnIA').onclick = () => App.preguntar(`¿Cómo puede afectar el El Niño actual a ${p.nombre}? Usa el ONI y el pronóstico disponibles.`);
   }
 
+  function fichaInstitucion(f) {
+    const p = f.properties, c = f.geometry.coordinates;
+    const sis = Datos.estado.sismos.features;
+    const cerca = sis.filter((s) => Geo.distanciaKm(c, s.geometry.coordinates) <= 50);
+    const fuerte = [...sis].sort((a, b) => b.properties.mag - a.properties.mag)[0];
+    const r = Datos.estado.rio;
+    const dRio = r ? Geo.distanciaKm(c, [r.longitude, r.latitude]) : null;
+    const u = Datos.oniActual();
+    mostrarFicha(`
+      <span class="etq obs">${p.nivel} · © OpenStreetMap</span>
+      <h3>${p.nombre}</h3>
+      <p>${p.comuna}, Cartago</p>
+      <dl>
+        <dt>Sismos M≥4 a menos de 50 km (desde 1970)</dt><dd>${cerca.length}</dd>
+        <dt>Mayor sismo del catálogo</dt><dd>M ${Geo.fmtNum(fuerte.properties.mag, 1)} a ${Geo.fmtNum(Geo.distanciaKm(c, fuerte.geometry.coordinates), 0)} km</dd>
+        <dt>Fenómeno ENSO actual</dt><dd style="color:${u.color}">${u.fase} ${u.intensidad}</dd>
+        ${dRio != null ? `<dt>Distancia a la celda del río modelada</dt><dd>${Geo.fmtNum(dRio, 1)} km</dd>` : ''}
+      </dl>
+      <div class="botones">
+        <button class="btn" id="fBtnAviso">📣 Aviso para acudientes</button>
+        <button class="btn-fantasma" id="fBtnIA">✨ Plan escolar de gestión del riesgo</button>
+      </div>`);
+    $('fBtnAviso').onclick = () => Avisos.preparar({ institucion: p.nombre, audiencia: p.nivel === 'Universidad' ? 'universitaria' : 'acudientes', tema: 'calor' });
+    $('fBtnIA').onclick = () => App.preguntar(`Propón un plan escolar de gestión del riesgo para ${p.nombre} (${p.comuna} de Cartago) con base en los sismos, El Niño, el clima y el río que muestran los datos.`);
+  }
+
   /* ---------- Laboratorios ---------- */
   function labEnergia(M) {
     $('rngLabM').value = M;
@@ -209,5 +235,5 @@ const Paneles = (() => {
     return res;
   }
 
-  return { temaCharts, enso, clima, rio, sismosPorAnio, fichaSismo, fichaComuna, fichaMunicipio, labEnergia, ondas };
+  return { temaCharts, enso, clima, rio, sismosPorAnio, fichaSismo, fichaComuna, fichaMunicipio, fichaInstitucion, labEnergia, ondas };
 })();

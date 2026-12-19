@@ -14,11 +14,17 @@ const Datos = (() => {
   });
 
   async function cargarLocales() {
-    const [comunas, barrios, municipios, perimetro, reservas, equipamientos, sismos, oni] = await Promise.all([
+    const [comunas, barrios, municipios, perimetro, reservas, equipamientos, sismos, oni, instituciones] = await Promise.all([
       cargar('comunas.geojson'), cargar('barrios.geojson'), cargar('municipios.geojson'),
       cargar('perimetro_urbano.geojson'), cargar('reservas_forestales.geojson'),
       cargar('equipamientos_colectivos.geojson'), cargar('sismos.geojson'), cargar('oni.json'),
+      cargar('instituciones.geojson'),
     ]);
+    instituciones.features.forEach((f, i) => {
+      f.id = i + 1;
+      const com = comunas.features.find((c) => Geo.dentroDe(f.geometry.coordinates, c.geometry));
+      f.properties.comuna = com ? com.properties.nombre : 'fuera del perímetro de comunas';
+    });
     Object.assign(estado.metadatos, {
       comunas: comunas.metadata, municipios: municipios.metadata, sismos: sismos.metadata, oni: { fuente: oni.fuente, descargado: oni.descargado },
     });
@@ -44,7 +50,7 @@ const Datos = (() => {
 
     equipamientos.features.forEach((f, i) => { f.id = i + 1; });
     sismos.features.forEach((f, i) => prepararSismo(f, i));
-    Object.assign(estado, { comunas, barrios, municipios, perimetro, reservas, equipamientos, sismos, oni });
+    Object.assign(estado, { comunas, barrios, municipios, perimetro, reservas, equipamientos, sismos, oni, instituciones });
     return estado;
   }
 

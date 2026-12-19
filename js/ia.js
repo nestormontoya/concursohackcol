@@ -12,7 +12,7 @@ const IA = (() => {
   /* ---------- Herramientas (esquema neutro) ---------- */
   const CAPAS_TXT = 'municipios, comunas, barrios, perimetro, reservas, equipamientos, sismos, energia (columnas 3D de energía sísmica), clima';
   const HERRAMIENTAS = [
-    { name: 'volar_a', description: 'Mueve la cámara del mapa 3D a un lugar: "Colombia", "Norte del Valle", un municipio (Cartago, Ansermanuevo, Alcalá, Obando, Toro, La Victoria, Ulloa, La Unión, Zarzal, El Cairo, Argelia, El Águila, Versalles, Roldanillo, Pereira, Quimbaya, Filandia), una comuna ("Comuna 1" a "Comuna 8") o un barrio de Cartago.',
+    { name: 'volar_a', description: 'Mueve la cámara del mapa 3D a un lugar: "Colombia", "Norte del Valle", un municipio (Cartago, Ansermanuevo, Alcalá, Obando, Toro, La Victoria, Ulloa, La Unión, Zarzal, El Cairo, Argelia, El Águila, Versalles, Roldanillo, Pereira, Quimbaya, Filandia), una comuna ("Comuna 1" a "Comuna 8"), un colegio o universidad de Cartago, o un barrio.',
       parameters: { type: 'object', properties: { lugar: { type: 'string', description: 'Nombre del lugar' } }, required: ['lugar'] } },
     { name: 'capas', description: `Activa o desactiva capas del mapa. Nombres válidos: ${CAPAS_TXT}.`,
       parameters: { type: 'object', properties: { activar: { type: 'array', items: { type: 'string' }, description: 'Capas que se muestran' }, desactivar: { type: 'array', items: { type: 'string' }, description: 'Capas que se ocultan' } } } },
@@ -38,6 +38,12 @@ const IA = (() => {
       parameters: { type: 'object', properties: { nombre: { type: 'string', description: '"Comuna 1" a "Comuna 8"' } }, required: ['nombre'] } },
     { name: 'buscar_barrio', description: 'Busca un barrio de Cartago en la cartografía oficial, dice su comuna y vuela hasta él.',
       parameters: { type: 'object', properties: { nombre: { type: 'string' } }, required: ['nombre'] } },
+    { name: 'preparar_aviso', description: 'Abre la pestaña Avisos y redacta un comunicado para la comunidad educativa con los datos reales del día, listo para enviar por WhatsApp o correo (el docente revisa y decide si lo envía).',
+      parameters: { type: 'object', properties: {
+        institucion: { type: 'string', description: 'Nombre del colegio o universidad de Cartago; vacío = todas' },
+        audiencia: { type: 'string', description: 'acudientes | estudiantes | docentes | universitaria' },
+        tema: { type: 'string', description: 'calor | lluvia | sismo | libre' },
+        detalle: { type: 'string', description: 'Detalle para tema libre, p. ej. fecha del simulacro' } } } },
     { name: 'laboratorio_energia', description: 'Abre el laboratorio de energía sísmica con una magnitud y devuelve la energía calculada con log10(E/J) = 1.5 M + 4.8.',
       parameters: { type: 'object', properties: { magnitud: { type: 'number' } }, required: ['magnitud'] } },
   ];
@@ -148,6 +154,10 @@ const IA = (() => {
       Mapa.setCapa('barrios', true);
       Mapa.map.flyTo({ center: b[0].properties.centro, zoom: 16, pitch: 55, speed: 0.9 });
       return { coincidencias: b.slice(0, 5).map((x) => ({ barrio: x.properties.nombre, comuna: x.properties.comuna })) };
+    },
+    preparar_aviso: (a) => {
+      const r = Avisos.preparar(a, true);
+      return { ok: true, ...r, nota: 'El borrador se está redactando en la pestaña Avisos; el docente lo revisa y lo envía por WhatsApp o correo.' };
     },
     laboratorio_energia: ({ magnitud }) => {
       const M = Math.min(9, Math.max(3, Number(magnitud) || 6));
@@ -267,7 +277,7 @@ Reglas:
     volar_a: (a) => `🗺️ Volando a ${a.lugar}`, capas: (a) => `🧭 Capas: ${[...(a.activar || []).map((x) => `+${x}`), ...(a.desactivar || []).map((x) => `−${x}`)].join(' ')}`,
     buscar_sismos: (a) => `📡 Consultando sismos USGS${a.magnitud_min ? ` M≥${a.magnitud_min}` : ''}`, seleccionar_sismo: () => '📍 Seleccionando sismo',
     simular_ondas: () => '🌊 Simulando ondas P y S', consultar_clima: (a) => `🌦️ Clima de ${a.municipio}`, consultar_rio: () => '💧 Caudal del río (GloFAS)',
-    consultar_enso: () => '🌡️ Índice ONI (NOAA)', info_comuna: (a) => `🏘️ ${a.nombre}`, buscar_barrio: (a) => `🔎 Barrio ${a.nombre}`, laboratorio_energia: (a) => `🧪 Energía de M ${a.magnitud}`,
+    consultar_enso: () => '🌡️ Índice ONI (NOAA)', preparar_aviso: (a) => `📣 Aviso para ${a.audiencia || 'acudientes'}`, info_comuna: (a) => `🏘️ ${a.nombre}`, buscar_barrio: (a) => `🔎 Barrio ${a.nombre}`, laboratorio_energia: (a) => `🧪 Energía de M ${a.magnitud}`,
   };
 
   async function ejecutar(nombre, args, onAccion) {
@@ -295,6 +305,26 @@ Reglas:
     }
   }
 
+  /** Redacción directa (sin herramientas ni historial) para los avisos. */
+  async function redactar(pedido) {
+    const c = config();
+    if (!c.clave) throw new Error('SIN_CLAVE');
+    const sis = 'Eres VIVA IA, asistente de comunicación escolar en Cartago (Valle del Cauca). Redactas avisos breves, claros y responsables, solo con los datos que se te entregan.';
+    if (c.proveedor === 'groq' || c.proveedor === 'mistral') {
+      const p = OPENAI_COMPAT[c.proveedor];
+      const r = await fetch(p.url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${c.clave}` }, body: JSON.stringify({ model: c.modelo || p.modelo, messages: [{ role: 'system', content: sis }, { role: 'user', content: pedido }], temperature: 0.5, max_tokens: 700 }) });
+      if (!r.ok) throw new Error(`${r.status}`);
+      return (await r.json()).choices[0].message.content;
+    }
+    const modelo = await elegirModeloGemini(c.clave);
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:generateContent?key=${encodeURIComponent(c.clave)}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ systemInstruction: { parts: [{ text: sis }] }, contents: [{ role: 'user', parts: [{ text: pedido }] }], generationConfig: { temperature: 0.5, maxOutputTokens: 1024 } }),
+    });
+    if (!r.ok) throw new Error(`${r.status}`);
+    return ((await r.json()).candidates?.[0]?.content?.parts || []).filter((p) => p.text && !p.thought).map((p) => p.text).join('');
+  }
+
   async function probar(c) {
     if (c.proveedor === 'gemini' || !c.proveedor) {
       modeloGemini = null;
@@ -307,5 +337,5 @@ Reglas:
     return `Conectado a ${c.proveedor} · modelo ${c.modelo || p.modelo}`;
   }
 
-  return { config, guardarConfig, lista, preguntar, probar, reiniciarModelo: () => { modeloGemini = null; } };
+  return { config, guardarConfig, lista, preguntar, probar, redactar, reiniciarModelo: () => { modeloGemini = null; } };
 })();

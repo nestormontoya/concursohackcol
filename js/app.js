@@ -5,10 +5,10 @@ const App = (() => {
   let pestanaActual = 'ia';
 
   const SUGERENCIAS = {
-    ciudadano: ['Muéstrame los sismos más fuertes cerca de Cartago', '¿Cómo nos afecta El Niño que estamos viviendo?', '¿Cómo está el río cerca de Cartago?', 'Llévame a la Comuna 1 y dime qué barrios tiene'],
+    ciudadano: ['Muéstrame los sismos más fuertes cerca de Cartago', '¿Cómo nos afecta El Niño que estamos viviendo?', 'Llévame a la Universidad del Valle y dime sus riesgos', 'Prepara un aviso para los acudientes sobre el calor'],
     educativo: ['Simula cómo llegaron a Cartago las ondas del sismo de 1999', 'Explícame la diferencia entre magnitud e intensidad con un sismo real', '¿Cuánta energía liberó el sismo de agosto de 2026?', 'Reto: ¿por qué unos sismos profundos se sienten menos?'],
     cientifico: ['Compara los sismos superficiales y profundos a menos de 100 km', 'Analiza el ONI de los últimos 3 años', 'Caudal del río: últimos 30 días vs pronóstico', 'Sismos M≥6 desde 1970 ordenados por cercanía'],
-    docente: ['Diseña una clase de física de grado 10 con el sismo de 1999', 'Actividad de estadística con los sismos por año', 'Proyecto STEM sobre El Niño y el agua en Cartago', 'Taller de prevención para primaria en la Comuna 4'],
+    docente: ['Diseña una clase de física de grado 10 con el sismo de 1999', 'Prepara un aviso a los acudientes del Colegio María Auxiliadora para un simulacro', 'Proyecto STEM sobre El Niño y el agua en Cartago', 'Actividad de estadística con los sismos por año'],
   };
 
   /* ---------- Utilidades de interfaz ---------- */
@@ -207,6 +207,7 @@ const App = (() => {
   const fichaSismo = (f) => Paneles.fichaSismo(f);
   const fichaComuna = (n) => Paneles.fichaComuna(n);
   const fichaMunicipio = (f) => Paneles.fichaMunicipio(f);
+  const fichaInstitucion = (f) => Paneles.fichaInstitucion(f);
 
   /* ---------- Arranque ---------- */
   async function iniciar() {
@@ -222,6 +223,7 @@ const App = (() => {
       toast(`No se pudieron cargar los datos: ${e.message}. Abre la app con un servidor local.`, 9000);
       return;
     }
+    Avisos.conectar();
     Mapa.crear(async () => {
       Mapa.agregarCapas(E);
       indicadorSismos();
@@ -252,5 +254,5 @@ const App = (() => {
 
   document.addEventListener('DOMContentLoaded', iniciar);
 
-  return { toast, pestana, pestanaTemporal, preguntar, capaClima, sincronizarFiltros, fichaSismo, fichaComuna, fichaMunicipio, modo: () => modoActual };
+  return { toast, pestana, pestanaTemporal, preguntar, capaClima, sincronizarFiltros, fichaSismo, fichaComuna, fichaMunicipio, fichaInstitucion, modo: () => modoActual };
 })();

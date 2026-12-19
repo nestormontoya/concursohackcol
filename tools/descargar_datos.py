@@ -114,6 +114,30 @@ def municipios():
                      "descargado": ahora()}})
 
 
+def instituciones():
+    """Colegios, universidades e instituciones técnicas de Cartago en OpenStreetMap."""
+    print("OSM instituciones educativas")
+    feats, vistos = [], set()
+    for clase, nivel in (("school", "Colegio / escuela"), ("university", "Universidad"), ("college", "Institución técnica o tecnológica")):
+        q = urllib.parse.urlencode({"q": clase, "format": "json", "limit": 50, "bounded": 1,
+                                    "viewbox": "-75.98,4.80,-75.86,4.70"})
+        for x in json.loads(get(f"https://nominatim.openstreetmap.org/search?{q}")):
+            nombre = (x.get("name") or "").strip()
+            clave = (nombre.lower(), round(float(x["lat"]), 3))
+            if not nombre or clave in vistos:
+                continue
+            vistos.add(clave)
+            feats.append({"type": "Feature",
+                          "geometry": {"type": "Point", "coordinates": [float(x["lon"]), float(x["lat"])]},
+                          "properties": {"nombre": nombre, "nivel": nivel, "osm": f"{x['osm_type']}/{x['osm_id']}"}})
+        time.sleep(1.1)
+    print(f"  {len(feats)} instituciones con nombre")
+    guardar("instituciones.geojson", {"type": "FeatureCollection", "features": feats,
+                                      "metadata": {"fuente": "© OpenStreetMap contributors (ODbL), vía Nominatim",
+                                                   "nota": "Lista no exhaustiva: incluye solo lo mapeado en OSM.",
+                                                   "descargado": ahora()}})
+
+
 def sismos():
     print("USGS sismos")
     q = urllib.parse.urlencode({
@@ -152,7 +176,10 @@ def oni():
 
 
 if __name__ == "__main__":
-    for paso in (capas_gobernacion, sismos, oni, municipios):
+    import sys
+    pasos = {f.__name__: f for f in (capas_gobernacion, sismos, oni, municipios, instituciones)}
+    elegidos = [pasos[n] for n in sys.argv[1:] if n in pasos] or list(pasos.values())
+    for paso in elegidos:
         try:
             paso()
         except Exception as e:  # noqa: BLE001
