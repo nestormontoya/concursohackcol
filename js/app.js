@@ -75,7 +75,9 @@ const App = (() => {
 
   const escapar = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   function markdown(md) {
-    const lineas = escapar(md).split('\n');
+    // Fórmulas apartadas antes del formato y dibujadas luego con KaTeX (js/mate-texto.js).
+    const mate = typeof MateTexto !== 'undefined' ? MateTexto.apartar(md) : { texto: String(md || ''), poner: (h) => h };
+    const lineas = escapar(mate.texto).split('\n');
     let html = '', lista = null;
     const inline = (s) => s.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(^|[^*])\*(?!\s)(.+?)\*(?!\*)/g, '$1<i>$2</i>').replace(/`(.+?)`/g, '<code>$1</code>');
     for (const l of lineas) {
@@ -87,7 +89,7 @@ const App = (() => {
       else if (l.trim()) html += `<p>${inline(l)}</p>`;
     }
     if (lista) html += `</${lista}>`;
-    return html;
+    return mate.poner(html, escapar);
   }
 
   function burbuja(clase, html) {
@@ -138,6 +140,7 @@ const App = (() => {
       b.classList.remove('pensando');
       b.querySelector('.puntos').remove();
       b.insertAdjacentHTML('beforeend', markdown(r.texto) + `<small class="modelo">VIVA IA · ${escapar(r.modelo)} · puede equivocarse: verifica en las fuentes citadas</small>`);
+      if (typeof MateTexto !== 'undefined') MateTexto.dibujar(b);
       // Barra ⤢ 📋 🔊 en la burbuja y, si el usuario lo pidió, ventana grande.
       Respuestas.registrar({ pregunta: texto, html: markdown(r.texto), modelo: r.modelo, acciones: [...acc.children].map((s) => s.textContent) }, b);
     } catch (e) {

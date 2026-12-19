@@ -445,8 +445,9 @@ const VivaChat = (() => {
   const escapar = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   function markdown(md) {
     // Bloques $$…$$ se protegen para no partirlos por líneas.
-    const formulas = [];
-    let src = String(md || '').replace(/\$\$([\s\S]+?)\$\$/g, (_, f) => `\u0000F${formulas.push(f) - 1}\u0000`);
+    // Fórmulas ($…$, \(…\), $$…$$, \[…\]) se apartan para que el formato no las dañe (js/mate-texto.js).
+    const mate = typeof MateTexto !== 'undefined' ? MateTexto.apartar(md) : { texto: String(md || ''), poner: (h) => h };
+    let src = mate.texto;
     // Etiquetas mínimas permitidas en el conocimiento local (<sub>, <sup>) se conservan.
     src = escapar(src).replace(/&lt;(\/?)(sub|sup)&gt;/g, '<$1$2>');
     const inline = (s) => s
@@ -464,15 +465,16 @@ const VivaChat = (() => {
       else if (l.trim()) html += `<p>${inline(l)}</p>`;
     }
     if (lista) html += `</${lista}>`;
-    return html.replace(/\u0000F(\d+)\u0000/g, (_, i) => `<div class="vc-formula">$$${escapar(formulas[+i])}$$</div>`);
+    return mate.poner(html, escapar);
   }
   function tex(el) {
     try {
+      if (typeof MateTexto !== 'undefined') { MateTexto.dibujar(el); return; }
       if (hay.Modos() && typeof Modos.tex === 'function') { Modos.tex(el); return; }
       if (typeof renderMathInElement === 'function') renderMathInElement(el, { delimiters: [{ left: '$$', right: '$$', display: true }, { left: '\\(', right: '\\)', display: false }], throwOnError: false });
     } catch { /* KaTeX es opcional */ }
   }
-  const textoPlano = (md) => String(md || '').replace(/\$\$[\s\S]+?\$\$/g, ' (ver la fórmula en pantalla) ').replace(/\\\(.+?\\\)/g, ' ').replace(/<\/?(sub|sup)>/g, '').replace(/[*_`#>]/g, '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
+  const textoPlano = (md) => String(md || '').replace(/\\\[[\s\S]+?\\\]/g, ' (ver la fórmula en pantalla) ').replace(/\$([^$\n]+?)\$/g, ' ').replace(/\$\$[\s\S]+?\$\$/g, ' (ver la fórmula en pantalla) ').replace(/\\\(.+?\\\)/g, ' ').replace(/<\/?(sub|sup)>/g, '').replace(/[*_`#>]/g, '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
 
   /* ------------------------------------------------------------------
    *  Voz: lectura en voz alta (speechSynthesis) y dictado (SpeechRecognition)
