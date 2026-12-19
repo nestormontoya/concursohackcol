@@ -438,3 +438,22 @@ body.simulando-evac .indicadores { opacity: 0; visibility: hidden; pointer-event
 .vehiculo-evac.carro.detenido svg { animation: none; }
 .vehiculo-evac.carro.detenido .stop { fill: #ff2d2d; filter: drop-shadow(0 0 3px #ff0000); }
 .vehiculo-evac.carro .haz { opacity: 0.55; }
+
+/* ---- Tarjetas de indicadores arrastrables y colapsables ---- */
+.ind { cursor: grab; user-select: none; touch-action: none; transition: box-shadow 0.2s, padding 0.2s; }
+.ind.moviendo { cursor: grabbing; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.6); opacity: 0.92; z-index: 30; }
+.ind.suelta { position: fixed; z-index: 5; min-width: 150px; }
+.ind-ctrl { position: absolute; right: 6px; bottom: 5px; display: flex; gap: 3px; opacity: 0; transition: opacity 0.2s; }
+.ind:hover .ind-ctrl, .ind:focus-within .ind-ctrl, .ind.plegada .ind-ctrl { opacity: 1; }
+.ind-ctrl button { border: 1px solid var(--borde); background: rgba(0, 0, 0, 0.35); color: var(--texto); border-radius: 6px; font-size: 10.5px; line-height: 1; padding: 3px 5px; cursor: pointer; }
+.ind-ctrl button[data-volver] { display: none; }
+.ind.suelta .ind-ctrl button[data-volver] { display: inline-block; }
+.ind.plegada { padding: 6px 54px 6px 12px; min-width: 0; }
+.ind.plegada small, .ind.plegada .etq { display: none; }
+.ind.plegada b { font-size: 17px; margin: 0; }
+.ind.plegada .ind-ctrl { bottom: 50%; transform: translateY(50%); }
+.ind-barra { display: flex; flex-direction: column; gap: 4px; justify-content: center; }
+.ind-barra button { border: 1px solid var(--borde); background: var(--vidrio); color: var(--texto); border-radius: 8px; width: 26px; height: 26px; font-size: 13px; cursor: pointer; backdrop-filter: blur(10px); }
+.ind-barra button[hidden] { display: none; }
+body.simulando-evac .ind.suelta { opacity: 0; visibility: hidden; }
+@media (hover: none) { .ind-ctrl { opacity: 1; } }
