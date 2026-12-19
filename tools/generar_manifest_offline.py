@@ -22,8 +22,8 @@ import time
 RAIZ = pathlib.Path(__file__).resolve().parent.parent
 CARPETAS = ['css', 'js', 'data', 'img', 'figuras', 'assets', 'vendor', 'tiles']
 SUELTOS = ['index.html', 'manifest.webmanifest']
-EXCLUIR_EXT = {'.py', '.pyc', '.md', '.map', '.ts', '.psd', '.blend', '.blend1', '.log'}
-EXCLUIR_DIR = {'__pycache__', 'tutorial-video', 'node_modules'}
+EXCLUIR_EXT = {'.apk', '.exe', '.py', '.pyc', '.md', '.map', '.ts', '.psd', '.blend', '.blend1', '.log'}
+EXCLUIR_DIR = {'descargas', '__pycache__', 'tutorial-video', 'node_modules'}
 
 
 def addons_three_usados():

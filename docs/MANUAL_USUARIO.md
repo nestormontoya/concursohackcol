@@ -298,6 +298,17 @@ Pulse **Proyectar** en una guía. Se abre a pantalla completa con letra grande y
 4. Revise la vista previa y pulse **Imprimir**. La **clave de respuestas sale en una página aparte**.
 La línea de información avisa cuántas preguntas hay disponibles y cuántas páginas ocupará. Un taller de nivel básico con unas 6 preguntas cabe en una hoja.
 
+### 🧰 Taller de materiales: crear talleres y exámenes (también con VIVA)
+
+Es la primera sección del Modo Docente. Tiene cuatro botones grandes:
+
+- **📝 Crear taller**: abre el generador de talleres. Se elige el **tema** (sismos, placas tectónicas, tiempo y clima, El Niño y el ONI, agua y ríos, gestión del riesgo, territorio de Cartago, vientos, lluvias, deslizamientos, inundaciones o vendavales), el **grado** (6.º a 11.º), la **duración**, la **profundidad de Webb** (DOK 1 a 4), el **número de actividades** (3 a 10), si se incluyen **datos reales de Cartago** y si se imprime la **clave del docente** en página aparte. El taller trae encabezado institucional con el nombre del estudiante en blanco, objetivo, competencias ICFES de Ciencias Naturales (uso comprensivo del conocimiento científico, explicación de fenómenos e indagación), saberes previos, lectura sobre Cartago, actividades variadas (selección múltiple con justificación, cálculo con los modelos de la app, análisis de gráfica, experimento casero seguro, trabajo con el mapa), autoevaluación y rúbrica con la escala institucional (Superior 4,6-5,0 · Alto 4,0-4,5 · Básico 3,0-3,9 · Bajo 1,0-2,9). Se puede **imprimir o guardar en PDF**, **copiar como texto** y **descargar en .html o .doc** (Word).
+- **🧪 Examen tipo ICFES**: simulacro Saber 11 con varios tipos de pregunta, cantidad de preguntas, nota mínima y máxima configurables, datos del estudiante, calificación final y diploma o constancia.
+- **📊 Registro de notas**: los resultados de los exámenes guardados en este dispositivo, con exportación CSV.
+- **✨ Pedirle a VIVA**: VIVA entiende pedidos como «hazme un taller de sismos para noveno», «crea un examen tipo ICFES de 20 preguntas sobre El Niño» o «genera una evaluación de placas con nota sobre 5» y abre el generador ya configurado (tema, grado, cantidad de preguntas y escala de notas). Funciona sin clave de IA.
+
+Con una clave de IA aparece **✨ Enriquecer con IA** en el generador de talleres: pide una lectura nueva y tres preguntas abiertas usando solo los datos del taller. Si la respuesta no es válida, se conserva el taller sin IA. Nunca se envían datos de estudiantes. Los cálculos usan valores ilustrativos de los modelos de la app: distancia con S − P (8,4 km/s), factor de seguridad de una ladera, caudal con Manning, presión del viento q = ½ρv² y promedio del ONI. Revise siempre el material antes de entregarlo.
+
 ---
 
 ## 7 bis. SeñaSegura 🤟 — inclusión de personas sordas

@@ -936,6 +936,18 @@ const ModoDocente = (() => {
         <div><b>Panel docente</b> · planear, ejecutar y evaluar con datos reales de Cartago.</div>
         <span class="do-privado">🔒 Todo se guarda solo en este navegador. No registre nombres de estudiantes.</span>
       </div>
+      ${seccion('materiales', '🧰', 'Taller de materiales', 'Crea talleres y exámenes tipo ICFES listos para imprimir, o pídeselos a VIVA', `
+        <div class="do-mat-rejilla">
+          <button type="button" class="do-mat-op" data-mat="taller" style="--c:#14b8a6"><span class="do-mat-ico" aria-hidden="true">📝</span><b>Crear taller</b><small>Lectura de Cartago, cálculos con los modelos de la app, gráfica, experimento casero, rúbrica y clave</small></button>
+          <button type="button" class="do-mat-op" data-mat="examen" style="--c:#f97316"><span class="do-mat-ico" aria-hidden="true">🧪</span><b>Examen tipo ICFES</b><small>Preguntas del banco, cantidad y escala de notas configurables, calificación final</small></button>
+          <button type="button" class="do-mat-op" data-mat="registro" style="--c:#60a5fa"><span class="do-mat-ico" aria-hidden="true">📊</span><b>Registro de notas</b><small>Resultados de los exámenes guardados en este dispositivo y exportación CSV</small></button>
+          <button type="button" class="do-mat-op" data-mat="viva" style="--c:#a78bfa"><span class="do-mat-ico" aria-hidden="true">✨</span><b>Pedirle a VIVA</b><small>Escribe, por ejemplo: «hazme un taller de sismos para noveno»</small></button>
+        </div>
+        <div class="do-mat-chips" role="group" aria-label="Pedidos de ejemplo para VIVA">
+          ${['Hazme un taller de sismos para noveno', 'Crea un examen tipo ICFES de 20 preguntas sobre El Niño', 'Genera una evaluación de placas con nota sobre 5', 'Arma un taller de deslizamientos para grado 11'].map((t) => `<button type="button" class="do-mat-chip" data-mat-viva="${esc(t)}">💬 ${esc(t)}</button>`).join('')}
+        </div>
+        <p class="do-fuentes">Los talleres usan el banco de 200 preguntas y los modelos de la app con valores ilustrativos (S − P, talud infinito, Manning, presión del viento, ONI). Revise siempre el material antes de entregarlo. Ningún dato de estudiantes se envía a la IA.</p>
+      `)}
       ${seccion('hoy', '🚦', 'Hoy en el aula', '<span id="do-fecha"></span> · condiciones del día y recomendaciones para la jornada', `
         <figure class="do-lamina">
           <img src="assets/ilustraciones/modos/docente-aula-simulacro.webp" width="1536" height="864" loading="lazy" decoding="async"
@@ -965,7 +977,7 @@ const ModoDocente = (() => {
         <b>Información educativa: no es una alerta oficial.</b> Ante una emergencia llame al 123 y siga al Consejo Municipal de Gestión del Riesgo.</p>
       `)}
       ${seccion('juegos', '🎮', 'Juegos y evaluación', 'Ruleta, ahorcado, escalera del saber y examen tipo ICFES con estadísticas y diploma', `
-        <p class="nota do-juegos-nota">Juegos con un banco de unas 200 preguntas de sismos, clima, El Niño, tectónica, agua y gestión del riesgo; el docente elige cuántas preguntas y el nivel.</p>
+        <p class="nota do-juegos-nota">Juegos con un banco de 200 preguntas de sismos, tectónica, tiempo y clima, El Niño, agua, gestión del riesgo y el territorio de Cartago; el docente elige cuántas preguntas y el nivel.</p>
         <div class="do-juegos" id="do-juegos-galeria"></div>
         <article class="do-tarjeta do-reto">
           <header class="do-tarjeta-cab"><h3>🏆 Reto final del cuaderno «Clima y sismos»</h3></header>
@@ -1106,6 +1118,25 @@ const ModoDocente = (() => {
     };
     const ETQ_ACCION = { educativo: '🎓 Modo Educativo', cientifico: '🔬 Modo Científico', evac: '🚨 Pestaña Evacuar', lab: '🧪 Laboratorio de ondas', obs: '📈 Datos del observatorio', crono: '⏱️ Ir al cronómetro', rubrica: '✅ Ir a la rúbrica', juegos: '🎮 Evaluar con un juego' };
     const preguntarIA = (texto) => ctx.verEnMapa(() => App.preguntar(texto));
+
+    /* ======================= 4.00 TALLER DE MATERIALES (talleres, examen, VIVA) ======================= */
+    $('#docente-materiales')?.addEventListener('click', (ev) => {
+      const chip = ev.target.closest('[data-mat-viva]');
+      if (chip) { if (typeof VivaChat !== 'undefined') VivaChat.preguntar(chip.dataset.matViva); return; }
+      const b = ev.target.closest('[data-mat]'); if (!b) return;
+      const q = b.dataset.mat;
+      if (q === 'taller') { if (typeof Talleres !== 'undefined') Talleres.abrir(); return; }
+      if (q === 'examen') {
+        if (typeof ExamenICFES !== 'undefined' && ExamenICFES.abrir) ExamenICFES.abrir();
+        else irA.juegos(); // respaldo: el examen tipo ICFES de la galería de juegos
+        return;
+      }
+      if (q === 'registro') {
+        if (typeof ExamenICFES !== 'undefined' && ExamenICFES.abrir) { ExamenICFES.abrir(); document.querySelector('.ex-ov [data-x="registro"]')?.click(); } else irA.juegos();
+        return;
+      }
+      if (q === 'viva' && typeof VivaChat !== 'undefined') VivaChat.abrir();
+    });
 
     /* ======================= 4.0 JUEGOS (delegado a js/juegos.js) ======================= */
     const galeria = $('#do-juegos-galeria');
@@ -2088,6 +2119,7 @@ if (typeof Modos !== 'undefined') {
     subtitulo: 'Hoy en el aula · guías · actividades · juegos · simulacros · evaluación',
     icono: '📋',
     secciones: [
+      { id: 'materiales', titulo: 'Taller de materiales', icono: '🧰' },
       { id: 'hoy', titulo: 'Hoy en el aula', icono: '🚦' },
       { id: 'clase', titulo: 'Datos de hoy', icono: '💬' },
       { id: 'guias', titulo: 'Guías', icono: '🧑‍🏫' },

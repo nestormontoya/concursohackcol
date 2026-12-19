@@ -1,18 +1,18 @@
 {
  "nombre": "Cartago Viva 360 IA — paquete sin conexión",
- "version": "2c5ce9e792d6",
- "generado": "2026-12-19T14:45:39",
- "total_archivos": 1018,
- "total_bytes": 39120164,
- "total_mb": 39.1,
+ "version": "a2e4aa77669b",
+ "generado": "2026-12-19T15:13:01",
+ "total_archivos": 1024,
+ "total_bytes": 39337216,
+ "total_mb": 39.3,
  "por_carpeta_mb": {
   "(raíz)": 0.03,
   "assets": 4.19,
-  "css": 0.8,
-  "data": 4.29,
+  "css": 0.84,
+  "data": 4.31,
   "figuras": 1.16,
   "img": 0.12,
-  "js": 2.58,
+  "js": 2.74,
   "tiles": 21.98,
   "vendor": 3.98
  },
@@ -20,7 +20,7 @@
  "archivos": [
   {
    "url": "index.html",
-   "bytes": 27419
+   "bytes": 27752
   },
   {
    "url": "manifest.webmanifest",
@@ -35,6 +35,10 @@
    "bytes": 42980
   },
   {
+   "url": "css/celular.css",
+   "bytes": 9737
+  },
+  {
    "url": "css/centro-avisos.css",
    "bytes": 12168
   },
@@ -47,6 +51,10 @@
    "bytes": 1763
   },
   {
+   "url": "css/examen-icfes.css",
+   "bytes": 20734
+  },
+  {
    "url": "css/ia-config.css",
    "bytes": 13824
   },
@@ -56,7 +64,7 @@
   },
   {
    "url": "css/juegos.css",
-   "bytes": 67060
+   "bytes": 69378
   },
   {
    "url": "css/lab3d.css",
@@ -76,7 +84,7 @@
   },
   {
    "url": "css/modo-docente.css",
-   "bytes": 39290
+   "bytes": 41026
   },
   {
    "url": "css/modo-educativo.css",
@@ -115,6 +123,10 @@
    "bytes": 56792
   },
   {
+   "url": "css/taller.css",
+   "bytes": 4044
+  },
+  {
    "url": "css/temas.css",
    "bytes": 290602
   },
@@ -147,6 +159,10 @@
    "bytes": 169152
   },
   {
+   "url": "js/celular.js",
+   "bytes": 15557
+  },
+  {
    "url": "js/centro-avisos.js",
    "bytes": 48043
   },
@@ -167,6 +183,10 @@
    "bytes": 99936
   },
   {
+   "url": "js/examen-icfes.js",
+   "bytes": 65042
+  },
+  {
    "url": "js/geo.js",
    "bytes": 6216
   },
@@ -180,7 +200,7 @@
   },
   {
    "url": "js/juegos.js",
-   "bytes": 181242
+   "bytes": 185534
   },
   {
    "url": "js/lab3d.js",
@@ -204,7 +224,7 @@
   },
   {
    "url": "js/modo-docente.js",
-   "bytes": 177115
+   "bytes": 182441
   },
   {
    "url": "js/modo-educativo.js",
@@ -267,6 +287,10 @@
    "bytes": 110625
   },
   {
+   "url": "js/taller-generador.js",
+   "bytes": 65994
+  },
+  {
    "url": "js/tarjetas.js",
    "bytes": 6575
   },
@@ -280,7 +304,7 @@
   },
   {
    "url": "js/viva-chat.js",
-   "bytes": 79164
+   "bytes": 86887
   },
   {
    "url": "js/volver.js",
@@ -336,7 +360,7 @@
   },
   {
    "url": "data/conocimiento.json",
-   "bytes": 286157
+   "bytes": 300373
   },
   {
    "url": "data/corregimientos.geojson",

@@ -181,6 +181,7 @@ const MODULOS = [
   ['js/sena-segura.js', 'SeñaSegura: inclusión de personas sordas'], ['js/riesgos.js', 'Riesgos: deslizamientos, inundaciones y vendavales'],
   ['js/lab3d.js', 'Laboratorio 3D'], ['js/pangea3d.js', 'De Pangea a hoy (globo 3D)'], ['js/juegos.js', 'Juegos educativos'], ['js/python-lab.js', 'Laboratorio Python'],
   ['js/plano.js', 'Plano estilo GeoGebra'], ['js/avisos.js', 'Avisos a la comunidad educativa'],
+  ['js/taller-generador.js', 'Generador de talleres del docente'], ['js/examen-icfes.js', 'Examen tipo ICFES'],
 ];
 for (const [f, t] of MODULOS) if (fs.existsSync(path.join(RAIZ, f))) cabecera(f, t);
 

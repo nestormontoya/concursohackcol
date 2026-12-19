@@ -125,7 +125,7 @@ const VivaChat = (() => {
     ciudadano: ['¿Hubo sismos cerca de Cartago?', '¿Cómo está El Niño hoy?', '¿Dónde está el simulador de evacuación?', '¿Qué hago en un sismo?', '¿Cómo está el clima en Cartago?'],
     educativo: ['Explícame las ondas P y S', '¿Por qué llueve en abril?', '¿Qué es el índice ONI?', 'Llévame a la sección de placas'],
     cientifico: ['¿Qué es Gutenberg-Richter?', 'Interpreta el pronóstico ONI', '¿Cómo saco la distancia con S − P?', 'Abre el laboratorio Python'],
-    docente: ['Arma una guía de 1 hora sobre sismos', 'Genera un taller', '¿Cómo hago un simulacro?', 'Abre la rúbrica'],
+    docente: ['Hazme un taller de sismos para noveno', 'Crea un examen tipo ICFES de 20 preguntas sobre El Niño', 'Genera una evaluación de placas con nota sobre 5', 'Arma una guía de 1 hora sobre sismos', '¿Cómo hago un simulacro?'],
     senasegura: ['Activa el modo visual', '¿Qué hago en un sismo?', 'Abre el sismógrafo', 'Explícamelo en lectura fácil'],
     lab3d: ['¿Qué muestra este 3D?', '¿Qué es la zona de Wadati-Benioff?', 'Muéstrame la Tierra en corte'],
     riesgos: ['¿Cuándo hay riesgo de deslizamiento?', '¿Qué hago en una inundación?', '¿Qué es un vendaval?'],
@@ -205,6 +205,9 @@ const VivaChat = (() => {
     { id: 'ci-datos', t: '🗂️ Científico · Datos reales', re: /datos reales|descargar datos|csv/, ir: () => irSeccion('cientifico', 'datos') },
     // Modo Docente
     { id: 'do', t: '📋 Modo Docente', re: /modo docente/, ir: () => irModo('docente') },
+    { id: 'do-mat', t: '🧰 Docente · Taller de materiales', re: /taller de materiales|materiales del docente/, ir: () => irSeccion('docente', 'materiales') },
+    { id: 'do-taller', t: '📝 Crear taller imprimible', re: /generador de talleres|crear taller/, ir: () => { if (typeof Talleres !== 'undefined') Talleres.abrir(); else irSeccion('docente', 'materiales'); } },
+    { id: 'do-examen', t: '🧪 Examen tipo ICFES', re: /examen tipo icfes|simulacro saber/, ir: () => { if (typeof ExamenICFES !== 'undefined') ExamenICFES.abrir(); else irSeccion('docente', 'juegos'); } },
     { id: 'do-hoy', t: '🚦 Docente · Hoy en el aula', re: /hoy en el aula|sem[aá]foro/, ir: () => irSeccion('docente', 'hoy') },
     { id: 'do-guias', t: '🧑‍🏫 Docente · Guías de clase', re: /gu[ií]a(s)?( de clase)?|plan de clase|plan de aula/, ir: () => irSeccion('docente', 'guias') },
     { id: 'do-act', t: '📝 Docente · Actividades y talleres', re: /taller|actividad|sopa de letras|crucigrama/, ir: () => irSeccion('docente', 'actividades') },
@@ -284,7 +287,8 @@ const VivaChat = (() => {
     { re: /por qu[eé] tiembla|riesgo s[ií]smico|amenaza s[ií]smica|placa(s)?|subducci|nazca/, r: () => `Colombia está donde se encuentran las placas **Nazca, Caribe y Suramérica**. La placa de **Nazca se hunde (subduce)** bajo Suramérica: por eso bajo el Eje Cafetero hay sismos a **profundidad intermedia** (la zona de Wadati-Benioff) y fallas activas en la corteza, como el sistema Romeral. El sismo de **Armenia (1999, M 6,1, USGS)** fue superficial y muy dañino. Míralo en el Laboratorio 3D.`, acc: ['lab3d', 'ed-placas', 'ci-tectonica'] },
     { re: /wadati|benioff|qu[eé] muestra (este|el) 3d|laboratorio 3d/, r: () => `El **Laboratorio 3D** dibuja los **hipocentros reales** (USGS) bajo un bloque de terreno de la región. Los focos dibujan una **superficie inclinada que se hunde hacia el oriente**: es la **zona de Wadati-Benioff**, la placa de Nazca descendiendo bajo Suramérica. Gira con el ratón y filtra por magnitud y año.`, acc: ['lab3d', 'tierra'] },
     { re: /gu[ií]a (de )?(1|una) hora|plan de clase|guia de clase|arma una gu[ií]a/, r: () => `**Guía de 1 hora: «¿Por qué tiembla en Cartago?»** (grado 8.º-11.º)\n1. **Inicio (10 min):** pregunta detonante: «¿Alguien ha sentido un temblor?». Muestra en el mapa los sismos M ≥ 5.\n2. **Exploración (15 min):** en Educativo → *¿Qué es un sismo?*, simulación de ondas P y S.\n3. **Cálculo (15 min):** con S − P = 5 s y d = Δt·8,4 km/s, estiman la distancia (≈ 42 km, Armenia 1999).\n4. **Aplicación (10 min):** ruta de evacuación del colegio en 🚨 Evacuar.\n5. **Cierre (10 min):** juego de la ruleta o quiz y «lo que aprendí».\n\n**Evidencia:** cálculo correcto y ruta explicada. En **Docente → Guías** hay guías listas con citas del Plan de Área 2027.`, acc: ['do-guias', 'do-juegos', 'evac'] },
-    { re: /taller|sopa|crucigrama|actividad/, r: () => `En **Docente → Actividades** está el **generador de talleres**: eliges tema, grado y número de preguntas y sale un taller imprimible, además de sopa de letras y crucigrama. Te llevo allá.`, acc: ['do-act', 'do-imp'] },
+    { re: /taller|sopa|crucigrama|actividad/, r: () => `En **Docente → 🧰 Taller de materiales** está el **generador de talleres**: eliges tema, grado (6.º-11.º), duración, profundidad de Webb y número de actividades, y sale un taller imprimible con lectura de Cartago, cálculos, gráfica, experimento, rúbrica y clave. Pídemelo así: «hazme un taller de sismos para noveno». En **Docente → Actividades** siguen la sopa de letras y el crucigrama.`, acc: ['do-taller', 'do-mat', 'do-act'] },
+    { re: /examen|icfes|prueba saber/, r: () => `El **examen tipo ICFES** (Docente → 🧰 Taller de materiales) elige preguntas del banco, la cantidad, la nota mínima y máxima, recoge los datos del estudiante y entrega la calificación final. Pídemelo así: «crea un examen tipo ICFES de 20 preguntas sobre El Niño».`, acc: ['do-examen', 'do-mat'] },
     { re: /simulacro/, r: () => `**Simulacro en 5 pasos:** 1) avisa a la comunidad (📣 Avisos), 2) define rutas y punto de encuentro (🚨 Evacuar lo simula), 3) alarma y «agáchate, cúbrete, sujétate», 4) evacuación cronometrada (Docente → Simulacro tiene el cronómetro), 5) conteo y evaluación de mejoras.`, acc: ['do-sim', 'evac', 'avisos'] },
     { re: /r[uú]brica|evaluar/, r: () => `La **rúbrica** de Docente tiene criterios con niveles Superior (4,6-5,0), Alto (4,0-4,5), Básico (3,0-3,9) y Bajo (1,0-2,9). Te la abro.`, acc: ['do-rub'] },
     { re: /modo visual|alerta visual|sord/, r: () => `**SeñaSegura** es la capa de inclusión para personas sordas: alerta visual de pantalla completa con colores, formas y vibración, pictogramas «Agáchate · Cúbrete · Sujétate», auxilio que el teléfono dice en voz alta y sismógrafo de bolsillo. Para ver el modo visual pulsa **«⚠️ Probar alerta»**. No inventa señas de la LSC: usa pictogramas.`, acc: ['ss-alerta', 'ss-auxilio'] },
@@ -384,7 +388,7 @@ const VivaChat = (() => {
 
   const NOMBRE_MODO = { educativo: 'Modo Educativo', cientifico: 'Modo Científico', docente: 'Modo Docente', senasegura: 'SeñaSegura', riesgos: 'Riesgos', ciencia: 'Pestaña Ciencia', juegos: 'Juegos (Docente)', manual: 'Manual del usuario', proyecto: 'Documento del proyecto', app: 'Funcionamiento de la app' };
   const nombreFuente = (c) => (c.fuente === 'Cartago_Viva_360_IA.md' ? 'Propuesta del proyecto (puede incluir ideas a futuro)' : NOMBRE_MODO[c.modo] || c.modo);
-  const NAV_DE_MODULO = { evacuacion: 'evac', movilidad: 'evac', mensajero: 'mensajero', perfil: 'perfil', direcciones: 'perfil', 'sena-segura': 'ss', riesgos: 'rg', lab3d: 'lab3d', pangea3d: 'ci-deriva', 'modo-educativo': 'ed', 'modo-cientifico': 'ci', 'modo-docente': 'do', juegos: 'do-juegos', 'python-lab': 'ci-python', plano: 'ci-estadistica', avisos: 'avisos', ciencia: 'lab', tarjetas: 'mapa', modos: 'ed', ia: 'mapa' };
+  const NAV_DE_MODULO = { evacuacion: 'evac', movilidad: 'evac', mensajero: 'mensajero', perfil: 'perfil', direcciones: 'perfil', 'sena-segura': 'ss', riesgos: 'rg', lab3d: 'lab3d', pangea3d: 'ci-deriva', 'modo-educativo': 'ed', 'modo-cientifico': 'ci', 'modo-docente': 'do', 'taller-generador': 'do-taller', 'examen-icfes': 'do-examen', juegos: 'do-juegos', 'python-lab': 'ci-python', plano: 'ci-estadistica', avisos: 'avisos', ciencia: 'lab', tarjetas: 'mapa', modos: 'ed', ia: 'mapa' };
   /** Acción «Abrir esta sección» para un trozo de la base de conocimiento. */
   function destinoTrozo(c) {
     switch (c.modo) {
@@ -812,6 +816,70 @@ const VivaChat = (() => {
   }
 
   /** Envía la pregunta: navegación directa, motor IA (con clave) o respuesta local. */
+  /* ------------------------------------------------------------------
+   *  Pedidos de MATERIAL para el docente: «hazme un taller de sismos para
+   *  noveno», «crea un examen tipo ICFES de 20 preguntas sobre El Niño»,
+   *  «genera una evaluación de placas con nota sobre 5». Exige un verbo de
+   *  creación (para que «¿cómo hago un taller?» siga siendo una pregunta).
+   *  Devuelve { tipo: 'taller'|'examen', tema, temaBanco, grado, n, notaMax, notaMin } o null.
+   * ------------------------------------------------------------------ */
+  const ORD_GRADO = { sexto: 6, septimo: 7, setimo: 7, octavo: 8, noveno: 9, decimo: 10, once: 11, undecimo: 11, onceavo: 11 };
+  const TEMA_PEDIDO = [
+    [/deslizamiento|derrumbe|talud|ladera/, 'deslizamientos', 'riesgo'], [/inundaci|creciente|desbord/, 'inundaciones', 'agua'],
+    [/vendaval/, 'vendavales', 'riesgo'], [/el nino|la nina|\boni\b|enos|enso/, 'enso', 'enso'], [/placa|tectonic|subducci|pangea|deriva/, 'tectonica', 'tectonica'],
+    [/sismo|terremoto|temblor|onda(s)? (p|s|sismica)/, 'sismos', 'sismos'], [/lluvia|precipitaci/, 'lluvias', 'clima'], [/viento|brisa/, 'vientos', 'clima'],
+    [/clima|tiempo atmosferico|temperatura/, 'clima', 'clima'], [/\brio(s)?\b|agua|cuenca|caudal/, 'agua', 'agua'],
+    [/riesgo|emergencia|evacuaci|desastre/, 'riesgo', 'riesgo'], [/territorio|cartago/, 'territorio', 'territorio'],
+  ];
+  function pedidoMaterial(texto) {
+    const t = sinTildes(texto);
+    if (!/\b(haz|hazme|hagame|crea|creame|cree|genera|generame|arma|armame|elabora|elaborame|prepara|preparame|disena|disename|quiero|necesito|dame|construye)\b/.test(t)) return null;
+    const esExamen = /\b(examen|evaluacion|prueba|quiz|simulacro saber|icfes)\b/.test(t.replace(/evaluacion (del|de) riesgo/g, ''));
+    const esTaller = /\b(taller|guia de trabajo)\b/.test(t);
+    if (!esExamen && !esTaller) return null;
+    const tm = TEMA_PEDIDO.find(([re]) => re.test(t.replace(/tipo icfes|icfes/g, '')));
+    let grado = null;
+    const g1 = t.match(/(?:grado|grupo)\s*(\d{1,2})\b/) || t.match(/\b(\d{1,2})\s*(?:\.?\s*[oº°](?![a-z])|mo\b|vo\b|no\b)(?!\s*preg)/);
+    if (g1 && +g1[1] >= 6 && +g1[1] <= 11) grado = +g1[1];
+    if (!grado) { const k = Object.keys(ORD_GRADO).find((o) => new RegExp(`\\b${o}\\b`).test(t)); if (k) grado = ORD_GRADO[k]; }
+    const nm = t.match(/(\d{1,2})\s*(preguntas|items|reactivos|actividades|puntos|ejercicios)/);
+    const sobre = t.match(/(?:sobre|maxima de|maximo de|hasta)\s*(\d{1,3}(?:[.,]\d)?)/);
+    const rango = t.match(/de\s*(\d{1,3}(?:[.,]\d)?)\s*a\s*(\d{1,3}(?:[.,]\d)?)/);
+    const minima = t.match(/(?:nota )?minima (?:de )?(\d{1,3}(?:[.,]\d)?)/);
+    const n2 = (x) => (x == null ? null : +String(x).replace(',', '.'));
+    let notaMin = n2(minima?.[1]) ?? (rango ? n2(rango[1]) : null), notaMax = n2(sobre?.[1]) ?? (rango ? n2(rango[2]) : null);
+    if (notaMin != null && notaMax != null && notaMax <= notaMin) notaMax = null;
+    return { tipo: esExamen && !/\btaller\b/.test(t) ? 'examen' : 'taller', tema: tm ? tm[1] : null, temaBanco: tm ? tm[2] : null, grado, n: nm ? +nm[1] : null, notaMax, notaMin };
+  }
+  const NOMBRE_TEMA_PEDIDO = { sismos: 'sismos', tectonica: 'placas tectónicas', enso: 'El Niño y el ONI', clima: 'tiempo y clima', agua: 'agua y ríos', riesgo: 'gestión del riesgo', territorio: 'Cartago y su territorio', vientos: 'vientos', lluvias: 'lluvias', deslizamientos: 'deslizamientos', inundaciones: 'inundaciones', vendavales: 'vendavales' };
+  /** Abre el generador correspondiente y devuelve el mensaje de VIVA (o null si no aplica). */
+  function atenderPedidoMaterial(texto) {
+    const p = pedidoMaterial(texto);
+    if (!p) return null;
+    const temaTxt = p.tema ? NOMBRE_TEMA_PEDIDO[p.tema] : null;
+    if (p.tipo === 'taller') {
+      if (typeof Talleres === 'undefined') return null;
+      const cfg = {}; if (p.tema) cfg.tema = p.tema; if (p.grado) cfg.grado = p.grado; if (p.n) cfg.n = Math.min(10, Math.max(3, p.n));
+      Talleres.abrir(cfg);
+      const c = Talleres.actual?.config || {};
+      return { md: `Listo: abrí el **generador de talleres** con el taller de **${NOMBRE_TEMA_PEDIDO[c.tema] || temaTxt || 'sismos'}** para **grado ${c.grado || p.grado || 9}.º** (${c.n || ''} actividades).${p.tema ? '' : ' No entendí el tema, así que dejé el último usado: cámbialo en la lista.'}\n\nIncluye lectura de Cartago, competencias ICFES, cálculo con los modelos de la app, gráfica, experimento casero, rúbrica con la escala institucional y clave para el docente. Puedes imprimirlo, guardarlo en PDF o descargarlo en .html y .doc.${hay.IA() && IA.lista() ? ' Con tu clave de IA aparece **✨ Enriquecer con IA** para una lectura y preguntas nuevas.' : ''}`, acc: ['do-mat'] };
+    }
+    if (typeof ExamenICFES === 'undefined' || !ExamenICFES.abrir) {
+      irSeccion('docente', 'juegos');
+      return { md: 'El examen tipo ICFES de la galería de juegos está en **Docente → Juegos y evaluación**. Te llevé allá.', acc: ['do-juegos'] };
+    }
+    const cfg = {};
+    if (p.temaBanco) cfg.temas = [p.temaBanco];
+    if (p.n) cfg.cantidad = p.n;
+    if (p.notaMax != null) cfg.notaMax = p.notaMax;
+    if (p.notaMin != null) cfg.notaMin = p.notaMin;
+    if (p.grado) cfg.grado = p.grado;
+    if (temaTxt) cfg.titulo = `Simulacro Saber · ${temaTxt.charAt(0).toUpperCase()}${temaTxt.slice(1)}`;
+    ExamenICFES.abrir(cfg);
+    const det = [p.n ? `**${p.n} preguntas**` : null, temaTxt ? `tema **${temaTxt}**` : null, p.grado ? `grado **${p.grado}.º**` : null, p.notaMax != null ? `nota de **${p.notaMin ?? 0} a ${p.notaMax}**` : null].filter(Boolean);
+    return { md: `Listo: abrí el **examen tipo ICFES**${det.length ? ` con ${det.join(', ')}` : ''}. Revisa la configuración (tipos de pregunta, tiempo, nota para aprobar) y pulsa comenzar. Al final entrega la calificación y el diploma o constancia, y guarda el resultado en el registro del docente.`, acc: ['do-mat'] };
+  }
+
   async function preguntar(texto) {
     texto = String(texto || '').trim();
     if (!texto || ocupado) return;
@@ -824,6 +892,13 @@ const VivaChat = (() => {
     const espera = pensando();
     const nav = buscarNav(texto);
     try {
+      // 0) Pedido de material del docente (taller o examen): abre el generador, con o sin clave.
+      const material = atenderPedidoMaterial(texto);
+      if (material) {
+        await new Promise((r) => setTimeout(r, 300));
+        responder(espera, { rol: 'viva', ...material });
+        return;
+      }
       // 1) Navegación explícita («llévame a…», «abre…»): inmediata, con o sin clave.
       const conIA = hay.IA() && IA.lista();
       const atajo = conIA ? (DONDE.test(sinTildes(texto)) && texto.length < 70) : PIDE_IR.test(sinTildes(texto));
@@ -1059,5 +1134,5 @@ const VivaChat = (() => {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar);
   else iniciar();
 
-  return { abrir, cerrar, alternar, preguntar, vista, _respuestaLocal: respuestaLocal, _buscarNav: buscarNav, _buscarKB: async (q, n) => { await cargarKB(); return buscarKB(q, n).map((r) => ({ id: r.c.id, modo: r.c.modo, seccion: r.c.seccion, titulo: r.c.titulo, s: +r.s.toFixed(2) })); } };
+  return { abrir, cerrar, alternar, preguntar, vista, _respuestaLocal: respuestaLocal, _pedidoMaterial: pedidoMaterial, _buscarNav: buscarNav, _buscarKB: async (q, n) => { await cargarKB(); return buscarKB(q, n).map((r) => ({ id: r.c.id, modo: r.c.modo, seccion: r.c.seccion, titulo: r.c.titulo, s: +r.s.toFixed(2) })); } };
 })();
