@@ -1,0 +1,197 @@
+/* ==========================================================================
+   Plano cartesiano estilo GeoGebra — Cartago Viva 360 IA (prefijo pl-)
+   ========================================================================== */
+.pl-raiz {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  border-radius: 14px;
+  overflow: hidden;
+  isolation: isolate;
+  border: 1px solid var(--borde, rgba(148, 163, 184, 0.18));
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  background: #0b1620;
+  user-select: none;
+  -webkit-user-select: none;
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --pl-acento: var(--acento, #2dd4bf);
+  --pl-acento2: var(--acento2, #a78bfa);
+}
+.pl-raiz.pl-tema-claro { background: #fff; border-color: rgba(100, 116, 139, 0.28); box-shadow: 0 6px 22px rgba(15, 23, 42, 0.12); }
+.pl-raiz.pl-tema-pizarra { background: #1b3727; border-color: rgba(240, 253, 244, 0.16); }
+.pl-raiz.pl-tema-papel { background: #faf5e6; border-color: rgba(124, 106, 85, 0.32); box-shadow: 0 6px 22px rgba(60, 40, 20, 0.14); }
+
+.pl-lienzo, .pl-capa { position: absolute; inset: 0; display: block; }
+.pl-lienzo { touch-action: none; cursor: grab; outline: none; }
+.pl-capa { pointer-events: none; }
+.pl-lienzo:focus-visible { box-shadow: inset 0 0 0 2px var(--pl-acento); }
+
+/* Pantalla completa (sobre la raíz propia) */
+.pl-raiz:fullscreen, .pl-raiz.pl-completa { height: 100vh !important; width: 100vw; border-radius: 0; border: 0; }
+.pl-raiz:-webkit-full-screen { height: 100vh !important; width: 100vw; border-radius: 0; }
+
+/* ---------- Tooltip ---------- */
+.pl-tip {
+  position: absolute; left: 0; top: 0; z-index: 3;
+  pointer-events: none;
+  max-width: min(260px, calc(100% - 12px));
+  padding: 6px 10px 7px;
+  border-radius: 10px;
+  font-size: 12px; line-height: 1.45; font-variant-numeric: tabular-nums;
+  color: #e2e8f0;
+  background: rgba(11, 22, 32, 0.9);
+  border: 1px solid rgba(45, 212, 191, 0.45);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  opacity: 0;
+  transition: opacity 0.14s ease, transform 0.07s linear;
+  white-space: nowrap;
+}
+.pl-tip.pl-visible { opacity: 1; }
+.pl-tip.pl-tip-suave { padding: 3px 8px; font-size: 11px; color: #cbd5e1; border-color: rgba(148, 163, 184, 0.28); background: rgba(11, 22, 32, 0.78); }
+.pl-tip b { font-weight: 700; }
+.pl-tip .pl-tip-etq { color: #94a3b8; font-size: 11px; }
+.pl-tema-claro .pl-tip, .pl-tema-papel .pl-tip { color: #1e293b; background: rgba(255, 255, 255, 0.95); box-shadow: 0 8px 22px rgba(15, 23, 42, 0.16); }
+.pl-tema-papel .pl-tip { background: rgba(253, 250, 240, 0.96); color: #2a2016; }
+.pl-tema-claro .pl-tip.pl-tip-suave, .pl-tema-papel .pl-tip.pl-tip-suave { color: #475569; border-color: rgba(100, 116, 139, 0.3); }
+.pl-tema-claro .pl-tip .pl-tip-etq, .pl-tema-papel .pl-tip .pl-tip-etq { color: #64748b; }
+.pl-tema-pizarra .pl-tip { background: rgba(20, 44, 29, 0.92); border-color: rgba(254, 240, 138, 0.5); }
+
+/* ---------- Panel de herramientas ---------- */
+.pl-panel {
+  position: absolute; top: 2px; right: 6px; z-index: 4;
+  display: flex; flex-direction: column;
+  width: 196px; min-width: 52px; min-height: 0;
+  max-width: calc(100% - 8px);
+  border-radius: 13px;
+  color: #e2e8f0;
+  background: rgba(12, 22, 32, 0.84);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+  backdrop-filter: blur(12px) saturate(1.25); -webkit-backdrop-filter: blur(12px) saturate(1.25);
+  transition: border-radius 0.22s ease, box-shadow 0.2s ease, opacity 0.2s;
+  overflow: hidden;
+  touch-action: none;
+}
+.pl-panel.pl-moviendo { box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5), 0 0 0 1px var(--pl-acento); transition: none; }
+.pl-tema-claro .pl-panel, .pl-tema-papel .pl-panel {
+  color: #1e293b; background: rgba(255, 255, 255, 0.9);
+  border-color: rgba(100, 116, 139, 0.3); box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16);
+}
+.pl-tema-papel .pl-panel { background: rgba(253, 250, 240, 0.93); color: #2a2016; border-color: rgba(124, 106, 85, 0.34); }
+.pl-tema-pizarra .pl-panel { background: rgba(18, 40, 26, 0.86); border-color: rgba(240, 253, 244, 0.2); }
+
+.pl-cab {
+  display: flex; align-items: center; gap: 4px;
+  padding: 4px 4px 2px 4px;
+  cursor: move; flex: none;
+}
+.pl-agarre { display: inline-flex; opacity: 0.55; }
+.pl-agarre svg { width: 14px; height: 14px; }
+.pl-cab-t { flex: 1; min-width: 0; font-size: 10.5px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; opacity: 0.7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pl-mini {
+  display: inline-grid; place-items: center; flex: none;
+  width: 24px; height: 24px; padding: 0; border: 0; border-radius: 7px;
+  background: transparent; color: inherit; opacity: 0.75; cursor: pointer;
+}
+.pl-mini svg { width: 15px; height: 15px; }
+.pl-mini:hover { opacity: 1; background: rgba(148, 163, 184, 0.16); }
+
+.pl-cuerpo { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 2px 6px 8px; scrollbar-width: thin; }
+.pl-btns { display: flex; flex-wrap: wrap; gap: 4px; }
+.pl-btn {
+  display: inline-grid; place-items: center;
+  width: 32px; height: 32px; padding: 0;
+  border-radius: 9px; border: 1px solid transparent;
+  background: rgba(148, 163, 184, 0.1); color: inherit;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, transform 0.12s, border-color 0.15s, box-shadow 0.15s;
+}
+.pl-btn:hover:not(:disabled) { background: rgba(148, 163, 184, 0.22); transform: translateY(-1px); }
+.pl-btn:active:not(:disabled) { transform: translateY(0) scale(0.95); }
+.pl-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+.pl-btn.pl-on {
+  color: #fff;
+  background: linear-gradient(135deg, rgba(45, 212, 191, 0.55), rgba(167, 139, 250, 0.55));
+  border-color: rgba(45, 212, 191, 0.55);
+  box-shadow: 0 2px 10px rgba(45, 212, 191, 0.22);
+}
+.pl-tema-claro .pl-btn, .pl-tema-papel .pl-btn { background: rgba(100, 116, 139, 0.1); }
+.pl-tema-claro .pl-btn:hover:not(:disabled), .pl-tema-papel .pl-btn:hover:not(:disabled) { background: rgba(100, 116, 139, 0.2); }
+.pl-tema-claro .pl-btn.pl-on, .pl-tema-papel .pl-btn.pl-on { color: #fff; background: linear-gradient(135deg, #0d9488, #7c3aed); border-color: transparent; }
+.pl-btn:focus-visible, .pl-mini:focus-visible, .pl-burbuja:focus-visible, .pl-tema:focus-visible, .pl-seg button:focus-visible {
+  outline: 2px solid var(--pl-acento); outline-offset: 1px;
+}
+
+/* Secciones desplegables (tema / estilo) */
+.pl-sec { margin-top: 8px; padding-top: 7px; border-top: 1px solid rgba(148, 163, 184, 0.2); }
+.pl-sec[hidden] { display: none; }
+.pl-sec-t { display: flex; justify-content: space-between; align-items: baseline; font-size: 10.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.72; margin: 4px 0 5px; }
+.pl-sec-t output { font-weight: 600; letter-spacing: 0; text-transform: none; opacity: 1; font-variant-numeric: tabular-nums; }
+.pl-temas { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 5px; }
+.pl-tema {
+  display: flex; align-items: center; gap: 6px; min-width: 0;
+  padding: 4px 6px 4px 4px; border-radius: 9px;
+  border: 1px solid rgba(148, 163, 184, 0.22); background: transparent; color: inherit;
+  font-size: 11.5px; font-weight: 600; cursor: pointer; text-align: left;
+}
+.pl-tema span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pl-tema i {
+  flex: none; width: 22px; height: 22px; border-radius: 6px;
+  background:
+    linear-gradient(135deg, transparent 54%, var(--b) 55% 64%, transparent 65%),
+    linear-gradient(45deg, transparent 54%, var(--c) 55% 64%, transparent 65%),
+    repeating-linear-gradient(0deg, var(--d) 0 1px, transparent 1px 5.5px),
+    repeating-linear-gradient(90deg, var(--d) 0 1px, transparent 1px 5.5px),
+    var(--a);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18);
+}
+.pl-tema:hover { border-color: rgba(148, 163, 184, 0.5); }
+.pl-tema.pl-on { border-color: var(--pl-acento); box-shadow: 0 0 0 1px var(--pl-acento) inset; }
+
+.pl-rango { width: 100%; accent-color: var(--pl-acento); margin: 0 0 4px; }
+.pl-seg { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 4px; }
+.pl-seg button {
+  min-width: 0; padding: 4px 4px; border-radius: 7px;
+  border: 1px solid rgba(148, 163, 184, 0.22); background: transparent; color: inherit;
+  font-size: 11px; font-weight: 600; cursor: pointer;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.pl-seg button.pl-on { border-color: var(--pl-acento); background: rgba(45, 212, 191, 0.16); }
+.pl-chk { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 12px; cursor: pointer; }
+.pl-chk input { accent-color: var(--pl-acento); margin: 0; }
+
+/* Asa de redimensionar (abajo a la izquierda, porque el panel se ancla a la derecha) */
+.pl-redim {
+  position: absolute; left: 0; bottom: 0; width: 16px; height: 16px;
+  cursor: nesw-resize; touch-action: none; opacity: 0.55;
+  background:
+    linear-gradient(225deg, transparent 0 46%, currentColor 47% 53%, transparent 54% 64%, currentColor 65% 71%, transparent 72%);
+  border-bottom-left-radius: 12px;
+}
+.pl-redim:hover { opacity: 1; color: var(--pl-acento); }
+
+/* Burbuja (panel plegado) */
+.pl-burbuja { display: none; }
+.pl-panel.pl-plegado {
+  width: 32px !important; height: 32px !important; min-width: 0;
+  border-radius: 50%;
+  padding: 0;
+}
+.pl-panel.pl-plegado .pl-cab, .pl-panel.pl-plegado .pl-cuerpo, .pl-panel.pl-plegado .pl-redim { display: none; }
+.pl-panel.pl-plegado .pl-burbuja {
+  display: grid; place-items: center;
+  width: 100%; height: 100%; padding: 0; border: 0; border-radius: 50%;
+  background: radial-gradient(circle at 30% 25%, rgba(45, 212, 191, 0.35), transparent 60%), transparent;
+  color: inherit; cursor: grab; touch-action: none;
+}
+.pl-panel.pl-plegado .pl-burbuja:hover { background: radial-gradient(circle at 30% 25%, rgba(45, 212, 191, 0.55), transparent 65%), rgba(148, 163, 184, 0.12); }
+.pl-panel.pl-plegado.pl-moviendo .pl-burbuja { cursor: grabbing; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pl-panel, .pl-btn, .pl-tip { transition: none; }
+}
+@media (forced-colors: active) {
+  .pl-btn, .pl-tema, .pl-seg button, .pl-panel { border: 1px solid ButtonText; }
+  .pl-btn.pl-on { outline: 2px solid Highlight; }
+}

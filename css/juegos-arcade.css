@@ -1,0 +1,344 @@
+/* ============================================================================
+   Juegos arcade (js/juegos-arcade.js) — prefijo ar-
+   Regla de diseño: NADA se superpone.
+     HUD (se parte en filas) → franja de avisos de altura fija → zona de juego.
+     Zona de juego = rejilla [cruceta] [tablero] [acción]:
+       · vertical: tablero arriba; cruceta y acción en una franja DEBAJO;
+       · horizontal: cruceta a la izquierda y acción a la derecha.
+     El canvas se escala (JS) al espacio que queda en .ar-escenario.
+     Inicio / pausa / nivel / fin: capa que cubre toda la escena y se desplaza.
+   ============================================================================ */
+.ar-escena {
+  --ar-color: #2dd4bf;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  height: 100%;
+  min-height: min(380px, 70vh);
+  min-width: 0;
+  padding: 6px;
+  box-sizing: border-box;
+  color: var(--texto, #e2e8f0);
+  background: radial-gradient(120% 90% at 50% 0%, rgba(45, 212, 191, 0.08), transparent 60%), #070d15;
+  border-radius: 14px;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.ar-escena.ar-res { background: radial-gradient(120% 90% at 50% 0%, rgba(249, 115, 22, 0.1), transparent 60%), #0a0c10; }
+
+/* ---------- HUD ---------- */
+.ar-hud {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.ar-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  padding: 4px 9px;
+  border-radius: 99px;
+  font-size: 12.5px;
+  line-height: 1.25;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--borde, rgba(148, 163, 184, 0.18));
+  font-variant-numeric: tabular-nums;
+}
+.ar-chip b { font-weight: 800; min-width: 2.2ch; text-align: right; }
+.ar-chip.ar-vidas b { min-width: 0; letter-spacing: -1px; font-size: 12px; }
+.ar-chip.ar-alerta { border-color: rgba(239, 68, 68, 0.7); background: rgba(239, 68, 68, 0.18); color: #fecaca; animation: ar-latido 0.9s ease-in-out infinite; }
+.ar-chip.ar-activo { border-color: rgba(253, 230, 138, 0.7); background: rgba(253, 230, 138, 0.16); color: #fef3c7; }
+.ar-esp { flex: 1 1 0; min-width: 0; }
+.ar-mini {
+  flex: none;
+  width: 34px;
+  height: 30px;
+  border-radius: 9px;
+  border: 1px solid var(--borde, rgba(148, 163, 184, 0.18));
+  background: rgba(255, 255, 255, 0.06);
+  font-size: 15px;
+  line-height: 1;
+}
+.ar-mini:hover { background: rgba(255, 255, 255, 0.14); }
+/* Música desactivada: botón atenuado y tachado (el estado también va en aria-pressed). */
+.ar-mini.ar-off { opacity: 0.5; position: relative; }
+.ar-mini.ar-off::after { content: ''; position: absolute; left: 22%; right: 22%; top: 50%; height: 2px; background: #f87171; transform: rotate(-35deg); border-radius: 2px; }
+.ar-escena.ar-con-tactil .ar-mini[data-acc='tactil'] { border-color: var(--ar-color); }
+
+/* ---------- Franja de avisos: altura FIJA, nunca encima del tablero ---------- */
+.ar-mensaje {
+  flex: none;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+}
+.ar-aviso {
+  max-width: 100%;
+  padding: 0 10px;
+  font-size: 12.5px;
+  line-height: 1.3;
+  text-align: center;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.ar-aviso.ver { opacity: 1; animation: ar-entrar 0.35s ease-out; }
+.ar-aviso kbd, .ar-ayuda kbd, .ar-cuerpo kbd {
+  display: inline-block;
+  min-width: 1.6em;
+  padding: 0 5px;
+  margin: 0 1px;
+  border-radius: 5px;
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  border-bottom-width: 2px;
+  background: rgba(15, 23, 42, 0.8);
+  font: 700 11px/1.5 'JetBrains Mono', ui-monospace, monospace;
+  text-align: center;
+}
+
+/* ---------- Zona de juego ---------- */
+.ar-zona {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-areas: 'esc';
+  gap: 8px;
+}
+.ar-escenario {
+  grid-area: esc;
+  position: relative;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+.ar-lienzo {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: block;
+  border-radius: 10px;
+  box-shadow: 0 0 0 1px rgba(148, 163, 184, 0.2), 0 12px 40px rgba(0, 0, 0, 0.55), 0 0 60px color-mix(in srgb, var(--ar-color) 18%, transparent);
+  touch-action: none;
+  cursor: crosshair;
+}
+.ar-tactil { display: none; }
+.ar-tactil-dir { grid-area: dir; }
+.ar-tactil-acc { grid-area: acc; }
+
+/* Con controles táctiles: VERTICAL → franja debajo del tablero */
+.ar-escena.ar-con-tactil .ar-zona {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-areas: 'esc esc' 'dir acc';
+}
+.ar-escena.ar-con-tactil .ar-tactil { display: flex; align-items: center; justify-content: center; }
+.ar-escena.ar-con-tactil .ar-tactil-dir { justify-content: flex-start; padding-left: 4px; }
+.ar-escena.ar-con-tactil .ar-tactil-acc { padding-right: 4px; }
+
+/* HORIZONTAL (pantalla más ancha que alta) → controles a los lados */
+@media (orientation: landscape) {
+  .ar-escena.ar-con-tactil .ar-zona {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-areas: 'dir esc acc';
+  }
+  .ar-escena.ar-con-tactil .ar-tactil-dir { padding-left: 0; }
+}
+
+.ar-dpad {
+  display: grid;
+  grid-template-columns: repeat(3, 48px);
+  grid-template-rows: repeat(3, 48px);
+  gap: 4px;
+  touch-action: none;
+}
+.ar-dpad button, .ar-accion {
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  font-size: 18px;
+  color: #fff;
+  touch-action: none;
+  transition: transform 0.08s, background 0.15s;
+}
+.ar-dpad [data-dir='arriba'] { grid-area: 1 / 2; }
+.ar-dpad [data-dir='izq'] { grid-area: 2 / 1; }
+.ar-dpad [data-dir='der'] { grid-area: 2 / 3; }
+.ar-dpad [data-dir='abajo'] { grid-area: 3 / 2; }
+.ar-dpad button.activo, .ar-accion.activo { background: color-mix(in srgb, var(--ar-color) 45%, transparent); transform: scale(0.94); }
+.ar-accion {
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--ar-color) 60%, #fff 10%), color-mix(in srgb, var(--ar-color) 35%, #000 40%));
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+}
+.ar-accion span { font-size: 26px; line-height: 1; }
+.ar-accion small { font-size: 10.5px; font-weight: 800; letter-spacing: 0.03em; }
+
+/* ---------- Capas: inicio, pausa, entre niveles, fin (cubren la escena) ---------- */
+.ar-capa {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  background: rgba(3, 7, 14, 0.72);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  animation: ar-aparecer 0.3s ease-out;
+}
+.ar-capa[hidden] { display: none; }
+.ar-tarjeta {
+  width: min(620px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 18px 20px 16px;
+  border-radius: 18px;
+  background: linear-gradient(160deg, rgba(15, 23, 42, 0.97), rgba(9, 14, 24, 0.97));
+  border: 1px solid color-mix(in srgb, var(--ar-color) 45%, transparent);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6), 0 0 40px color-mix(in srgb, var(--ar-color) 20%, transparent);
+  animation: ar-subir 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+  user-select: text;
+  -webkit-user-select: text;
+}
+.ar-titulo {
+  margin: 0 0 6px;
+  font-size: clamp(20px, 3.4vw, 28px);
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  background: linear-gradient(90deg, #fff, var(--ar-color));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.ar-logo { display: inline-block; -webkit-text-fill-color: initial; color: initial; animation: ar-flotar 2.4s ease-in-out infinite; }
+.ar-sub { margin: 0 0 10px; color: var(--suave, #94a3b8); font-size: 13px; }
+.ar-h3 { margin: 10px 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ar-color); }
+.ar-intro { margin: 0 0 8px; font-size: 14px; line-height: 1.5; }
+.ar-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ar-lista li {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.ar-ico { font-size: 18px; text-align: center; }
+.ar-punto { display: inline-block; width: 9px; height: 9px; margin: 0 3px 0 2px; border-radius: 50%; background: var(--c); box-shadow: 0 0 8px var(--c); vertical-align: 0; }
+.ar-cuerpo { min-width: 0; }
+/* Botones pegados al borde inferior de la tarjeta: siempre visibles en celular sin desplazar. */
+.ar-botones {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin: 14px -20px -16px;
+  padding: 10px 20px 14px;
+  background: linear-gradient(180deg, rgba(9, 14, 24, 0.86), rgb(9, 14, 24) 40%);
+  border-radius: 0 0 18px 18px;
+}
+.ar-btn { font-size: 15px; padding: 10px 20px; min-height: 44px; justify-content: center; }
+.ar-btn.btn { animation: ar-brillo 2.2s ease-in-out infinite; }
+.ar-detalles { margin-top: 6px; }
+.ar-detalles summary { cursor: pointer; font-weight: 700; color: var(--ar-color); padding: 6px 0; }
+
+.ar-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 8px;
+  margin: 8px 0 10px;
+}
+.ar-stats div {
+  padding: 10px 8px;
+  border-radius: 12px;
+  text-align: center;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  animation: ar-subir 0.5s both;
+}
+.ar-stats div:nth-child(2) { animation-delay: 0.08s; }
+.ar-stats div:nth-child(3) { animation-delay: 0.16s; }
+.ar-stats div:nth-child(4) { animation-delay: 0.24s; }
+.ar-stats b { display: block; font-size: 22px; font-weight: 900; color: #fff; font-variant-numeric: tabular-nums; }
+.ar-stats small { color: var(--suave, #94a3b8); font-size: 11.5px; }
+.ar-consejo {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--ar-color) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ar-color) 35%, transparent);
+}
+.ar-consejo span { font-size: 22px; }
+.ar-consejo p { margin: 0; font-size: 13.5px; line-height: 1.5; }
+.ar-siguiente { margin: 10px 0 0; font-size: 13px; color: var(--suave, #94a3b8); text-align: center; }
+.ar-capa-fin.ar-victoria .ar-tarjeta { border-color: rgba(253, 230, 138, 0.7); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6), 0 0 60px rgba(253, 230, 138, 0.25); }
+.ar-capa-fin.ar-victoria .ar-titulo { background-image: linear-gradient(90deg, #fde68a, #f59e0b, #fde68a); background-size: 200% 100%; animation: ar-oro 3s linear infinite; }
+.ar-capa-fin.ar-derrota .ar-tarjeta { border-color: rgba(148, 163, 184, 0.5); }
+
+/* ---------- Animaciones ---------- */
+@keyframes ar-aparecer { from { opacity: 0; } }
+@keyframes ar-subir { from { opacity: 0; transform: translateY(14px) scale(0.97); } }
+@keyframes ar-entrar { from { opacity: 0; transform: translateY(-4px); } }
+@keyframes ar-flotar { 50% { transform: translateY(-4px) rotate(-6deg); } }
+@keyframes ar-latido { 50% { box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.25); } }
+@keyframes ar-brillo { 50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--ar-color) 30%, transparent), 0 0 22px color-mix(in srgb, var(--ar-color) 45%, transparent); } }
+@keyframes ar-oro { to { background-position: 200% 0; } }
+
+/* ---------- Pantallas pequeñas: todo más compacto, nada encima de nada ---------- */
+@media (max-width: 760px) {
+  .ar-escena { padding: 4px; gap: 4px; min-height: min(340px, 72vh); }
+  .ar-chip { padding: 3px 7px; font-size: 11.5px; gap: 3px; }
+  .ar-chip.ar-vidas b { font-size: 10.5px; }
+  .ar-mini { width: 32px; height: 28px; font-size: 14px; }
+  .ar-mensaje { height: 32px; }
+  .ar-aviso { font-size: 11.5px; }
+  .ar-tarjeta { padding: 14px 14px 12px; }
+  .ar-botones { bottom: 0; margin: 10px -14px -12px; padding: 8px 14px 12px; }
+  .ar-lista li { font-size: 12.5px; padding: 6px 8px; }
+}
+@media (max-width: 420px) {
+  .ar-dpad { grid-template-columns: repeat(3, 44px); grid-template-rows: repeat(3, 44px); }
+  .ar-accion { width: 76px; height: 76px; }
+  .ar-stats b { font-size: 19px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ar-escena *, .ar-escena *::before, .ar-escena *::after { animation: none !important; transition: none !important; }
+}
