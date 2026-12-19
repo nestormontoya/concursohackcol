@@ -58,7 +58,8 @@ const Movilidad = (() => {
   /* ---------- Parámetros del modelo (supuestos documentados) ---------- */
   const P = {
     N: 500,
-    TOLERANCIA_CRUCE_M: 3,                // auditoría de contravía: ver auditar()
+    TOLERANCIA_CRUCE_M: 3,
+    X_MAX: 2,                             // tope de v/c por tramo: más allá BPR deja de ser válida (F ≤ 3,4)                // auditoría de contravía: ver auditar()
     WEIDMANN: { v0: 1.34, gamma: 1.913, rhoMax: 5.4 },
     BPR: { alfa: 0.15, beta: 4 },
     LIMITE_URBANO_MS: 50 / 3.6,           // Ley 2251 de 2022
@@ -200,5 +201,115 @@ const Movilidad = (() => {
     };
   }
 
-  return { P, weidmann, bpr, cargarSentidos, auditar, modelar, tiempoLibreVehiculo };
+  /**
+   * PERFIL DE VIAJE TRAMO A TRAMO (una realización del caos, para animarla).
+   *
+   *  · Campo de congestión a lo largo de la vía: proceso AR(1) cada ~100 m,
+   *        z_k = 0,7·z_{k−1} + ε_k,  ε ~ N(0; 0,35),   multiplicador = e^{z}
+   *    (los trancones aparecen en «parches» y no salpicados al azar).
+   *  · Las vías rápidas (OSRM ≥ 12 m/s: avenidas, troncales) reciben ×1,25 de demanda.
+ *  · x se limita a 2 por tramo (F ≤ 3,4): sobre saturación BPR deja de ser válida.
+   *  · Vehículos:  v = v_libre / F(x),  F = BPR.   Peatón: v = Weidmann(ρ), ρ = ρ_base·e^{z}.
+   *  · Paradas: en cada maniobra (semáforo, pare, cruce) con probabilidad 0,7 y
+   *    en obstrucciones Poisson (posición uniforme sobre la ruta).
+   *
+   * @param ruta        ruta OSRM con anotacion {distance, speed}
+   * @param maniobrasM  posiciones (m desde la partida) de los giros
+   * @returns {{tramos, total_s, total_m, libre_s, paradas}}
+   *   tramos: [{d0, d1, t0, t1, v, vLibre, nivel, causa}] (v = 0 → parada)
+   */
+  function recorrido(ruta, modo, escenario = 'sismo', hora = new Date().getHours(), maniobrasM = []) {
+    const M = P.MODOS[modo];
+    const rnd = mulberry32(semilla(`viaje|${modo}|${escenario}|${hora}|${Math.round(ruta.distancia_m)}`));
+    const a = ruta.anotacion;
+    const dist = a?.distance?.length ? a.distance : [ruta.distancia_m];
+    const vel = a?.speed?.length ? a.speed : dist.map(() => ruta.distancia_m / (ruta.duracion_s || 1));
+    const ol = P.OLEADA[escenario] || [0, 0];
+    const xBase = P.DEMANDA_HORA[hora % 24] + (ol[0] + ol[1]) / 2;
+    const rhoBase = escenario === 'sismo' ? 0.9 : 0.3;
+    const empujar = new Set();          // índices de tramo donde la bici va empujada
+    if (modo === 'bici') {
+      // Tramo de anotación k empieza en ini[k] m; se marca si se solapa con un paso «pushing bike».
+      const ini = []; dist.reduce((acum, x, k) => { ini[k] = acum; return acum + x; }, 0);
+      let acc = 0;
+      (ruta.pasos || []).forEach((s) => {
+        if (s.mode === 'pushing bike') ini.forEach((x, k) => { if (x < acc + s.distance && x + dist[k] > acc) empujar.add(k); });
+        acc += s.distance;
+      });
+    }
+    // 1) Tramos en movimiento (se parten en trozos de ≤ 100 m para el campo AR(1)).
+    const tramos = [];
+    let d = 0, z = 0, siguienteZ = 0;
+    dist.forEach((di, i) => {
+      let resto = di;
+      while (resto > 0.01) {
+        const trozo = Math.min(resto, 100);
+        if (d >= siguienteZ) { z = 0.7 * z + normal(rnd, 0, 0.35); siguienteZ = d + 100; }
+        // Media 1: la varianza estacionaria del AR(1) es 0,35²/(1−0,7²) ≈ 0,24 → se resta σ²/2.
+        const mult = Math.exp(z - 0.12);
+        let vLibre, v, nivel;
+        if (modo === 'pie') {
+          vLibre = P.WEIDMANN.v0;
+          const rho = Math.min(4, rhoBase * mult);
+          v = Math.max(0.25, weidmann(rho));
+        } else if (modo === 'bici') {
+          vLibre = empujar.has(i) ? M.empujando : M.v[0];
+          v = vLibre / bpr(Math.min(P.X_MAX, xBase * M.fraccionTrafico * mult));
+        } else {
+          const lim = limites?.get(`${a?.nodes?.[i]}>${a?.nodes?.[i + 1]}`) || P.LIMITE_URBANO_MS;
+          vLibre = Math.max(1.5, Math.min(vel[i] || lim, lim));
+          const peso = (vel[i] || 0) >= 12 ? 1.25 : 1;
+          v = vLibre / bpr(Math.min(P.X_MAX, xBase * M.fraccionTrafico * mult * peso));
+        }
+        const r = v / vLibre;
+        nivel = r > 0.75 ? 'libre' : r > 0.45 ? 'moderado' : r > 0.2 ? 'lento' : 'detenido';
+        tramos.push({ d0: d, d1: d + trozo, v, vLibre, nivel, causa: modo === 'pie' ? 'multitud' : empujar.has(i) ? 'empujando' : 'trafico' });
+        d += trozo; resto -= trozo;
+      }
+    });
+    const total_m = d;
+    // 2) Paradas: maniobras y obstrucciones.
+    const paradas = [];
+    const semaforosApagados = escenario === 'sismo' && rnd() < 0.6;
+    maniobrasM.forEach((pos) => {
+      if (pos <= 1 || pos >= total_m - 1 || rnd() > 0.7) return;
+      const dur = unif(rnd, M.giro) * (semaforosApagados && modo !== 'pie' ? 1.8 : 1);
+      if (dur > 0.5) paradas.push({ pos, dur, causa: modo === 'pie' ? 'Cruzando la calle' : semaforosApagados ? 'Cruce sin semáforo (se fue la luz)' : 'Semáforo o pare' });
+    });
+    const nObs = poisson(rnd, (P.OBSTRUCCIONES_KM[escenario] || 0) * total_m / 1000);
+    const CAUSAS = escenario === 'inundacion' ? ['Calle con agua: desvío lento', 'Vehículo varado', 'Árbol caído'] : ['Escombros en la vía', 'Vehículo varado', 'Poste o cable caído', 'Trancón: todos salen a la vez'];
+    for (let i = 0; i < nObs; i++) {
+      const dur = expo(rnd, P.DEMORA_OBSTRUCCION_S) * M.obstruccion;
+      if (dur > 2) paradas.push({ pos: unif(rnd, [0.1 * total_m, 0.9 * total_m]), dur, causa: CAUSAS[Math.floor(rnd() * CAUSAS.length)] });
+    }
+    paradas.sort((x, y) => x.pos - y.pos);
+    // 3) Línea de tiempo: se intercalan las paradas en su posición.
+    const linea = []; let t = 0, libre_s = 0, j = 0;
+    const meter = (tr) => { const dur = (tr.d1 - tr.d0) / tr.v; linea.push({ ...tr, t0: t, t1: t + dur }); t += dur; libre_s += (tr.d1 - tr.d0) / tr.vLibre; };
+    tramos.forEach((tr) => {
+      let ini = tr.d0;
+      while (j < paradas.length && paradas[j].pos < tr.d1) {
+        const p = paradas[j++];
+        if (p.pos > ini) meter({ ...tr, d0: ini, d1: p.pos });
+        linea.push({ d0: p.pos, d1: p.pos, v: 0, vLibre: tr.vLibre, nivel: 'detenido', causa: p.causa, t0: t, t1: t + p.dur });
+        t += p.dur; ini = p.pos;
+      }
+      if (tr.d1 > ini) meter({ ...tr, d0: ini });
+    });
+    return { tramos: linea, total_s: t, total_m, libre_s, paradas: paradas.length, semaforosApagados };
+  }
+
+  /** Estado del viaje en el segundo tSim: distancia recorrida, velocidad y tramo actual. */
+  function estadoEn(viaje, tSim, pista = { i: 0 }) {
+    const L = viaje.tramos;
+    let i = Math.min(pista.i, L.length - 1);
+    while (i < L.length - 1 && tSim > L[i].t1) i++;
+    while (i > 0 && tSim < L[i].t0) i--;
+    pista.i = i;
+    const tr = L[i];
+    const f = tr.t1 > tr.t0 ? Math.min(1, Math.max(0, (tSim - tr.t0) / (tr.t1 - tr.t0))) : 1;
+    return { d: tr.d0 + (tr.d1 - tr.d0) * f, v: tr.v, tramo: tr };
+  }
+
+  return { P, weidmann, bpr, cargarSentidos, auditar, modelar, tiempoLibreVehiculo, recorrido, estadoEn };
 })();

@@ -140,6 +140,10 @@ const Evacuacion = (() => {
     m.addLayer({ id: 'ruta-alt', type: 'line', source: 'ruta', filter: alt, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#94a3b8', 'line-width': 6, 'line-opacity': 0.75 } });
     m.addLayer({ id: 'ruta-halo', type: 'line', source: 'ruta', filter: sel, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 10, 'line-opacity': 0.35, 'line-blur': 2 } });
     m.addLayer({ id: 'ruta', type: 'line', source: 'ruta', filter: sel, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': 5 } });
+    // Tráfico simulado: la ruta elegida se repinta por niveles (verde → rojo) y las paradas como puntos.
+    m.addSource('trafico', { type: 'geojson', data: vacio() });
+    m.addLayer({ id: 'trafico', type: 'line', source: 'trafico', filter: ['==', ['geometry-type'], 'LineString'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': 7, 'line-opacity': 0.95 } });
+    m.addLayer({ id: 'trafico-paradas', type: 'circle', source: 'trafico', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 6, 'circle-color': '#dc2626', 'circle-stroke-color': '#fff', 'circle-stroke-width': 2 } });
     m.addLayer({ id: 'ruta-guiones', type: 'line', source: 'ruta', filter: sel, layout: { 'line-cap': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 2, 'line-dasharray': [0.5, 3] } });
     m.on('click', 'ruta-alt', (e) => { const i = e.features[0]?.properties?.i; if (i != null) seleccionarRuta(+i); });
     m.on('mouseenter', 'ruta-alt', () => { m.getCanvas().style.cursor = 'pointer'; });
@@ -352,11 +356,11 @@ const Evacuacion = (() => {
     }
     el.innerHTML = html;
     el.hidden = !html;
-    el.querySelector('[data-detener]')?.addEventListener('click', () => { detenerGuia(); detenerAnimacion(); banner(''); });
+    el.querySelector('[data-detener]')?.addEventListener('click', () => { detenerGuia(); detenerAnimacion(); banner(''); hud(''); mapa().easeTo({ padding: SIN_RELLENO, duration: 600 }); });
   }
 
   /** Actualiza el banner según la posición p (real o simulada) sobre la ruta elegida. */
-  function actualizarGuia(p, { enVivo = false } = {}) {
+  function actualizarGuia(p, { enVivo = false, tRest: tRestSim = null } = {}) {
     const res = estado.resultado; if (!res) return null;
     const ruta = res.rutas[res.sel];
     const acc = ruta.acc || (ruta.acc = acumulado(ruta.coords));
@@ -367,7 +371,7 @@ const Evacuacion = (() => {
     const k = ruta.pasosEn.findIndex((d) => d > pr.recorrido_km + 0.005);
     const siguiente = k >= 0 ? indicacion(ruta.pasos[k]) : indicacion(ruta.pasos[ruta.pasos.length - 1]);
     const hasta_m = k >= 0 ? (ruta.pasosEn[k] - pr.recorrido_km) * 1000 : restante_m;
-    const tRest = ruta.duracion_s * (restante_m / (total * 1000 || 1));
+    const tRest = tRestSim ?? ruta.duracion_s * (restante_m / (total * 1000 || 1));
     banner(`
       <div class="eg-flecha">${siguiente.icono}</div>
       <div class="eg-texto"><b>${siguiente.texto}</b><small>en ${fmtKm(hasta_m)} · faltan ${fmtKm(restante_m)} · ~${fmtMin(tRest)} ${enVivo ? '· 📡 GPS real' : '· simulación'}</small></div>
@@ -380,37 +384,151 @@ const Evacuacion = (() => {
    * ---------------------------------------------------------------------- */
   function detenerAnimacion() { cancelAnimationFrame(estado.animacion); estado.animacion = null; }
 
-  /** Anima el recorrido elegido; la cámara lo sigue y el banner da las indicaciones. */
+  /**
+   * Íconos vistos DESDE ARRIBA y apuntando al NORTE: el marcador se gira con el
+   * rumbo de la vía (rotationAlignment 'map') y se acuesta sobre el terreno
+   * (pitchAlignment 'map'), así el carro, la moto, la bici o la persona miran
+   * siempre hacia donde avanzan.
+   */
+  const ICONOS = {
+    carro: '<svg viewBox="0 0 24 42" width="22" height="38"><rect x="2.5" y="2" width="19" height="38" rx="6.5" fill="#ef4444" stroke="#fff" stroke-width="1.6"/><rect x="5.5" y="10" width="13" height="7.5" rx="2.2" fill="#0f172a" opacity=".85"/><rect x="5.5" y="29" width="13" height="5" rx="2" fill="#0f172a" opacity=".7"/><rect x="5" y="19.5" width="14" height="8" rx="1.5" fill="#dc2626"/><circle cx="7" cy="4.6" r="1.7" fill="#fef08a"/><circle cx="17" cy="4.6" r="1.7" fill="#fef08a"/><rect x="5" y="37.6" width="3.5" height="1.6" rx=".8" fill="#fca5a5"/><rect x="15.5" y="37.6" width="3.5" height="1.6" rx=".8" fill="#fca5a5"/></svg>',
+    moto: '<svg viewBox="0 0 18 42" width="16" height="38"><rect x="7" y="0.5" width="4" height="9" rx="2" fill="#111827" stroke="#fff" stroke-width=".8"/><rect x="7" y="32.5" width="4" height="9" rx="2" fill="#111827" stroke="#fff" stroke-width=".8"/><rect x="1" y="10" width="16" height="2.4" rx="1.2" fill="#e5e7eb"/><rect x="4" y="9" width="10" height="23" rx="4.5" fill="#f59e0b" stroke="#fff" stroke-width="1.2"/><circle cx="9" cy="17.5" r="4.3" fill="#1e293b" stroke="#fff" stroke-width="1"/><circle cx="9" cy="4" r="1.3" fill="#fef08a"/></svg>',
+    bici: '<svg viewBox="0 0 18 42" width="16" height="38"><rect x="7.5" y="0.5" width="3" height="11" rx="1.5" fill="#111827" stroke="#fff" stroke-width=".8"/><rect x="7.5" y="30.5" width="3" height="11" rx="1.5" fill="#111827" stroke="#fff" stroke-width=".8"/><rect x="2" y="11" width="14" height="2" rx="1" fill="#e5e7eb"/><rect x="8.3" y="11" width="1.4" height="20" fill="#22c55e"/><ellipse cx="9" cy="21" rx="6" ry="4.5" fill="#16a34a" stroke="#fff" stroke-width="1"/><circle cx="9" cy="18" r="3.4" fill="#fcd34d" stroke="#7c2d12" stroke-width=".8"/></svg>',
+    pie: '<svg viewBox="0 0 30 34" width="28" height="32"><path d="M15 1 L21 10 L9 10 Z" fill="#fff" opacity=".95"/><ellipse cx="15" cy="21" rx="10.5" ry="5.5" fill="#3b82f6" stroke="#fff" stroke-width="1.4"/><circle cx="15" cy="20" r="4.8" fill="#fcd34d" stroke="#7c2d12" stroke-width="1"/></svg>',
+  };
+  const SIN_RELLENO = { top: 0, bottom: 0, left: 0, right: 0 };
+  const COLOR_NIVEL = { libre: '#22c55e', moderado: '#facc15', lento: '#f97316', detenido: '#dc2626' };
+  const TEXTO_NIVEL = { libre: '🟢 Flujo libre', moderado: '🟡 Tráfico moderado', lento: '🟠 Congestión', detenido: '🔴 Detenido' };
+  const TEXTO_NIVEL_PIE = { libre: '🟢 Andén despejado', moderado: '🟡 Mucha gente', lento: '🟠 Multitud', detenido: '🔴 Detenido' };
+
+  /** Corta la polilínea entre las distancias d0 y d1 (m) a lo largo de la ruta. */
+  function cortar(coords, acc, d0, d1) {
+    const total = acc[acc.length - 1] * 1000 || 1;
+    const out = [puntoEn(coords, acc, d0 / total).p];
+    for (let i = 1; i < coords.length - 1; i++) { const d = acc[i] * 1000; if (d > d0 && d < d1) out.push(coords[i]); }
+    out.push(puntoEn(coords, acc, d1 / total).p);
+    return out;
+  }
+
+  /** Pinta la ruta por niveles de congestión (une los tramos consecutivos del mismo nivel). */
+  function pintarTrafico(ruta, viaje, acc) {
+    const feats = [], paradas = [];
+    let actual = null;
+    viaje.tramos.forEach((t) => {
+      if (t.d1 === t.d0) { paradas.push({ type: 'Feature', geometry: { type: 'Point', coordinates: puntoEn(ruta.coords, acc, t.d0 / (acc[acc.length - 1] * 1000)).p }, properties: { causa: t.causa } }); return; }
+      if (actual && actual.nivel === t.nivel) actual.d1 = t.d1;
+      else { actual && feats.push(actual); actual = { nivel: t.nivel, d0: t.d0, d1: t.d1 }; }
+    });
+    actual && feats.push(actual);
+    mapa().getSource('trafico')?.setData({ type: 'FeatureCollection', features: [
+      ...feats.map((f) => ({ type: 'Feature', geometry: { type: 'LineString', coordinates: cortar(ruta.coords, acc, f.d0, f.d1) }, properties: { color: COLOR_NIVEL[f.nivel] } })),
+      ...paradas,
+    ] });
+  }
+
+  const reloj = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+  const horaReloj = (base, s) => new Date(base.getTime() + s * 1000).toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' });
+
+  /** Panel de viaje en vivo (esquina del mapa). */
+  function hud(html) {
+    let el = $('evacHud');
+    if (!el) { el = document.createElement('div'); el.id = 'evacHud'; el.className = 'evac-hud'; $('mapa').appendChild(el); }
+    el.innerHTML = html; el.hidden = !html;
+    return el;
+  }
+
+  /**
+   * Anima el recorrido con TIEMPO SIMULADO: el ícono avanza a la velocidad del
+   * tramo según el perfil de viaje (tráfico, multitudes, semáforos, obstrucciones),
+   * gira con la vía, la cámara lo sigue y el panel muestra reloj, llegada y causa.
+   */
   function animarRecorrido(res, onProgreso) {
     detenerAnimacion();
     detenerGuia();
     const ruta = res.rutas[res.sel];
     const acc = ruta.acc || (ruta.acc = acumulado(ruta.coords));
+    if (!ruta.pasosEn) ubicarPasos(ruta, acc);
+    const maniobrasM = ruta.pasos.map((s, k) => (['depart', 'arrive'].includes(s.maneuver.type) || s.maneuver.modifier === 'straight' ? null : ruta.pasosEn[k] * 1000)).filter((x) => x != null);
+    const viaje = Movilidad.recorrido(ruta, res.modo, res.escenario, horaEvento(), maniobrasM);
+    estado.viaje = viaje;
+    pintarTrafico(ruta, viaje, acc);
+    const modelo = modeloDe(res, ruta);
+    const inicio = estado.hora == null ? new Date() : (() => { const d = new Date(); d.setHours(estado.hora, 0, 0, 0); return d; })();
+
     const el = document.createElement('div');
-    el.className = 'caminante';
-    el.textContent = CONFIG.PERFILES[res.modo].icono;
+    el.className = `vehiculo-evac ${res.modo}`;
+    el.innerHTML = ICONOS[res.modo] || ICONOS.pie;
     estado.caminante?.remove();
-    estado.caminante = new maplibregl.Marker({ element: el }).setLngLat(ruta.coords[0]).addTo(mapa());
-    let rumboSuave = mapa().getBearing(), ultimoBanner = 0;
-    const t0 = performance.now();
+    estado.caminante = new maplibregl.Marker({ element: el, rotationAlignment: 'map', pitchAlignment: 'map' }).setLngLat(ruta.coords[0]).addTo(mapa());
+
+    // Compresión del tiempo: el viaje real se ve en 18 a 45 s; el botón ⏩ lo acelera.
+    const base = viaje.total_s / Math.min(45, Math.max(18, viaje.total_s / 12));
+    let multiplicador = 1, tSim = 0, ultimo = performance.now(), ultimoBanner = 0, ultimoHud = 0;
+    let rumboIcono = puntoEn(ruta.coords, acc, 0.001).rumbo, rumboCam = rumboIcono;
+    const pista = { i: 0 };
+    const total_m = acc[acc.length - 1] * 1000;
+    const vehiculo = res.modo === 'carro' || res.modo === 'moto';
+    const textos = res.modo === 'pie' ? TEXTO_NIVEL_PIE : TEXTO_NIVEL;
+
+    const pintarHud = (e) => {
+      const restante = Math.max(0, viaje.total_s - tSim);
+      const demora = Math.max(0, tSim - (viaje.libre_s * (e.d / (viaje.total_m || 1))));
+      const kmh = e.v * 3.6, vmax = (res.modo === 'pie' ? 6 : res.modo === 'bici' ? 25 : 60);
+      hud(`
+        <div class="hud-cab"><span class="hud-icono">${CONFIG.PERFILES[res.modo].icono}</span><b>${res.destino.nombre}</b><button id="hudVel" title="Acelerar la simulación">⏩ ×${Math.round(base * multiplicador)}</button></div>
+        <div class="hud-fila">
+          <div><small>Tiempo de viaje</small><b>${reloj(tSim)}</b></div>
+          <div><small>Faltan</small><b>${reloj(restante)}</b></div>
+          <div><small>Llegada</small><b>${horaReloj(inicio, viaje.total_s)}</b></div>
+        </div>
+        <div class="hud-vel"><span style="width:${Math.min(100, (kmh / vmax) * 100)}%;background:${COLOR_NIVEL[e.tramo.nivel]}"></span><b>${Geo.fmtNum(kmh, kmh < 10 ? 1 : 0)} km/h</b></div>
+        <div class="hud-estado" style="border-color:${COLOR_NIVEL[e.tramo.nivel]}">${e.v === 0 ? `⏸ ${e.tramo.causa}` : textos[e.tramo.nivel]}${e.v !== 0 && e.tramo.causa === 'empujando' ? ' · caminando con la bici (contravía)' : ''}</div>
+        <div class="hud-prog"><i style="width:${((e.d / total_m) * 100).toFixed(1)}%"></i></div>
+        <small class="hud-pie">${fmtKm(Math.max(0, total_m - e.d))} por recorrer · ${vehiculo || res.modo === 'bici' ? `demora por tráfico y paradas +${reloj(demora)}` : `multitud y cruces +${reloj(demora)}`} · escenario 1 de ${modelo.muestras} (P50 ${Math.round(modelo.p50 / 60)} min)</small>`);
+      $('hudVel').onclick = () => { multiplicador = multiplicador >= 4 ? 1 : multiplicador * 2; };
+    };
+
     const paso = (ahora) => {
-      const t = Math.min(1, (ahora - t0) / CONFIG.DURACION_ANIM_MS);
-      const { p, rumbo } = puntoEn(ruta.coords, acc, t);
-      estado.caminante.setLngLat(p);
-      rumboSuave += ((((rumbo - rumboSuave) % 360) + 540) % 360 - 180) * 0.04; // giro suave de cámara
-      mapa().jumpTo({ center: p, bearing: rumboSuave, pitch: 62, zoom: res.modo === 'carro' ? 15.6 : 16.6 });
-      if (ahora - ultimoBanner > 250) { actualizarGuia(p); ultimoBanner = ahora; }
-      onProgreso?.(t);
-      if (t < 1) estado.animacion = requestAnimationFrame(paso);
+      const dt = Math.min(0.1, (ahora - ultimo) / 1000); ultimo = ahora;
+      tSim = Math.min(viaje.total_s, tSim + dt * base * multiplicador);
+      const e = Movilidad.estadoEn(viaje, tSim, pista);
+      const frac = e.d / total_m;
+      const { p } = puntoEn(ruta.coords, acc, frac);
+      // Rumbo mirando ~6 m adelante: el ícono no tiembla en los vértices de la vía.
+      const rumbo = puntoEn(ruta.coords, acc, Math.min(1, frac + 6 / total_m)).rumbo;
+      const giro = (de, a, k) => de + ((((a - de) % 360) + 540) % 360 - 180) * k;
+      rumboIcono = giro(rumboIcono, rumbo, 0.25);
+      rumboCam = giro(rumboCam, rumbo, 0.04);
+      estado.caminante.setLngLat(p).setRotation(rumboIcono);
+      el.classList.toggle('detenido', e.v === 0);
+      // Relleno inferior: el vehículo va en la parte alta de la pantalla y el panel de viaje no lo tapa.
+      mapa().jumpTo({ center: p, bearing: rumboCam, pitch: 62, zoom: vehiculo ? 15.8 : 16.6, padding: { top: 0, bottom: Math.min(300, mapa().getCanvas().clientHeight * 0.4), left: 0, right: 0 } });
+      if (ahora - ultimoBanner > 300) { actualizarGuia(p, { tRest: viaje.total_s - tSim }); ultimoBanner = ahora; }
+      if (ahora - ultimoHud > 150) { pintarHud(e); ultimoHud = ahora; }
+      onProgreso?.(frac);
+      if (tSim < viaje.total_s) estado.animacion = requestAnimationFrame(paso);
       else llegada(res);
     };
     estado.animacion = requestAnimationFrame(paso);
   }
 
   function llegada(res) {
-    if (estado.caminante) estado.caminante.getElement().textContent = '✅';
-    mapa().easeTo({ pitch: 45, zoom: 15.4, duration: 1800 });
+    const v = estado.viaje;
+    if (estado.caminante) estado.caminante.getElement().classList.add('llego');
+    mapa().easeTo({ pitch: 45, zoom: 15.4, duration: 1800, padding: SIN_RELLENO });
     banner(`<div class="eg-flecha">🏁</div><div class="eg-texto"><b>Llegaste a ${res.destino.nombre}</b><small>${ESCENARIOS[res.escenario].pasos[3]}</small></div><button data-detener aria-label="Cerrar">✕</button>`);
+    if (v) {
+      const extra = Math.max(0, v.total_s - v.libre_s);
+      hud(`<div class="hud-cab"><span class="hud-icono">🏁</span><b>Resumen del viaje simulado</b><button id="hudCerrar" title="Cerrar">✕</button></div>
+        <div class="hud-fila">
+          <div><small>Tiempo total</small><b>${reloj(v.total_s)}</b></div>
+          <div><small>Sin tráfico</small><b>${reloj(v.libre_s)}</b></div>
+          <div><small>Demora</small><b class="rojo">+${reloj(extra)}</b></div>
+        </div>
+        <p class="hud-nota">${v.paradas} parada(s)${v.semaforosApagados && res.modo !== 'pie' ? ' · semáforos apagados tras el sismo' : ''}. La demora equivale al ${Math.round((extra / (v.total_s || 1)) * 100)} % del viaje.
+        ${res.modo === 'carro' && extra > v.libre_s ? '<br>🚶 En este escenario el carro pasó más tiempo detenido o lento que avanzando: tras un sismo, salir a pie suele ser más rápido y deja las vías libres para ambulancias y bomberos.' : ''}</p>`);
+      $('hudCerrar').onclick = () => hud('');
+    }
   }
 
   /** Sacudida visual del mapa (respeta "reducir movimiento" del sistema). */
@@ -548,6 +666,8 @@ const Evacuacion = (() => {
     res.sel = i;
     res.avisos = advertencias(res.escenario, res.destino, res.rutas[i].coords);
     detenerAnimacion();
+    mapa().getSource('trafico')?.setData(vacio());
+    hud('');
     dibujar(res, false);
     pintarResultado(res);
   }
@@ -732,6 +852,9 @@ const Evacuacion = (() => {
     detenerGuia();
     cancelAnimationFrame(estado.animFranja);
     mapa().getSource('ruta')?.setData(vacio());
+    mapa().getSource('trafico')?.setData(vacio());
+    hud('');
+    mapa().setPadding(SIN_RELLENO);
     mapa().setLayoutProperty('franja-agua', 'visibility', 'none');
     ['marcadorDestino', 'caminante'].forEach((k) => { estado[k]?.remove(); estado[k] = null; });
     banner('');
