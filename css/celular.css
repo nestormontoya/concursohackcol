@@ -59,7 +59,7 @@
 .cel-arriba:focus-visible { outline: 3px solid #ffca80; outline-offset: 2px; }
 
 /* ---------- Botón «📲 Instalar app» ---------- */
-.cel-barra { position: fixed; left: 50%; top: 120px; transform: translateX(-50%); z-index: 900;
+.cel-barra { position: fixed; left: 50%; top: 120px; transform: translateX(-50%); z-index: 30; /* sobre mapa y paneles (4-5), bajo toda ventana (40 o más) */
   display: flex; align-items: center; gap: 8px; max-width: calc(100vw - 20px); animation: cel-entra .5s ease-out both; }
 .cel-barra [hidden] { display: none !important; }
 .cel-barra.cel-columna { transform: none; flex-direction: column; align-items: flex-start; gap: 6px; }
