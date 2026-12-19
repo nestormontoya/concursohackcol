@@ -2711,7 +2711,8 @@ print(f"Fracción del tiempo sobre el umbral de El Niño: {np.mean(oni >= 0.5):.
   function extra(est) {
     if (est._x) return est._x;
     const x = est.serie.map((s) => s.oni);
-    const aics = [1, 2, 3, 4, 5, 6].map((p) => ajusteAR(x, p).aic);
+    // Todos los órdenes se comparan sobre las MISMAS observaciones (t ≥ 6): si no, m = n − p cambia con p y el AIC se sesga.
+    const aics = [1, 2, 3, 4, 5, 6].map((p) => ajusteAR(x.slice(6 - p), p).aic);
     const pAIC = aics.indexOf(Math.min(...aics)) + 1;
     const principales = desagrupar(est.S);
     const corte = est.serie.findIndex((s) => s.anio >= 2000);
@@ -2763,7 +2764,7 @@ print(f"Fracción del tiempo sobre el umbral de El Niño: {np.mean(oni >= 0.5):.
       </div>
       <div class="ci-dos">
         <figure class="ci-fig ci-col"><figcaption>ONI observado y pronóstico ${etq('obs', 'NOAA CPC')} ${etq('pro', 'modelo AR')}</figcaption><div class="ci-g-oni-pron"></div></figure>
-        <div class="ci-col"><div class="ci-tabla-env"><table class="ci-tabla ci-t-oni-pron"><caption>Pronóstico (modelo) por temporada</caption><thead><tr><th>Temporada</th><th>ONI</th><th>IC 95 %</th><th>P(El Niño)</th><th>P(La Niña)</th></tr></thead><tbody></tbody></table></div>
+        <div class="ci-col"><div class="ci-tabla-env"><table class="ci-tabla ci-t-oni-pron"><caption>Pronóstico (modelo) por temporada</caption><thead><tr><th>Temporada</th><th>ONI</th><th>Predicción 95 %</th><th>P(ONI ≥ +0,5)</th><th>P(ONI ≤ −0,5)</th></tr></thead><tbody></tbody></table></div>
           <p class="ci-nota">P(El Niño) = P(ONI ≥ +0,5 °C) y P(La Niña) = P(ONI ≤ −0,5 °C) para esa temporada, con la distribución normal del pronóstico. Un episodio oficial exige 5 temporadas seguidas.</p></div>
       </div>
       <h4 class="ci-sub">🧪 Validación retrospectiva (hindcast): ¿el modelo le gana a «mañana igual que hoy»?</h4>
@@ -2784,11 +2785,11 @@ print(f"Fracción del tiempo sobre el umbral de El Niño: {np.mean(oni >= 0.5):.
           <div class="ci-formula">$$\\hat\\lambda = \\frac{n}{T},\\qquad \\Big[\\tfrac{1}{2}\\chi^2_{0{,}025;\\,2n},\\ \\tfrac{1}{2}\\chi^2_{0{,}975;\\,2n+2}\\Big]\\Big/T$$</div>
           <p class="ci-nota">Intervalo exacto de Garwood (1936) para la tasa. El conteo futuro K usa una binomial negativa: Poisson con λ incierto (a posteriori Gamma de Jeffreys), así la banda incluye la duda sobre λ y el azar del proceso.</p>
           <label class="ci-desl">Magnitud mínima M: <output class="ci-o-ms">5,0</output><input type="range" class="ci-in-ms" min="${fmt(X.mc, 1).replace(',', '.')}" max="6.5" step="0.1" value="5" aria-label="Magnitud mínima"></label>
-          <label class="ci-desl">Ventana futura t: <output class="ci-o-ts">10 años</output><input type="range" class="ci-in-ts" min="1" max="50" step="1" value="10" aria-label="Años a pronosticar"></label>
+          <label class="ci-desl">Ventana futura t: <output class="ci-o-ts">10 años</output><input type="range" class="ci-in-ts" min="1" max="50" step="1" value="10" aria-label="Ventana en años"></label>
           <label class="ci-check"><input type="checkbox" class="ci-in-des" checked> Quitar réplicas (Gardner y Knopoff, 1974)</label>
           <div class="ci-resultados ci-sis-res" aria-live="polite"></div>
         </div>
-        <figure class="ci-fig ci-col"><figcaption>Distribución del número de sismos K en la ventana ${etq('pro', 'modelo Poisson')}</figcaption><div class="ci-g-sis-pron"></div>
+        <figure class="ci-fig ci-col"><figcaption>Distribución del número de sismos K en la ventana ${etq('mod', 'conteo esperado, modelo de Poisson: estimación estadística, no predicción')}</figcaption><div class="ci-g-sis-pron"></div>
           <p class="ci-nota">Barras claras: dentro del intervalo de predicción del 95 %. Catálogo USGS desde 1990 (más completo que antes de esa fecha).</p></figure>
       </div>
       ${discutir(['¿Por qué la banda del ONI se ensancha con el horizonte y no se queda fija?', 'Si un modelo le gana a la persistencia a 1 temporada pero no a 6, ¿para qué sirve y para qué no?', 'Quitar las réplicas baja la tasa λ. ¿Por qué el modelo de Poisson las necesita fuera?'])}`;
@@ -2808,9 +2809,9 @@ print(f"Fracción del tiempo sobre el umbral de El Niño: {np.mean(oni >= 0.5):.
         grafEn(raiz.querySelector('.ci-g-oni-pron'), ctx, 300, 'ONI observado de las últimas 36 temporadas y pronóstico con bandas de predicción del 80 y 95 %', {
           type: 'line',
           data: { labels: etqs, datasets: [
-            { label: 'IC 95 % inf.', data: conUlt(f.map((q) => q.inf)), borderWidth: 0, pointRadius: 0, fill: false },
+            { label: 'Pred. 95 % inf.', data: conUlt(f.map((q) => q.inf)), borderWidth: 0, pointRadius: 0, fill: false },
             { label: 'Banda 95 %', data: conUlt(f.map((q) => q.sup)), borderWidth: 0, pointRadius: 0, fill: '-1', backgroundColor: degradado('255,202,128', 0.22, 0.06) },
-            { label: 'IC 80 % inf.', data: conUlt(f80.map((q) => q.inf)), borderWidth: 0, pointRadius: 0, fill: false },
+            { label: 'Pred. 80 % inf.', data: conUlt(f80.map((q) => q.inf)), borderWidth: 0, pointRadius: 0, fill: false },
             { label: 'Banda 80 %', data: conUlt(f80.map((q) => q.sup)), borderWidth: 0, pointRadius: 0, fill: '-1', backgroundColor: degradado('255,202,128', 0.4, 0.14) },
             { label: 'ONI observado', data: obs.map((s) => s.oni), borderColor: COL.acento, backgroundColor: COL.acento, pointRadius: 2, borderWidth: 2.2 },
             { label: 'Pronóstico (modelo)', data: conUlt(f.map((q) => q.media)), borderColor: '#fbbf24', backgroundColor: '#fbbf24', borderDash: [6, 4], pointRadius: 3, borderWidth: 2.2 },
@@ -2892,8 +2893,8 @@ print(f"Fracción del tiempo sobre el umbral de El Niño: {np.mean(oni >= 0.5):.
         raiz.querySelector('.ci-sis-res').innerHTML = `
           <div class="ci-res"><span>Observados desde 1990</span><b>${n}</b><small>en ${fmt(T, 1)} años · ${inD.checked ? 'sin réplicas' : 'con réplicas'}</small></div>
           <div class="ci-res"><span>Tasa λ (por año)</span><b>${fmt(r.lam, 2)}</b><small>IC 95 %: ${fmt(r.lamInf, 2)} a ${fmt(r.lamSup, 2)}</small></div>
-          <div class="ci-res ci-res-grande"><span>Esperados en ${t} años ${etq('pro', '')}</span><b>${fmt(r.esperado, 1)}</b><small>predicción 95 %: ${r.predInf} a ${r.predSup} sismos</small></div>
-          <div class="ci-res"><span>P(al menos uno)</span><b>${fmt(100 * r.pAlMenosUnoPred, r.pAlMenosUnoPred > 0.995 ? 1 : 0)} %</b><small>retorno medio ${fmt(r.retorno, 1)} años (IC ${fmt(r.retornoInf, 1)}–${fmt(r.retornoSup, 1)})</small></div>`;
+          <div class="ci-res ci-res-grande"><span>Esperados en ${t} años ${etq('mod', 'estimación')}</span><b>${fmt(r.esperado, 1)}</b><small>predicción 95 %: ${r.predInf} a ${r.predSup} sismos</small></div>
+          <div class="ci-res"><span>P(al menos uno)</span><b>${r.pAlMenosUnoPred > 0.999 ? '&gt; 99,9' : fmt(100 * r.pAlMenosUnoPred, r.pAlMenosUnoPred > 0.995 ? 1 : 0)} %</b><small>retorno medio ${fmt(r.retorno, 1)} años (IC ${fmt(r.retornoInf, 1)}–${fmt(r.retornoSup, 1)})</small></div>`;
         const rr = n + 0.5, q = T / (T + t), kMax = Math.max(8, Math.ceil(r.predSup * 1.25) + 1), ks = Array.from({ length: kMax + 1 }, (_, k) => k);
         grafEn(raiz.querySelector('.ci-g-sis-pron'), ctx, 260, 'Probabilidad de cada número de sismos en la ventana elegida', {
           type: 'bar',
@@ -3142,7 +3143,7 @@ print(f"Fracción del tiempo sobre el umbral de El Niño: {np.mean(oni >= 0.5):.
         <figure class="ci-fig ci-col"><figcaption>Espectro de respuesta de este sismo sintético ${etq('sim', 'Newmark')}</figcaption><div class="ci-g-espectro"></div></figure>
         <div class="ci-col">
           ${diceNoDice('Qué edificios «sintonizan» con un suelo dado: el pico del espectro cae cerca del periodo del suelo. Mueva Tₙ hasta el pico y verá la mayor deformación.', 'No es un cálculo de diseño: un edificio real tiene muchos modos, torsión, plasticidad y daño. El diseño en Colombia se hace con la norma NSR-10 y los estudios de microzonificación sísmica.')}
-          ${sabias('En México 1985 los edificios de unos 6 a 15 pisos sobre el antiguo lecho del lago fueron los más dañados: su periodo coincidía con el del suelo blando, de unos 2 segundos.')}
+          ${sabias('En México 1985 los edificios de unos 6 a 15 pisos sobre el antiguo lecho del lago fueron los más dañados: con el daño y la flexibilidad su periodo se alargó hasta acercarse al del suelo blando, de unos 2 segundos (por la regla T ≈ 0,1·N empezaban en 0,6 a 1,5 s).')}
         </div>
       </div>
       ${discutir(['¿Por qué el error de Monte Carlo baja tan despacio (como 1/√n)?', 'En el mismo sismo, ¿qué sufre más sobre suelo blando: una casa de 2 pisos o un edificio de 10? ¿Y sobre roca?', '¿Qué hace el amortiguamiento con el pico del espectro?'])}`;
@@ -3416,16 +3417,16 @@ print(f"Fracción del tiempo sobre el umbral de El Niño: {np.mean(oni >= 0.5):.
         <div class="ci-col ci-calc"><h5>Calculadora: distancia al foco con la diferencia S − P</h5>
           <label class="ci-desl">Δt = t<sub>S</sub> − t<sub>P</sub>: <output class="ci-o-dt">10 s</output><input type="range" class="ci-in-dt" min="1" max="60" step="0.5" value="10" aria-label="Diferencia de llegada entre ondas S y P en segundos"></label>
           <label class="ci-desl">v<sub>P</sub>: <output class="ci-o-vp">6,0 km/s</output><input type="range" class="ci-in-vp" min="5" max="8" step="0.1" value="6" aria-label="Velocidad de la onda P"></label>
-          <label class="ci-desl">v<sub>S</sub> = v<sub>P</sub>/√3 (sólido de Poisson): <output class="ci-o-vs">3,46 km/s</output></label>
+          <label class="ci-desl">v<sub>S</sub> = v<sub>P</sub>/1,714 (cociente de la app: 6,0/3,5): <output class="ci-o-vs">3,50 km/s</output></label>
           <div class="ci-resultados ci-sp-res"></div></div>
         <div class="ci-col">${diceNoDice('Cada ficha resume el modelo que usa este cuaderno y la app, con las mismas cifras que el código.', 'Ninguno de estos modelos es un estudio de amenaza ni un sistema de alerta. Para eso están el SGC, el IDEAM, la UNGRD y la norma NSR-10.')}
-          ${sabias('Una regla de campo: la distancia al foco en kilómetros es más o menos 8 veces los segundos entre la onda P y la S (con v_P = 6 y v_S = 3,46 km/s el factor exacto es 8,2).')}</div>
+          ${sabias('Una regla de campo: la distancia al foco en kilómetros es más o menos 8 veces los segundos entre la onda P y la S (con v_P = 6,0 y v_S = 3,5 km/s, las cifras de toda la app, el factor exacto es 8,4).')}</div>
       </div>`;
     },
     conectar(raiz, ctx) {
       const inDt = raiz.querySelector('.ci-in-dt'), inVp = raiz.querySelector('.ci-in-vp');
       const calc = () => {
-        const dt = +inDt.value, vp = +inVp.value, vs = vp / Math.sqrt(3), d = (dt * vp * vs) / (vp - vs);
+        const dt = +inDt.value, vp = +inVp.value, vs = vp * 3.5 / 6.0, d = (dt * vp * vs) / (vp - vs);
         raiz.querySelector('.ci-o-dt').textContent = `${fmt(dt, 1)} s`; raiz.querySelector('.ci-o-vp').textContent = `${fmt(vp, 1)} km/s`; raiz.querySelector('.ci-o-vs').textContent = `${fmt(vs, 2)} km/s`;
         raiz.querySelector('.ci-sp-res').innerHTML = `
           <div class="ci-res ci-res-grande"><span>Distancia al foco d</span><b>${fmt(d, 0)} km</b><small>\\(d = \\Delta t\\,v_P v_S/(v_P - v_S)\\)</small></div>

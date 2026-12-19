@@ -137,7 +137,7 @@ Temas: atmósfera y presión, humedad y punto de rocío, lluvias, El Niño y La 
 
 ## 6. Modo Científico 🔬
 
-Laboratorio de datos reales en 10 secciones: tablero en vivo, deriva continental, tectónica de placas (corte de la subducción bajo el Eje Cafetero), tipos de sismos, estadística sísmica (Gutenberg‑Richter, magnitud de completitud, Poisson), El Niño‑Oscilación del Sur, fenómenos climáticos, galería de gráficas y fuentes.
+Laboratorio de datos reales en 15 secciones: tablero en vivo, deriva continental, tectónica de placas (corte de la subducción bajo el Eje Cafetero), tipos de sismos, estadística sísmica (Gutenberg‑Richter, magnitud de completitud, Poisson), El Niño‑Oscilación del Sur, fenómenos climáticos, galería de gráficas y fuentes.
 
 ### Plano estilo GeoGebra
 - Rueda del ratón o pellizco: acercar o alejar.
@@ -148,7 +148,24 @@ Laboratorio de datos reales en 10 secciones: tablero en vivo, deriva continental
 - Las celdas ejecutan **Python real dentro del navegador** (numpy, scipy, sympy, pandas, matplotlib) con los datos de la aplicación.
 - Nada se descarga hasta pulsar **Ejecutar**; antes se avisa el tamaño de la descarga. La primera ejecución tarda unos segundos.
 
-*(Hoy se agregan: pronósticos con incertidumbre, inferencia estadística, modelos explicados, simulación Monte Carlo y de resonancia, y tablas de datos con descarga CSV.)*
+### Pronósticos con incertidumbre (sección 10)
+Lo del ONI está rotulado **«Pronóstico (modelo)»** y el conteo de sismos **«Modelo»**: nada de esto es una alerta.
+- **El Niño / La Niña (ONI):** elija cuántas temporadas pronosticar (1 a 9). La línea es el pronóstico y las bandas sombreadas el rango probable (80 % y 95 %). La tabla da, por temporada, la probabilidad de que el ONI quede en +0,5 °C o más (condición de El Niño) o en −0,5 °C o menos (La Niña). Un episodio oficial exige cinco temporadas seguidas en esa condición. En **Validación con el pasado** se ve qué tan bien habría acertado el modelo desde el año 2000, comparado con repetir el último valor.
+- **Cartago frente a lo normal:** el pronóstico de 7 días comparado con los promedios de lluvia y temperatura del IDEAM.
+- **Conteo esperado de sismos (modelo de Poisson):** cuántos sismos de la magnitud que usted elija (desde la magnitud de completitud del catálogo) se esperarían en el plazo elegido, con su intervalo de predicción del 95 %. Es una estimación estadística, **no una predicción**. La casilla **Quitar réplicas** (activa por defecto) descarta los sismos que son réplicas de uno mayor.
+
+### Inferencia estadística (sección 11)
+Cuatro análisis con datos reales: bootstrap del valor *b* de Gutenberg‑Richter, «¿hay más sismos en años de El Niño?» (prueba de permutación), temperatura frente a altitud (regresión con R²) y «¿los sismos llegan al azar?» (prueba KS). Cada uno trae un recuadro **Qué dice / Qué NO dice** para interpretar bien el resultado.
+
+### Modelos explicados (sección 12)
+Seis fichas: Gutenberg‑Richter, Poisson, ondas P y S, temperatura‑altitud, El Niño con modelo AR y movilidad de evacuación. Cada una muestra supuestos, ecuación, unidades, cuándo sirve y sus límites. Incluye una calculadora: escriba la diferencia S − P en segundos y obtenga la distancia al foco.
+
+### Simulación (sección 13)
+- **Monte Carlo:** pulse **Simular** y observe cómo tres corridas al azar se acercan al valor teórico a medida que crece el número de historias (ley de los grandes números).
+- **Edificio en resonancia:** mueva el **periodo del edificio** (más pisos, periodo más largo), el **amortiguamiento** y la **aceleración del suelo**, y elija **roca**, **suelo firme** o **suelo blando**. Cuando el periodo del edificio se parece al del suelo, el edificio se sacude mucho más: eso es la resonancia. Debajo se ven en vivo la sacudida del suelo y la del techo, y el espectro de respuesta. El sismo es sintético y la deformación está exagerada para verla.
+
+### Datos reales (sección 14)
+Tablas de sismos, ONI y normales de Cartago con **búsqueda**, **descarga CSV**, fuente y licencia. El botón **Consultar el USGS en vivo** trae los sismos más recientes de la región; si no hay internet, lo avisa.
 
 ---
 
@@ -174,7 +191,31 @@ El docente elige cantidad de preguntas, nivel, temas y tiempo. El banco tiene **
 
 Los juegos piden un **alias**, no el nombre del estudiante.
 
-*(Hoy se agregan: guías de clase por tema con los aprendizajes del Plan de Área 2027, modo proyector, generador de talleres imprimibles con clave aparte, sopa de letras y crucigrama, y datos del día para abrir la clase.)*
+### Datos de hoy para abrir la clase
+Tres tarjetas: el **último sismo** del catálogo, **el tiempo de hoy** en Cartago y el **último índice ONI** (El Niño / La Niña). Cada una trae una pregunta para abrir la clase y una respuesta plegable para el docente; se pueden proyectar. Si falta un dato, la tarjeta dice «Sin conexión».
+
+### Guías de clase (Sismos, Placas tectónicas, Vientos, Lluvias, Climas)
+Cada guía trae:
+1. Los **aprendizajes del Plan de Área de Ciencias Naturales 2027** de la I.E. María Auxiliadora, citados textualmente con grado y período. Cuando un tema no aparece en el plan, la guía lo dice.
+2. Pregunta para empezar e idea central.
+3. Cómo explicarlo en el tablero, con comparaciones cotidianas e ilustraciones.
+4. Ideas previas erróneas frecuentes y cómo corregirlas.
+5. Un experimento casero barato (gelatina sísmica, nube en una botella, anemómetro casero…), con materiales, pasos y seguridad.
+6. Secuencia de 55 minutos: inicio, desarrollo, cierre y ticket de salida.
+
+Botones: **Proyectar**, **Imprimir guía**, **Taller de este tema** y **Compartir**.
+
+### Modo proyector
+Pulse **Proyectar** en una guía. Se abre a pantalla completa con letra grande y una ilustración por diapositiva.
+- Avanzar o retroceder: flechas ← →, Re Pág / Av Pág, o deslizar el dedo en una pantalla táctil.
+- **F**: pantalla completa. **Esc**: salir.
+
+### Generador de actividades
+1. Elija el tipo: **Taller**, **Sopa de letras** o **Crucigrama**.
+2. Elija tema, nivel y número de preguntas (3 a 20).
+3. La **semilla** (🎲) cambia las preguntas; la misma semilla repite exactamente la misma actividad, útil para tener varias versiones de un examen.
+4. Revise la vista previa y pulse **Imprimir**. La **clave de respuestas sale en una página aparte**.
+La línea de información avisa cuántas preguntas hay disponibles y cuántas páginas ocupará. Un taller de nivel básico con unas 6 preguntas cabe en una hoja.
 
 ---
 
