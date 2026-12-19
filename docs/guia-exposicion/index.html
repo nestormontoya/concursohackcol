@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cartago Viva 360 IA · Guía de exposición · TutAIna Hackathon 2026</title>
+<style>
+  @page { size: A4; margin: 0; }
+  :root { --tinta:#0f2a3d; --suave:#4b6474; --agua:#0e8c80; --agua2:#18c3a8; --cielo:#1e88e5; --sol:#f4a321; --rojo:#d84a3a; --papel:#ffffff; --nube:#eef7f6; --borde:#cfe6e2; }
+  * { box-sizing: border-box; }
+  body { margin:0; font: 11pt/1.5 "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; color: var(--tinta); background:#dfe7ea; }
+  .hoja { width: 210mm; min-height: 297mm; margin: 0 auto 10mm; background: var(--papel); position: relative; padding: 18mm 17mm 20mm; page-break-after: always; overflow: hidden; }
+  .hoja:last-child { page-break-after: auto; }
+  @media print { body { background: none; } .hoja { margin: 0; } }
+  .franja { position:absolute; inset:0 0 auto 0; height: 7mm; background: linear-gradient(90deg, var(--agua), var(--cielo) 60%, var(--sol)); }
+  .pie { position:absolute; left:17mm; right:17mm; bottom:9mm; display:flex; justify-content:space-between; font-size:8.5pt; color: var(--suave); border-top:1px solid var(--borde); padding-top:2.5mm; }
+  .eti { font-size: 9pt; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--agua); margin: 0 0 2mm; }
+  h1 { font-size: 34pt; line-height:1.05; margin: 0 0 3mm; letter-spacing:-.01em; }
+  h2 { font-size: 22pt; line-height:1.15; margin: 0 0 4mm; }
+  h3 { font-size: 13pt; margin: 5mm 0 1.5mm; }
+  p { margin: 0 0 2.5mm; }
+  .lead { font-size: 12.5pt; color: var(--suave); }
+  .caja { border-radius: 4mm; padding: 4mm 5mm; background: var(--nube); border: 1px solid var(--borde); }
+  .cita { font-size: 14pt; font-weight: 700; border-left: 2mm solid var(--agua2); padding: 3mm 5mm; background: var(--nube); border-radius: 0 4mm 4mm 0; margin: 5mm 0; }
+  .rej2 { display:grid; grid-template-columns: 1fr 1fr; gap: 4mm; }
+  .rej3 { display:grid; grid-template-columns: repeat(3, 1fr); gap: 4mm; }
+  .tarjeta { border-radius: 4mm; padding: 4mm; border:1px solid var(--borde); background:#fff; }
+  .tarjeta b.t { display:block; font-size: 12pt; margin-bottom: 1mm; }
+  .tarjeta small { color: var(--suave); font-size: 9.5pt; line-height:1.4; display:block; }
+  .ico { font-size: 18pt; line-height:1; margin-bottom: 1.5mm; display:block; }
+  img.foto { width:100%; border-radius: 4mm; display:block; object-fit: cover; }
+  .portada { padding: 0; background: linear-gradient(160deg, #06263a 0%, #0b3b52 45%, #0e5e63 100%); color:#fff; }
+  .portada .fondo { position:absolute; inset:0; background: url('../../assets/ilustraciones/modos/educativo-atmosfera-sismos.webp') center/cover; opacity:.28; }
+  .portada .dentro { position:relative; padding: 26mm 18mm 0; }
+  .portada h1 { font-size: 46pt; color:#fff; }
+  .portada h1 span { color: #5ff0d6; }
+  .portada .lema { font-size: 14pt; font-weight:700; color:#bff7ee; letter-spacing:.04em; }
+  .portada .pregunta { margin-top: 12mm; font-size: 17pt; font-weight: 700; line-height:1.35; background: rgba(255,255,255,.1); border:1px solid rgba(255,255,255,.3); border-radius: 5mm; padding: 6mm 7mm; }
+  .portada .datos { position:absolute; left:18mm; right:18mm; bottom: 16mm; display:flex; justify-content:space-between; align-items:flex-end; gap: 8mm; }
+  .portada .qrs { display:flex; gap: 6mm; }
+  .portada .qr { background:#fff; color:var(--tinta); border-radius:4mm; padding:2.5mm; text-align:center; font-size:8pt; font-weight:700; }
+  .portada .qr img { width: 30mm; height:30mm; display:block; }
+  .chips { display:flex; flex-wrap:wrap; gap: 2mm; margin-top: 6mm; }
+  .chip { font-size: 9.5pt; font-weight:700; padding: 1.2mm 3.5mm; border-radius: 99px; background: rgba(95,240,214,.18); border: 1px solid rgba(95,240,214,.5); color: #dffcf6; }
+  .linea { display:grid; grid-template-columns: 26mm 1fr; gap: 3mm 5mm; align-items:start; }
+  .linea .t { font-weight: 800; color: #fff; background: var(--agua); border-radius: 3mm; text-align:center; padding: 1.5mm 0; font-size: 10pt; }
+  .linea .t.b { background: var(--cielo); } .linea .t.c { background: #6b5bd6; } .linea .t.d { background: var(--sol); color:#2b1a00; }
+  .barra-t { display:flex; height: 9mm; border-radius: 3mm; overflow:hidden; margin: 4mm 0 2mm; font-size: 9pt; font-weight:800; color:#fff; }
+  .barra-t div { display:grid; place-items:center; }
+  table { width:100%; border-collapse: collapse; font-size: 10pt; }
+  th, td { text-align:left; padding: 2mm 2.5mm; border-bottom: 1px solid var(--borde); vertical-align: top; }
+  th { background: var(--nube); font-size: 9.5pt; }
+  .ok { color: var(--agua); font-weight: 800; }
+  .aviso { font-size: 9.5pt; color: var(--suave); }
+  .flujo { display:flex; align-items:stretch; gap: 2mm; margin: 4mm 0; }
+  .flujo .paso { flex:1; border-radius:4mm; padding: 3.5mm; text-align:center; color:#fff; font-weight:700; font-size:10pt; }
+  .flujo .flecha { display:grid; place-items:center; color: var(--agua); font-size: 16pt; font-weight:900; }
+  ul.limpia { list-style:none; padding:0; margin:0; }
+  ul.limpia li { padding-left: 6mm; position:relative; margin-bottom: 1.6mm; }
+  ul.limpia li::before { content:"✓"; position:absolute; left:0; color: var(--agua); font-weight: 900; }
+  .pq { margin-bottom: 3mm; }
+  .pq b { color: var(--tinta); }
+  .grande { font-size: 26pt; font-weight: 900; color: var(--agua); line-height:1; }
+</style>
+</head>
+<body>
+
+<!-- 1 · PORTADA -->
+<section class="hoja portada">
+  <div class="fondo"></div>
+  <div class="dentro">
+    <p class="eti" style="color:#9ff3e4">TutAIna Hackathon 2026 · Cartago, Valle · Categoría Educación</p>
+    <h1>Cartago Viva <span>360 IA</span></h1>
+    <p class="lema">Conocer · Aprender · Prevenir · Transformar</p>
+    <p style="margin-top:4mm;font-size:12pt;color:#d6ecf2">Guía de exposición para la semifinal y la final<br>Msc. Néstor Fabio Montoya Palacios</p>
+    <div class="pregunta">¿De qué sirve tener información sobre una amenaza natural si las personas no saben interpretarla ni cómo actuar?</div>
+    <div class="chips">
+      <span class="chip">🗺️ Mapa 3D de Cartago</span><span class="chip">📡 Datos reales con fuente</span><span class="chip">✨ VIVA IA</span>
+      <span class="chip">🏃 Evacuación con GPS</span><span class="chip">🧪 Examen tipo ICFES</span><span class="chip">🤟 SeñaSegura</span><span class="chip">📲 Instalable y sin conexión</span>
+    </div>
+  </div>
+  <div class="datos">
+    <div style="font-size:10.5pt;color:#d6ecf2;max-width:95mm"><b style="color:#fff">Nuestro territorio, nuestro laboratorio.</b><br>La ciencia al servicio de la vida.</div>
+    <div class="qrs">
+      <div class="qr"><img src="../qr/qr_github.png" alt="QR de la app en GitHub Pages">App en línea</div>
+      <div class="qr"><img src="../qr/qr_hosting.png" alt="QR de la app en profenestor.com">Hosting</div>
+    </div>
+  </div>
+</section>
+
+<!-- 2 · PROBLEMA Y SOLUCIÓN -->
+<section class="hoja">
+  <div class="franja"></div>
+  <p class="eti">01 · El problema</p>
+  <h2>Cartago vive entre fallas, un río y El Niño</h2>
+  <p class="lead">Una familia, un estudiante o una docente de Cartago encuentra datos sobre sismos, lluvias y crecientes, pero dispersos, técnicos y sin decir qué hacer en <b>su</b> barrio.</p>
+  <div class="rej2" style="margin-top:5mm">
+    <div class="tarjeta"><span class="ico">🌎</span><b class="t">Sismos</b><small>La app muestra <b>470 sismos M≥4</b> a 200 km desde 1970 (USGS). Magnitud no es lo mismo que daño: hay que explicarlo.</small></div>
+    <div class="tarjeta"><span class="ico">🌊</span><b class="t">Crecientes</b><small>El caudal del río La Vieja y del Cauca llega del modelo <b>GloFAS</b> (Copernicus), en m³/s. Es un valor modelado, no una medición.</small></div>
+    <div class="tarjeta"><span class="ico">☀️</span><b class="t">El Niño y calor</b><small>El índice ONI de la NOAA marca <b>+2,73</b> (SON 2026): El Niño muy fuerte. Más calor, sequía y radiación UV.</small></div>
+    <div class="tarjeta"><span class="ico">🏫</span><b class="t">Escuelas</b><small>Convertir todo eso en una clase útil toma tiempo y conocimientos que un docente no siempre tiene a mano.</small></div>
+  </div>
+  <p class="aviso" style="margin-top:2mm">Cifras tal como las muestra la app el 19-dic-2026; cambian con los datos en vivo.</p>
+  <div class="cita">No basta con tener datos: las personas tienen que poder comprenderlos y usarlos.</div>
+  <p class="eti" style="margin-top:6mm">02 · La solución</p>
+  <h2>Del dato a la comunidad</h2>
+  <div class="flujo">
+    <div class="paso" style="background:var(--cielo)">📡 Datos reales<br><small style="font-weight:500">USGS · NOAA · Open-Meteo · GloFAS · SGC</small></div>
+    <div class="flecha">→</div>
+    <div class="paso" style="background:var(--agua)">🗺️ Cartago Viva 360 IA<br><small style="font-weight:500">mapa, modelos, simulaciones e IA</small></div>
+    <div class="flecha">→</div>
+    <div class="paso" style="background:#6b5bd6">👥 Comunidad<br><small style="font-weight:500">comprender, aprender, prepararse</small></div>
+  </div>
+  <p>Una sola app web, gratuita, que se abre desde el celular o el PC, se instala como aplicación y funciona <b>sin internet</b> tras la primera visita (unos 39 MB guardados en el aparato).</p>
+  <div class="pie"><span>CARTAGO VIVA 360 IA · GUÍA DE EXPOSICIÓN</span><span>02</span></div>
+</section>
+
+<!-- 3 · CUATRO MODOS -->
+<section class="hoja">
+  <div class="franja"></div>
+  <p class="eti">03 · Una app, cuatro públicos</p>
+  <h2>Cada persona ve lo que necesita</h2>
+  <div class="rej2">
+    <div class="tarjeta"><span class="ico">🏘️</span><b class="t">Ciudadano</b><small>Mapa 3D de Cartago con comunas, barrios, colegios y ríos; sismos reales; <b>simulador de evacuación</b> con tu ubicación real del GPS; <b>💬 Avisar</b> a la familia por WhatsApp; Centro de avisos y Riesgos.</small></div>
+    <div class="tarjeta"><span class="ico">🎓</span><b class="t">Educativo</b><small>Secciones sobre sismos, fallas, El Niño, vendavales, deslizamientos, crecientes y calor, con simulaciones, figuras animadas e ilustraciones rotuladas.</small></div>
+    <div class="tarjeta"><span class="ico">🔬</span><b class="t">Científico</b><small>Globo 3D de Pangea a hoy, mapa tectónico de Colombia, pronósticos con incertidumbre, Monte Carlo, inferencia estadística y laboratorio Python.</small></div>
+    <div class="tarjeta"><span class="ico">📋</span><b class="t">Docente</b><small><b>Examen tipo ICFES</b> con diploma, <b>generador de talleres</b> imprimibles con clave y rúbrica, juegos por niveles con nota de 0 a 5, guías de clase y modo proyector.</small></div>
+  </div>
+  <div class="rej2" style="margin-top:5mm;align-items:center">
+    <img class="foto" style="height:58mm" src="../../assets/ilustraciones/modos/docente-aula-simulacro.webp" alt="Ilustración: docente y estudiantes en un simulacro">
+    <div>
+      <h3 style="margin-top:0">🤟 SeñaSegura: nadie se queda atrás</h3>
+      <p>Alerta visual con destellos seguros (máximo 3 por segundo), auxilio por voz, vía segura y sismógrafo con el acelerómetro del celular, pensados para personas sordas. Con señas de la Lengua de Señas Colombiana <b>documentadas</b>, nunca inventadas.</p>
+      <p class="aviso">Es una herramienta educativa: no reemplaza las alertas oficiales del SGC ni de la UNGRD.</p>
+    </div>
+  </div>
+  <h3>Accesible en cualquier equipo</h3>
+  <ul class="limpia">
+    <li>Detecta si es <b>celular, tableta o PC</b> y si es <b>Android, iPhone o Windows</b>, y se ajusta sola.</li>
+    <li>Botón <b>📲 Instalar app</b>, APK firmada para Android e instalador y versión portable para Windows.</li>
+    <li>Temas Oscuro, Claro, Alto contraste y Automático; letra más grande; reducir movimiento.</li>
+  </ul>
+  <div class="pie"><span>CARTAGO VIVA 360 IA · GUÍA DE EXPOSICIÓN</span><span>03</span></div>
+</section>
+
+<!-- 4 · LA IA -->
+<section class="hoja">
+  <div class="franja"></div>
+  <p class="eti">04 · Innovación · la IA en el centro</p>
+  <h2>VIVA: una IA que enseña con tu territorio</h2>
+  <p class="lead">La guía del concurso lo dice claro: una IA de adorno no suma. En Cartago Viva la IA <b>hace</b> cosas con los datos del lugar.</p>
+  <div class="rej3" style="margin-top:4mm">
+    <div class="tarjeta"><span class="ico">🗺️</span><b class="t">Mueve el mapa</b><small>«Llévame a la Universidad del Valle y dime sus riesgos»: vuela al sitio y explica con los datos de esa zona.</small></div>
+    <div class="tarjeta"><span class="ico">🎚️</span><b class="t">Adapta el lenguaje</b><small>La misma explicación para un niño de séptimo, un ciudadano o un investigador, según el modo elegido.</small></div>
+    <div class="tarjeta"><span class="ico">🧰</span><b class="t">Crea material</b><small>«Crea un examen tipo ICFES de 20 preguntas sobre El Niño» abre el examen ya configurado. También talleres por grado.</small></div>
+  </div>
+  <h3>Cómo funciona, sin cajas negras</h3>
+  <div class="caja">
+    <ul class="limpia">
+      <li><b>Base de conocimiento local:</b> 402 fragmentos del manual y de los módulos, buscados con BM25. VIVA responde preguntas de la app incluso <b>sin clave de IA</b>.</li>
+      <li><b>Seis proveedores de IA</b> a elección del usuario; la clave queda <b>solo en su navegador</b>, nunca en el código.</li>
+      <li><b>Cada dato con su etiqueta:</b> Observado, Pronóstico o Modelo, con su fuente. La IA no recibe la ubicación del usuario.</li>
+    </ul>
+  </div>
+  <h3>IA también para construir</h3>
+  <p>El equipo usó asistentes de IA (Claude Code, Gemini, Antigravity) para programar, ilustrar y producir el video tutorial. Lo declaramos, pero <b>no lo contamos como innovación</b>: la innovación es la IA dentro de la experiencia del usuario.</p>
+  <div class="rej2" style="margin-top:4mm;align-items:center">
+    <img class="foto" style="height:52mm" src="../../assets/ilustraciones/modos/cientifico-subduccion-datos.webp" alt="Ilustración: subducción y datos científicos">
+    <div class="caja"><p class="eti">Ciencia honesta</p><p style="margin:0">La app <b>no predice terremotos</b>. Muestra registros, probabilidades (Poisson) y rangos de incertidumbre (P10–P50–P90) para aprender a leer el riesgo, no para alarmar.</p></div>
+  </div>
+  <div class="pie"><span>CARTAGO VIVA 360 IA · GUÍA DE EXPOSICIÓN</span><span>04</span></div>
+</section>
+
+<!-- 5 · SEMIFINAL -->
+<section class="hoja">
+  <div class="franja"></div>
+  <p class="eti">05 · Semifinal · 4:00 p. m. · 3 min de demo + 2 de preguntas</p>
+  <h2>Guion de 180 segundos</h2>
+  <div class="barra-t"><div style="flex:30;background:#0f2a3d">30 s</div><div style="flex:20;background:var(--agua)">20 s</div><div style="flex:105;background:var(--cielo)">105 s</div><div style="flex:25;background:var(--sol);color:#2b1a00">25 s</div></div>
+  <div class="linea" style="margin-top:4mm">
+    <div class="t">0:00–0:30</div><div><b>El problema.</b> «Imaginen a una docente de Cartago que acaba de sentir un temblor. Sus estudiantes preguntan qué pasó y qué hacer. Hay datos en mil portales, pero ninguno le habla de su barrio».</div>
+    <div class="t b">0:30–0:50</div><div><b>La solución.</b> «Por eso creamos Cartago Viva 360 IA: la ciencia del territorio, explicada para cada persona, en el celular y sin internet».</div>
+    <div class="t c">0:50–2:35</div><div><b>Demostración en vivo:</b>
+      <ol style="margin:1mm 0 0;padding-left:5mm">
+        <li><b>Mapa:</b> sismos reales en 3D; tocar uno fuerte cerca de Cartago.</li>
+        <li><b>VIVA:</b> «Explícale este sismo a estudiantes de séptimo». Mostrar cómo adapta el lenguaje y cita la fuente.</li>
+        <li><b>Evacuar:</b> 📡 Mi ubicación real → 🚨 Iniciar simulacro: ruta al sitio seguro con tiempo P10–P50–P90.</li>
+        <li><b>Docente:</b> 🧪 Examen tipo ICFES → una pregunta → nota y diploma.</li>
+      </ol></div>
+    <div class="t d">2:35–3:00</div><div><b>Cierre.</b> «No predecimos terremotos ni reemplazamos a las autoridades. Queremos que Cartago comprenda su territorio y se prepare. Nuestro territorio, nuestro laboratorio».</div>
+  </div>
+  <div class="cita" style="font-size:12pt">Ensaye el recorrido completo. Si algo falla (red, IA), pase al siguiente paso y diga por qué: la app sigue funcionando sin conexión.</div>
+  <h3>Preparación en la mesa</h3>
+  <ul class="limpia">
+    <li>App abierta en el <b>enlace https</b> (GitHub Pages) y, de respaldo, en <code>INICIAR_APP.bat</code> (localhost:8001).</li>
+    <li>Clave de IA cargada en el navegador de la demo; paquete sin conexión descargado.</li>
+    <li>Celular con la app instalada y la ubicación activada; video tutorial de respaldo.</li>
+  </ul>
+  <div class="pie"><span>CARTAGO VIVA 360 IA · GUÍA DE EXPOSICIÓN</span><span>05</span></div>
+</section>
+
+<!-- 6 · FINAL -->
+<section class="hoja">
+  <div class="franja"></div>
+  <p class="eti">06 · Final · 5:25 p. m. · 10 min de pitch + 5 de preguntas</p>
+  <h2>Una historia, no un catálogo</h2>
+  <div class="linea">
+    <div class="t">0–1 min</div><div><b>Gancho.</b> La docente, el temblor y sus estudiantes. Aclarar que es un caso ilustrativo, no un piloto realizado.</div>
+    <div class="t">1–2 min</div><div><b>Problema y alternativas.</b> Portales separados, guías impresas o un chatbot genérico: ninguno conoce Cartago ni enseña a actuar.</div>
+    <div class="t b">2–6 min</div><div><b>Demostración.</b> Sismo → VIVA adapta la explicación → simulacro de evacuación con GPS → taller o examen para la clase. Si hay tiempo: El Niño y el caudal del río como segundo ejemplo.</div>
+    <div class="t c">6–8 min</div><div><b>Impacto e inclusión.</b> SeñaSegura para personas sordas, modo sin conexión para cuando se cae la red, instalable en Android, iPhone y Windows.</div>
+    <div class="t c">8–9 min</div><div><b>Validación y futuro.</b> Piloto con docentes y estudiantes: comprensión antes y después, tiempo para preparar una clase, utilidad percibida. <b>No afirmar resultados aún no medidos.</b></div>
+    <div class="t d">9–10 min</div><div><b>Cierre.</b> Imaginar la app en los colegios de Cartago y de los municipios vecinos. Terminar con el propósito, no con la tecnología.</div>
+  </div>
+  <h3>Bono Cartago: quién la usaría y cómo</h3>
+  <div class="rej3">
+    <div class="tarjeta"><span class="ico">👩‍🏫</span><b class="t">Una docente</b><small>Prepara en minutos un taller de sismos para noveno con datos reales de hoy y lo imprime con clave y rúbrica.</small></div>
+    <div class="tarjeta"><span class="ico">👨‍👩‍👧</span><b class="t">Una familia</b><small>Practica la ruta desde su casa hasta el sitio seguro y deja listo el mensaje de «estoy bien» por WhatsApp.</small></div>
+    <div class="tarjeta"><span class="ico">🧏</span><b class="t">Una persona sorda</b><small>Recibe la alerta visual de simulacro y pide auxilio con frases listas o por voz.</small></div>
+  </div>
+  <p class="aviso" style="margin-top:3mm">Qué habría que adaptar para usarla de verdad: validar los sitios seguros con la Alcaldía y el Consejo Municipal de Gestión del Riesgo, y revisar las señas con la comunidad sorda.</p>
+  <h3>Voto del público</h3>
+  <p>Mostrar el <b>QR de la app</b> al final: «¿Qué tanto la recomendarías a quien la necesite?». Que el público la abra en su celular durante los 5 minutos de votación.</p>
+  <div class="pie"><span>CARTAGO VIVA 360 IA · GUÍA DE EXPOSICIÓN</span><span>06</span></div>
+</section>
+
+<!-- 7 · PREGUNTAS Y REGLAS -->
+<section class="hoja">
+  <div class="franja"></div>
+  <p class="eti">07 · Preguntas del jurado</p>
+  <h2>Defienda su propuesta</h2>
+  <div class="pq"><b>¿Predice terremotos?</b> No. Muestra registros y probabilidades educativas; nadie puede anticipar fecha, lugar y magnitud de un sismo.</div>
+  <div class="pq"><b>¿Qué aporta realmente la IA?</b> Adapta explicaciones al nivel de cada persona, mueve el mapa y crea talleres y exámenes con datos de Cartago. Sin clave, VIVA responde con su base local.</div>
+  <div class="pq"><b>¿Son oficiales las rutas y alertas?</b> No. Los simulacros son educativos; las instrucciones de emergencia corresponden a las autoridades.</div>
+  <div class="pq"><b>¿Usa de verdad mi ubicación?</b> Sí: el GPS del celular, afinado hasta ± 20 m, con acelerómetro y brújula en la guía en vivo. Nada se guarda ni se envía.</div>
+  <div class="pq"><b>¿Y si no hay internet?</b> Mapa local de Cartago, simulaciones, juegos, SeñaSegura y datos guardados siguen funcionando. La IA y los datos del día necesitan conexión.</div>
+  <div class="pq"><b>¿De dónde vienen los datos?</b> USGS (sismos), NOAA (ONI), Open-Meteo (clima), Copernicus GloFAS (caudal), SGC, IGAC/geoBoundaries y OpenStreetMap. Cada dato lleva su fuente.</div>
+  <div class="pq"><b>¿Cómo sabe que será útil?</b> Proponemos un piloto escolar con métricas de comprensión y preparación. Aún no hay resultados de impacto medidos.</div>
+
+  <p class="eti" style="margin-top:6mm">08 · Reglas del concurso</p>
+  <table>
+    <tr><th>Requisito de la guía</th><th>Estado</th></tr>
+    <tr><td>Construido durante el evento (desde las 8:00), con historial de commits</td><td class="ok">✓ GitHub</td></tr>
+    <tr><td>Sin llaves ni contraseñas en el repositorio</td><td class="ok">✓ revisado</td></tr>
+    <tr><td>Licencia MIT</td><td class="ok">✓ LICENSE</td></tr>
+    <tr><td>Repositorio público a las 4:00 p. m.</td><td class="ok">✓ público</td></tr>
+    <tr><td>Usuario <code>hackcol-bot</code> como colaborador</td><td>☐ confirmar en GitHub</td></tr>
+    <tr><td>README: problema, solución, cómo probarla, uso de IA, cómo correrla, aprendizajes</td><td>☐ revisar antes de la semifinal</td></tr>
+  </table>
+  <p class="aviso" style="margin-top:3mm">Criterios del jurado: demostración y aprendizaje, problema bien definido, encaje problema-solución, innovación con IA central y claridad. Lo que más pesa: que la demo funcione y que el problema esté muy bien definido.</p>
+  <div class="pie"><span>CARTAGO VIVA 360 IA · GUÍA DE EXPOSICIÓN</span><span>07</span></div>
+</section>
+
+<!-- 8 · CIERRE -->
+<section class="hoja">
+  <div class="franja"></div>
+  <p class="eti">09 · Ábrala ya</p>
+  <h2>Pruébela en su celular</h2>
+  <div class="rej2" style="align-items:center">
+    <div style="text-align:center"><img src="../qr/qr_github.png" alt="QR de la app" style="width:62mm;height:62mm"><p><b>nestormontoya.github.io/concursohackcol</b></p></div>
+    <div style="text-align:center"><img src="../qr/qr_hosting.png" alt="QR del hosting" style="width:62mm;height:62mm"><p><b>profenestor.com/cartagoviva</b></p></div>
+  </div>
+  <div class="caja" style="margin-top:4mm">
+    <p class="eti">Instalar en el celular</p>
+    <ul class="limpia" style="margin:0">
+      <li><b>Android:</b> botón 📲 Instalar app → «Instalar ahora», o descargar la APK firmada.</li>
+      <li><b>iPhone:</b> en Safari, Compartir ⬆︎ → «Agregar a inicio».</li>
+      <li><b>Windows:</b> instalador o versión portable desde el hosting.</li>
+    </ul>
+  </div>
+  <img class="foto" style="height:62mm;margin-top:5mm" src="../../assets/ilustraciones/sena-segura/escena-zona-segura.webp" alt="Ilustración: comunidad en una zona segura">
+  <div class="cita" style="text-align:center;border-left:0;border-radius:4mm">Nuestro territorio, nuestro laboratorio.<br>La ciencia al servicio de la vida.</div>
+  <p class="aviso" style="text-align:center">Msc. Néstor Fabio Montoya Palacios · Cartago, Valle del Cauca · Diciembre de 2026<br>Información educativa: no sustituye alertas ni instrucciones oficiales. Licencia MIT.</p>
+  <div class="pie"><span>CARTAGO VIVA 360 IA · GUÍA DE EXPOSICIÓN</span><span>08</span></div>
+</section>
+
+</body>
+</html>
