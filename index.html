@@ -40,6 +40,7 @@
     <button class="modo" data-modo="docente" role="tab">📋 Docente</button>
   </nav>
   <div class="acciones">
+    <button id="btnPerfil" class="btn-fantasma" title="Mis lugares y mi familia (se guardan solo en este navegador)">👤 Mi perfil</button>
     <button id="btnInicio" class="btn-fantasma" title="Volver a la vista inicial de Cartago y mostrar los paneles">🏠 Inicio</button>
     <button id="btnTour" class="btn-fantasma" title="Recorrido de bienvenida">▶ Recorrido</button>
     <button id="btnClave" class="btn-fantasma" title="Configurar la IA">⚙️ IA</button>
@@ -195,15 +196,19 @@
         <button class="btn" id="btnEvacGPS" title="Usa la ubicación real de este dispositivo (GPS o Wi‑Fi)">📡 Mi ubicación real</button>
         <button class="btn-fantasma" id="btnEvacMapa">👆 Tocar en el mapa</button>
       </div>
+      <label class="campo">O desde uno de mis lugares<select id="evacMio"></select></label>
+      <p class="nota sugerencia-evac" id="evacSugerencia" hidden></p>
       <label class="campo">O desde un colegio o universidad<select id="evacInst"></select></label>
       <p class="nota">Partida: <b id="evacOrigen">sin elegir</b></p>
       <h4 class="sub">2. Destino</h4>
       <div class="segmentado" id="evacDestinoModo">
         <button data-dest="auto" class="activo" title="El sitio seguro más rápido según el escenario">🛟 Sitio seguro</button>
+        <button data-dest="mio" title="Tu casa, tu trabajo o tu colegio (Mi perfil)">⭐ Mis lugares</button>
         <button data-dest="inst" title="Un colegio o universidad">🏫 Institución</button>
         <button data-dest="mapa" title="Toca el mapa donde quieres llegar">📌 En el mapa</button>
       </div>
       <select id="evacDestInst" hidden></select>
+      <select id="evacDestMio" hidden></select>
       <p class="nota" id="evacDestino">Automático: el sitio seguro más rápido de alcanzar según el escenario.</p>
       <h4 class="sub">3. ¿Cómo te mueves?</h4>
       <div class="segmentado" id="evacModo">
@@ -323,6 +328,8 @@
 <script src="js/ia.js"></script>
 <script src="js/avisos.js"></script>
 <script src="js/movilidad.js"></script>
+<script src="js/direcciones.js"></script>
+<script src="js/perfil.js"></script>
 <script src="js/evacuacion.js"></script>
 <script src="js/ciencia.js"></script>
 <script src="js/respuestas.js"></script>

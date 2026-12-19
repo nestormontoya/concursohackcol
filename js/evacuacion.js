@@ -667,7 +667,7 @@ const Evacuacion = (() => {
     document.body.classList.remove('simulando-evac');
     if (estado.caminante) estado.caminante.getElement().classList.add('llego');
     mapa().easeTo({ pitch: 45, zoom: 15.4, duration: 1800, padding: zonaLibre() });
-    banner(`<div class="eg-flecha">🏁</div><div class="eg-texto"><b>Llegaste a ${res.destino.nombre}</b><small>${ESCENARIOS[res.escenario].pasos[3]}</small></div><button data-detener aria-label="Cerrar">✕</button>`);
+    banner(`<div class="eg-flecha">🏁</div><div class="eg-texto"><b>Llegaste a ${res.destino.nombre}</b><small>${consejoLlegada(res)}</small></div><button data-detener aria-label="Cerrar">✕</button>`);
     if (v) {
       const extra = Math.max(0, v.total_s - v.libre_s);
       hud(`
@@ -816,7 +816,7 @@ const Evacuacion = (() => {
       extra = `<p>🏷️ ${res.destino.tipo || 'Destino'}${res.escenario === 'sismo' && /parque|espacio/i.test(res.destino.nombre) ? ' · espacio abierto' : ''}</p>
         <p>⏱️ Llegas en <b>${Math.round(m.p50 / 60)} min</b> (${Math.round(m.p10 / 60)}–${Math.round(m.p90 / 60)}) ${CONFIG.PERFILES[res.modo].icono} · ${fmtKm(r.distancia_m)}</p>
         ${LADO[ult?.modifier] ? `<p>🎯 Al llegar, el sitio queda <b>${LADO[ult.modifier]}</b></p>` : ''}
-        <p class="fe-ind">✅ ${ESCENARIOS[res.escenario].pasos[3]}</p>`;
+        <p class="fe-ind">✅ ${consejoLlegada(res)}</p>`;
     } else if (!esDestino) {
       extra = `${estado.origenEsGPS ? `<p>📡 Tu ubicación real · GPS ± ${Math.round(estado.precision_m || 0)} m</p>` : ''}
         ${r?.pasos?.[0] ? `<p class="fe-ind">➡️ ${indicacion(r.pasos[0]).texto}</p>` : ''}`;
@@ -994,7 +994,10 @@ const Evacuacion = (() => {
 
   async function llenarFichas(res, r) {
     const caja = $('evacFichas'); if (!caja) return;
-    const [dO, dD] = await Promise.all([direccion(res.origen), direccion(res.destino.punto)]);
+    let [dO, dD] = await Promise.all([direccion(res.origen), direccion(res.destino.punto)]);
+    // Si el lugar viene de «Mi perfil», manda la dirección registrada (la calle más cercana queda de referencia).
+    if (estado.origenDireccion) dO = { ...dO, texto: `${estado.origenDireccion} (cerca de ${dO.texto})` };
+    if (res.destino.direccion) dD = { ...dD, texto: `${res.destino.direccion} (cerca de ${dD.texto})` };
     estado.fichas = { origen: dO, destino: dD };
     if (!$('evacFichas') || estado.resultado !== res) return;
     const primero = r.pasos[0] ? indicacion(r.pasos[0]).texto : '';
@@ -1019,14 +1022,14 @@ const Evacuacion = (() => {
         <p>🏘️ ${lugar(dD)}</p>
         <p>🌊 ${Geo.fmtNum(rioD, 0)} m del cauce más cercano</p>
         ${lado ? `<p class="fe-ind">🎯 Al llegar, el sitio queda <b>${lado}</b></p>` : ''}
-        <p class="fe-ind">✅ ${ESCENARIOS[res.escenario].pasos[3]}</p>
+        <p class="fe-ind">✅ ${consejoLlegada(res)}</p>
       </div>
       <small class="fe-fuente">Direcciones: vías más cercanas en © OpenStreetMap (OSRM). Barrio y comuna: Gobernación del Valle.</small>`;
   }
 
   /* ---- Contactos y mensaje de WhatsApp ---- */
-  const LS_CONTACTOS = 'cv360.contactosEvac';
-  const contactosEvac = () => { try { return JSON.parse(localStorage.getItem(LS_CONTACTOS) || '[]'); } catch { return []; } };
+  /* Los contactos viven en «Mi perfil» (Perfil.contactos), solo en este navegador. */
+  const contactosEvac = () => Perfil.contactos();
   /** Celular colombiano → formato internacional 57XXXXXXXXXX (o null si no es válido). */
   function normalizarCelular(t) {
     const d = String(t).replace(/\D/g, '');
@@ -1051,8 +1054,9 @@ const Evacuacion = (() => {
       llegada ? `🕒 Llegada aprox.: ${llegada}` : `🕒 Hora simulada del evento: ${m.hora}:00`,
       `🗺️ Ruta: ${enlaces.googleMaps(res.origen, res.destino.punto, res.modo, false)}`,
       ``,
+      Perfil.datos().nombre ? `— ${Perfil.datos().nombre}` : null,
       `_Simulación educativa, no es una alerta oficial. Emergencias: 123._`,
-    ].join('\n');
+    ].filter((x) => x != null).join('\n');
   }
 
   function pintarContactos(res) {
@@ -1062,7 +1066,7 @@ const Evacuacion = (() => {
       ? l.map((c, i) => `<div class="contacto-evac"><span>👤 ${c.nombre} <small>${enmascarar(c.tel)}</small></span><span><button class="btn-wa" data-wa="${i}">🟢 Enviar</button><button class="btn-x" data-quitar="${i}" title="Quitar contacto">✕</button></span></div>`).join('')
       : '<p class="nota">Agrega a tu familia o acudientes: el mensaje sale con tu ruta, el tiempo estimado y la dirección de llegada.</p>';
     caja.querySelectorAll('[data-wa]').forEach((b) => { b.onclick = () => window.open(`https://wa.me/${l[+b.dataset.wa].tel}?text=${encodeURIComponent(mensajeWhatsApp(res))}`, '_blank', 'noopener'); });
-    caja.querySelectorAll('[data-quitar]').forEach((b) => { b.onclick = () => { const n = contactosEvac(); n.splice(+b.dataset.quitar, 1); localStorage.setItem(LS_CONTACTOS, JSON.stringify(n)); pintarContactos(res); }; });
+    caja.querySelectorAll('[data-quitar]').forEach((b) => { b.onclick = () => { Perfil.quitarContacto(l[+b.dataset.quitar].tel); pintarContactos(res); }; });
   }
 
   function conectarWhatsApp(res) {
@@ -1070,13 +1074,10 @@ const Evacuacion = (() => {
     const f = $('evacNuevoContacto');
     if (f) f.onsubmit = (e) => {
       e.preventDefault();
-      const tel = normalizarCelular(f.tel.value), nombre = f.nombre.value.trim().slice(0, 30);
-      if (!tel) { App.toast('Escribe un celular colombiano de 10 dígitos (empieza por 3).'); return; }
-      const l = contactosEvac().filter((c) => c.tel !== tel);
-      l.push({ nombre: nombre || 'Contacto', tel });
-      localStorage.setItem(LS_CONTACTOS, JSON.stringify(l));
+      if (!Perfil.agregarContacto(f.nombre.value.trim().slice(0, 30), f.tel.value)) { App.toast('Escribe un celular colombiano de 10 dígitos (empieza por 3).'); return; }
       f.reset(); pintarContactos(res);
     };
+    document.querySelectorAll('[data-perfil]').forEach((b) => { b.onclick = () => Perfil.abrir(); });
     const c = $('evacCompartir');
     if (c) c.onclick = async () => {
       const texto = mensajeWhatsApp(res);
@@ -1107,7 +1108,7 @@ const Evacuacion = (() => {
           <button class="btn-fantasma" title="Agregar contacto">＋</button>
         </form>
         <button class="btn-fantasma" id="evacCompartir">📤 Compartir o copiar el mensaje</button>
-        <small class="fe-fuente">🔒 Los números se guardan solo en este navegador (no en el código ni en la nube). WhatsApp se abre con el mensaje listo: tú decides si lo envías.</small>
+        <small class="fe-fuente">🔒 Los números se guardan solo en este navegador, en <button class="enlace" data-perfil>👤 Mi perfil</button> (no en el código ni en la nube). WhatsApp se abre con el mensaje listo: tú decides si lo envías.</small>
       </div>
       ${htmlModelo(res, r)}
       ${res.rutas.length > 1 ? `<h5 class="sub-evac">Rutas alternativas <small>(toca una o tócala en el mapa)</small></h5>
@@ -1152,6 +1153,7 @@ const Evacuacion = (() => {
   function fijarOrigen(lnglat, nombre = 'Punto elegido', { gps = false } = {}) {
     estado.origen = [lnglat[0], lnglat[1]];
     estado.nombreOrigen = nombre;
+    estado.origenDireccion = null;     // la pone origenDesdeLugar si el lugar tiene dirección registrada
     estado.origenEsGPS = gps;
     if (!gps) { estado.marcadorYo?.remove(); estado.marcadorYo = null; mapa().getSource('precision')?.setData(vacio()); }
     estado.marcadorOrigen?.remove();
@@ -1282,6 +1284,44 @@ const Evacuacion = (() => {
     return f.properties.nombre;
   }
 
+  /** Qué hacer al llegar: en un sitio seguro, el paso 4 del escenario; en un lugar propio, revisar antes de entrar. */
+  function consejoLlegada(res) {
+    if (res.destino.tipo !== 'Elegido') return ESCENARIOS[res.escenario].pasos[3];
+    return res.escenario === 'sismo'
+      ? 'Antes de entrar revisa grietas, olor a gas y cables caídos; si hay daños o réplicas, quédate en un espacio abierto.'
+      : 'Confirma que el sitio queda fuera de la zona que se inunda y aléjate de los cauces.';
+  }
+
+  /* ---- Mis lugares (Mi perfil) como partida o destino ---- */
+  function origenDesdeLugar(l) {
+    fijarOrigen(l.punto, `${Perfil.TIPOS[l.tipo]?.icono || '📌'} ${l.etiqueta}`);
+    estado.origenDireccion = l.direccionNormal || l.direccion || null;
+    mapa().flyTo({ center: l.punto, zoom: 15.5, pitch: 50 });
+    App.pestana('evac');
+  }
+  function destinoDesdeLugar(l) {
+    elegirDestino({ nombre: `${Perfil.TIPOS[l.tipo]?.icono || '📌'} ${l.etiqueta}`, tipo: 'Elegido', punto: l.punto, direccion: l.direccionNormal || l.direccion || null });
+    estado.marcadorDestino?.remove();
+    estado.marcadorDestino = pin(l.punto, 'destino', `⭐ ${l.etiqueta}`);
+    document.querySelectorAll('#evacDestinoModo button').forEach((x) => x.classList.toggle('activo', x.dataset.dest === 'mio'));
+    $('evacDestInst').hidden = true; $('evacDestMio').hidden = false; $('evacDestMio').value = l.id;
+  }
+  /** Llena los selectores de partida y destino con los lugares ubicados de Mi perfil. */
+  function llenarMisLugares() {
+    const l = Perfil.lugares();
+    const op = (t) => `<option value="">${t}</option>` + l.map((x) => `<option value="${x.id}">${Perfil.TIPOS[x.tipo]?.icono || '📌'} ${x.etiqueta}${x.horario ? ` · ${Perfil.HORARIOS[x.horario].split(' ')[0].toLowerCase()}` : ''}</option>`).join('');
+    $('evacMio').innerHTML = l.length ? op('— Elegir uno de mis lugares —') : '<option value="">— Agrega tus lugares en 👤 Mi perfil —</option>';
+    $('evacDestMio').innerHTML = l.length ? op('— Destino: uno de mis lugares —') : '<option value="">— Agrega tus lugares en 👤 Mi perfil —</option>';
+    // Sugerencia según el horario: «a esta hora sueles estar en…»
+    const ahora = Perfil.lugarAhora(estado.hora ?? new Date().getHours());
+    const sug = $('evacSugerencia');
+    sug.hidden = !ahora;
+    if (ahora) {
+      sug.innerHTML = `🕘 A esta hora sueles estar en <b>${ahora.etiqueta}</b>. <button class="enlace" id="evacUsarSug">Simular desde allí</button>`;
+      $('evacUsarSug').onclick = () => origenDesdeLugar(ahora);
+    }
+  }
+
   /** Configuración desde VIVA IA: medio de transporte y destino opcionales. */
   function configurar({ modo, destino } = {}) {
     if (modo) seleccionarModo(modo);
@@ -1297,6 +1337,10 @@ const Evacuacion = (() => {
     const sel = $('evacInst');
     sel.innerHTML = opciones;
     sel.onchange = () => { if (sel.value) { origenDesdeInstitucion(sel.value); mapa().flyTo({ center: estado.origen, zoom: 15.5, pitch: 50 }); } };
+    llenarMisLugares();
+    Perfil.alCambiar(llenarMisLugares);
+    $('evacMio').onchange = (e) => { const l = Perfil.lugares().find((x) => x.id === e.target.value); if (l) origenDesdeLugar(l); };
+    $('evacDestMio').onchange = (e) => { const l = Perfil.lugares().find((x) => x.id === e.target.value); if (l) destinoDesdeLugar(l); };
     const selD = $('evacDestInst');
     selD.innerHTML = opciones.replace('Elegir colegio o universidad', 'Destino: colegio o universidad');
     selD.onchange = () => { if (selD.value) destinoDesdeInstitucion(selD.value); };
@@ -1305,12 +1349,15 @@ const Evacuacion = (() => {
     document.querySelectorAll('#evacModo button').forEach((b) => { b.onclick = () => seleccionarModo(b.dataset.modo); });
     $('evacHora').onchange = (e) => {
       estado.hora = e.target.value === '' ? null : +e.target.value;
+      llenarMisLugares();
       if (estado.resultado) pintarResultado(estado.resultado);   // recalcula el modelo con la nueva hora
     };
     Movilidad.cargarSentidos().catch((e) => console.warn('Sentidos viales no disponibles:', e));
     document.querySelectorAll('#evacDestinoModo button').forEach((b) => {
       b.onclick = () => {
         selD.hidden = b.dataset.dest !== 'inst';
+        $('evacDestMio').hidden = b.dataset.dest !== 'mio';
+        if (b.dataset.dest === 'mio' && !Perfil.lugares().length) { App.toast('Primero agrega tus lugares en 👤 Mi perfil.'); Perfil.abrir(); }
         if (b.dataset.dest === 'auto') elegirDestino(null);
         else if (b.dataset.dest === 'mapa') {
           App.toast('Toca el mapa en el lugar al que quieres llegar.');
@@ -1336,5 +1383,5 @@ const Evacuacion = (() => {
   }
 
   /* API pública */
-  return { conectar, simular, fijarOrigen, origenDesdeInstitucion, destinoDesdeInstitucion, configurar, usarMiUbicacion, guiarEnVivo, limpiar, CONFIG, ESCENARIOS };
+  return { conectar, simular, fijarOrigen, origenDesdeLugar, destinoDesdeLugar, origenDesdeInstitucion, destinoDesdeInstitucion, configurar, usarMiUbicacion, guiarEnVivo, limpiar, CONFIG, ESCENARIOS };
 })();

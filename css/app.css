@@ -399,3 +399,36 @@ input[type='range'] { width: 100%; accent-color: var(--acento); }
 /* Mientras corre el recorrido de evacuación las tarjetas de indicadores se apartan. */
 .indicadores { transition: opacity 0.35s, visibility 0.35s; }
 body.simulando-evac .indicadores { opacity: 0; visibility: hidden; pointer-events: none; }
+
+/* ---- Mi perfil ---- */
+.perfil-fondo { position: fixed; inset: 0; z-index: 60; background: rgba(2, 6, 12, 0.55); display: grid; place-items: center; padding: 16px; }
+.perfil-fondo[hidden] { display: none; }
+.perfil { width: min(720px, 100%); max-height: 92vh; overflow: auto; padding: 16px 20px 14px; }
+.perfil-cab { display: flex; justify-content: space-between; align-items: center; }
+.perfil-cab h2 { margin: 0; font-size: 20px; }
+.perfil h3 { margin: 16px 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--acento); }
+.perfil h3 small { text-transform: none; letter-spacing: 0; color: var(--suave); font-weight: 400; }
+.perfil-priv { margin: 8px 0 0; padding: 8px 10px; border-radius: 10px; font-size: 12px; line-height: 1.45; background: rgba(45, 212, 191, 0.08); border: 1px solid rgba(45, 212, 191, 0.3); }
+.perfil-fila { display: grid; grid-template-columns: 1.6fr 1fr; gap: 10px; }
+.perfil-form { display: grid; grid-template-columns: 1fr 1.4fr 1fr; gap: 6px; margin-top: 8px; align-items: center; }
+.perfil-form .perfil-ancho { grid-column: span 3; }
+#pfNuevoLugar { grid-template-columns: 1fr 1.6fr; }
+#pfNuevoLugar .perfil-ancho { grid-column: span 2; }
+.perfil-lista { display: flex; flex-direction: column; gap: 6px; }
+.pf-item { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border-radius: 12px; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--borde); }
+.pf-ico { font-size: 22px; line-height: 1; margin-top: 2px; }
+.pf-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+.pf-txt small { color: var(--suave); font-size: 11.5px; }
+.pf-txt .pf-nota { color: #fde68a; }
+.pf-chip { display: inline-block; padding: 0 7px; border-radius: 99px; background: rgba(167, 139, 250, 0.18); color: #ddd6fe !important; font-size: 10.5px !important; }
+.pf-acc { display: flex; gap: 4px; flex: none; }
+.pf-acc .btn-fantasma { padding: 4px 8px; }
+.perfil-pie { display: flex; justify-content: space-between; margin-top: 16px; padding-top: 10px; border-top: 1px solid var(--borde); }
+.lugar-mio { display: flex; align-items: center; gap: 4px; padding: 3px 9px 3px 5px; border-radius: 99px; background: rgba(124, 58, 237, 0.92); color: #fff; font-size: 12px; border: 2px solid #fff; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45); cursor: pointer; white-space: nowrap; }
+.lugar-mio span { font-size: 15px; }
+.pf-pop-acc { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px !important; }
+.pf-pop-acc .btn, .pf-pop-acc .btn-fantasma { padding: 5px 9px; font-size: 12px; }
+.sugerencia-evac { background: rgba(124, 58, 237, 0.12); border: 1px solid rgba(167, 139, 250, 0.35); border-radius: 10px; padding: 6px 9px; }
+#evacDestMio { width: 100%; margin: 2px 0 4px; }
+@media (max-width: 600px) { .perfil-fila, .perfil-form, #pfNuevoLugar { grid-template-columns: 1fr; } .perfil-form .perfil-ancho, #pfNuevoLugar .perfil-ancho { grid-column: auto; } }
+.pf-txt .pf-chip { align-self: flex-start; }

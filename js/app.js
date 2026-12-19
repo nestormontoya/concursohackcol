@@ -272,6 +272,7 @@ const App = (() => {
     Mapa.crear(async () => {
       Mapa.agregarCapas(E);
       Evacuacion.conectar();
+      Perfil.conectar();
       Ciencia.conectar();
       indicadorSismos();
       Paneles.enso(); Paneles.sismosPorAnio(); Paneles.labEnergia(6);

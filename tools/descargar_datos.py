@@ -279,6 +279,34 @@ def sentidos_viales():
                                      "bbox": [-75.96, 4.70, -75.87, 4.79], "descargado": ahora(), "vias": vias})
 
 
+def calles():
+    """
+    CALLEJERO de Cartago para ubicar direcciones colombianas SIN enviarlas a
+    ningún servicio externo («Carrera 6 # 13-50» se resuelve en el navegador:
+    cruce de la Carrera 6 con la Calle 13 y 50 m hacia la Calle 14).
+    Se guardan las vías con nombre (geometría simplificada a 5 decimales ≈ 1 m).
+    """
+    print("OSM callejero de Cartago")
+    datos = _overpass('[out:json][timeout:120];way["highway"]["name"]'
+                      '["highway"!~"^(footway|path|steps|track|cycleway|bridleway|construction|proposed)$"]'
+                      '(4.70,-75.96,4.79,-75.87);out tags geom;')
+    feats = []
+    for el in datos["elements"]:
+        g = el.get("geometry")
+        if not g or len(g) < 2:
+            continue
+        feats.append({"type": "Feature",
+                      "geometry": {"type": "LineString", "coordinates": [[round(p["lon"], 5), round(p["lat"], 5)] for p in g]},
+                      "properties": {"nombre": el["tags"]["name"], "tipo": el["tags"].get("highway")}})
+    print(f"  {len(feats)} tramos con nombre")
+    if not feats:
+        print("  sin datos: se conserva el archivo anterior")
+        return
+    guardar("calles.geojson", {"type": "FeatureCollection",
+                               "metadata": {"fuente": "© OpenStreetMap contributors (ODbL), vía Overpass", "descargado": ahora()},
+                               "features": feats})
+
+
 def sismos():
     print("USGS sismos")
     q = urllib.parse.urlencode({
@@ -318,7 +346,7 @@ def oni():
 
 if __name__ == "__main__":
     import sys
-    pasos = {f.__name__: f for f in (capas_gobernacion, sismos, oni, municipios, instituciones, rios, corregimientos, sentidos_viales)}
+    pasos = {f.__name__: f for f in (capas_gobernacion, sismos, oni, municipios, instituciones, rios, corregimientos, sentidos_viales, calles)}
     elegidos = [pasos[n] for n in sys.argv[1:] if n in pasos] or list(pasos.values())
     for paso in elegidos:
         try:
