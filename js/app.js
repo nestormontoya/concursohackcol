@@ -126,20 +126,25 @@ const App = (() => {
     burbuja('yo', escapar(texto));
     const b = burbuja('ia pensando', '<div class="acciones-ia"></div><div class="puntos"><i></i><i></i><i></i></div>');
     const acc = b.querySelector('.acciones-ia');
+    Respuestas.esperando(texto);
     try {
       const r = await IA.preguntar(texto, (etq) => {
         const s = document.createElement('span');
         s.textContent = etq;
         acc.appendChild(s);
+        Respuestas.accion(etq);
         $('chat').scrollTop = $('chat').scrollHeight;
       });
       b.classList.remove('pensando');
       b.querySelector('.puntos').remove();
       b.insertAdjacentHTML('beforeend', markdown(r.texto) + `<small class="modelo">VIVA IA · ${escapar(r.modelo)} · puede equivocarse: verifica en las fuentes citadas</small>`);
+      // Barra ⤢ 📋 🔊 en la burbuja y, si el usuario lo pidió, ventana grande.
+      Respuestas.registrar({ pregunta: texto, html: markdown(r.texto), modelo: r.modelo, acciones: [...acc.children].map((s) => s.textContent) }, b);
     } catch (e) {
       b.classList.remove('pensando');
       b.querySelector('.puntos')?.remove();
       const msg = String(e.message || e);
+      Respuestas.fallo(msg);
       b.insertAdjacentHTML('beforeend', `<p>No pude responder: <code>${escapar(msg.slice(0, 220))}</code></p><p>Revisa la clave en <b>⚙️ IA</b> o prueba otro proveedor.</p>`);
     } finally {
       ocupado = false;
@@ -262,6 +267,7 @@ const App = (() => {
       return;
     }
     Avisos.conectar();
+    Respuestas.conectar();
     Mapa.crear(async () => {
       Mapa.agregarCapas(E);
       Evacuacion.conectar();
