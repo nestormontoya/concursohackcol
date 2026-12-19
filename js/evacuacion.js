@@ -397,6 +397,44 @@ const Evacuacion = (() => {
     pie: '<svg viewBox="0 0 30 34" width="28" height="32"><path d="M15 1 L21 10 L9 10 Z" fill="#fff" opacity=".95"/><ellipse cx="15" cy="21" rx="10.5" ry="5.5" fill="#3b82f6" stroke="#fff" stroke-width="1.4"/><circle cx="15" cy="20" r="4.8" fill="#fcd34d" stroke="#7c2d12" stroke-width="1"/></svg>',
   };
   const SIN_RELLENO = { top: 0, bottom: 0, left: 0, right: 0 };
+
+  /**
+   * ZONA LIBRE DEL MAPA: mide lo que de verdad está encima (barra superior,
+   * tarjetas de indicadores, paneles laterales u hoja inferior del celular,
+   * ventana del viaje, banner de guía, aviso educativo) y devuelve el relleno
+   * para que la cámara centre el vehículo en el hueco visible.
+   * Cada obstáculo se asigna a un borde: si es ancho (≥ 55 % del mapa) es una
+   * franja superior o inferior; si no, una franja izquierda o derecha.
+   */
+  function zonaLibre() {
+    const caja = mapa().getContainer().getBoundingClientRect();
+    const pad = { top: 0, bottom: 0, left: 0, right: 0 };
+    ['.barra', '.indicadores', '#panelCapas', '#panelDer', '#evacHud', '#evacHudPildora', '#evacGuia', '.aviso'].forEach((sel) => {
+      const el = document.querySelector(sel);
+      if (!el || el.hidden || getComputedStyle(el).display === 'none' || getComputedStyle(el).visibility === 'hidden') return;
+      const r = el.getBoundingClientRect();
+      const x0 = Math.max(r.left, caja.left), x1 = Math.min(r.right, caja.right);
+      const y0 = Math.max(r.top, caja.top), y1 = Math.min(r.bottom, caja.bottom);
+      if (x1 - x0 < 4 || y1 - y0 < 4) return;          // no tapa el mapa
+      if ((x1 - x0) >= 0.55 * caja.width) {
+        if ((y0 + y1) / 2 < caja.top + caja.height / 2) pad.top = Math.max(pad.top, y1 - caja.top);
+        else pad.bottom = Math.max(pad.bottom, caja.bottom - y0);
+      } else if ((y1 - y0) >= 0.35 * caja.height || sel.startsWith('#panel')) {
+        if ((x0 + x1) / 2 < caja.left + caja.width / 2) pad.left = Math.max(pad.left, x1 - caja.left);
+        else pad.right = Math.max(pad.right, caja.right - x0);
+      } else if ((y0 + y1) / 2 < caja.top + caja.height / 2) pad.top = Math.max(pad.top, y1 - caja.top);
+      else pad.bottom = Math.max(pad.bottom, caja.bottom - y0);
+    });
+    // Siempre debe quedar un hueco mínimo de 160 × 140 px: si no cabe, se reduce a escala.
+    const ajustar = (a, b, total, minimo) => {
+      const sobra = total - minimo - pad[a] - pad[b];
+      if (sobra < 0) { const k = Math.max(0, (total - minimo) / (pad[a] + pad[b] || 1)); pad[a] *= k; pad[b] *= k; }
+    };
+    ajustar('left', 'right', caja.width, 160);
+    ajustar('top', 'bottom', caja.height, 140);
+    Object.keys(pad).forEach((k) => { pad[k] = Math.round(pad[k] + (pad[k] ? 12 : 0)); });
+    return pad;
+  }
   const COLOR_NIVEL = { libre: '#22c55e', moderado: '#facc15', lento: '#f97316', detenido: '#dc2626' };
   const TEXTO_NIVEL = { libre: '🟢 Flujo libre', moderado: '🟡 Tráfico moderado', lento: '🟠 Congestión', detenido: '🔴 Detenido' };
   const TEXTO_NIVEL_PIE = { libre: '🟢 Andén despejado', moderado: '🟡 Mucha gente', lento: '🟠 Multitud', detenido: '🔴 Detenido' };
@@ -569,6 +607,7 @@ const Evacuacion = (() => {
     const vehiculo = res.modo === 'carro' || res.modo === 'moto';
     const textos = res.modo === 'pie' ? TEXTO_NIVEL_PIE : TEXTO_NIVEL;
 
+    let relleno = null, ultimoRelleno = 0;
     const pintarHud = (e) => {
       const restante = Math.max(0, viaje.total_s - tSim);
       const demora = Math.max(0, tSim - (viaje.libre_s * (e.d / (viaje.total_m || 1))));
@@ -605,7 +644,8 @@ const Evacuacion = (() => {
       estado.caminante.setLngLat(p).setRotation(rumboIcono);
       el.classList.toggle('detenido', e.v === 0);
       // Relleno inferior: el vehículo va en la parte alta de la pantalla y el panel de viaje no lo tapa.
-      mapa().jumpTo({ center: p, bearing: rumboCam, pitch: 62, zoom: vehiculo ? 15.8 : 16.6, padding: { top: 0, bottom: Math.min(300, mapa().getCanvas().clientHeight * 0.4), left: 0, right: 0 } });
+      if (!relleno || ahora - ultimoRelleno > 400) { relleno = zonaLibre(); ultimoRelleno = ahora; }
+      mapa().jumpTo({ center: p, bearing: rumboCam, pitch: 62, zoom: vehiculo ? 15.8 : 16.6, padding: relleno });
       if (ahora - ultimoBanner > 300) { actualizarGuia(p, { tRest: viaje.total_s - tSim }); ultimoBanner = ahora; }
       if (ahora - ultimoHud > 150) { pintarHud(e); ultimoHud = ahora; }
       onProgreso?.(frac);
@@ -618,7 +658,7 @@ const Evacuacion = (() => {
   function llegada(res) {
     const v = estado.viaje;
     if (estado.caminante) estado.caminante.getElement().classList.add('llego');
-    mapa().easeTo({ pitch: 45, zoom: 15.4, duration: 1800, padding: SIN_RELLENO });
+    mapa().easeTo({ pitch: 45, zoom: 15.4, duration: 1800, padding: zonaLibre() });
     banner(`<div class="eg-flecha">🏁</div><div class="eg-texto"><b>Llegaste a ${res.destino.nombre}</b><small>${ESCENARIOS[res.escenario].pasos[3]}</small></div><button data-detener aria-label="Cerrar">✕</button>`);
     if (v) {
       const extra = Math.max(0, v.total_s - v.libre_s);
