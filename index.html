@@ -46,6 +46,19 @@
 <link href="css/viva-chat.css" rel="stylesheet">
 </head>
 <body>
+<!-- Si se abre con doble clic (file://), el navegador bloquea datos, mapas y módulos: se explica cómo abrirla bien. -->
+<script>
+if (location.protocol === 'file:') document.addEventListener('DOMContentLoaded', () => {
+  const d = document.createElement('div'); d.id = 'cv-archivo-local'; d.setAttribute('role', 'alert');
+  d.style.cssText = 'position:fixed;inset:0;z-index:99999;display:grid;place-items:center;background:rgba(8,25,41,.94);color:#e2e8f0;font:16px/1.55 system-ui,sans-serif;padding:24px';
+  d.innerHTML = '<div style="max-width:560px;background:#0f2438;border:1px solid #76eddb;border-radius:18px;padding:26px 28px">'
+    + '<h2 style="margin:0 0 10px;color:#76eddb">Abra la aplicación con el servidor local</h2>'
+    + '<p>Abrió <b>index.html</b> con doble clic. Así el navegador bloquea los datos, los mapas y los módulos por seguridad.</p>'
+    + '<p><b>Solución:</b> haga doble clic en <b>INICIAR_APP.bat</b> (en esta misma carpeta), o abra la versión publicada en internet.</p>'
+    + '<p style="color:#94a3b8;font-size:14px">También sirve: <code>python -m http.server 8001</code> y abrir http://localhost:8001/</p></div>';
+  document.body.appendChild(d);
+});
+</script>
 <div id="mapa" aria-label="Mapa interactivo de Cartago y el norte del Valle"></div>
 
 <!-- Barra superior -->

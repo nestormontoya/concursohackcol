@@ -937,6 +937,12 @@ const ModoDocente = (() => {
         <span class="do-privado">🔒 Todo se guarda solo en este navegador. No registre nombres de estudiantes.</span>
       </div>
       ${seccion('hoy', '🚦', 'Hoy en el aula', '<span id="do-fecha"></span> · condiciones del día y recomendaciones para la jornada', `
+        <figure class="do-lamina">
+          <img src="assets/ilustraciones/modos/docente-aula-simulacro.webp" width="1536" height="864" loading="lazy" decoding="async"
+               alt="Lámina del Modo Docente: 1) semáforo de la jornada con calor, UV, lluvia, ONI y sismos; 2) simulacro inclusivo con alerta visual; 3) juegos tipo ICFES con banco de 200 preguntas">
+          <figcaption>Ciclo de clase: observar los datos de hoy, practicar con seguridad y evaluar.
+            <small>Ilustración (no a escala): Msc. Néstor Fabio Montoya Palacios con Gemini (Google AI Studio).</small></figcaption>
+        </figure>
         <div class="do-hoy">
           <div class="do-semaforo" id="do-semaforo" role="img" aria-label="Semáforo del día">
             <i data-luz="rojo"></i><i data-luz="amarillo"></i><i data-luz="verde"></i>

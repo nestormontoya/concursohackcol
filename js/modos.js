@@ -211,7 +211,12 @@ const Modos = (() => {
     el.hidden = false; $('espacioModoPildora').hidden = true;
     document.body.classList.add('con-modo');
     despertarTodas();
-    setTimeout(() => window.dispatchEvent(new Event('resize')), 60);   // Chart.js recalcula tamaños
+    // Chart.js recalcula tamaños SOLO en las gráficas de este modo (un 'resize' global redimensionaba
+    // todas las gráficas de todos los modos y bloqueaba la página más de un segundo).
+    setTimeout(() => requestAnimationFrame(() => {
+      if (typeof Chart === 'undefined' || !Chart.getChart) return;
+      cuerpo.querySelectorAll('canvas').forEach((cv) => { const g = Chart.getChart(cv); if (g && cv.offsetParent) g.resize(); });
+    }), 60);
   }
   function minimizar() {
     if (!actual) return;

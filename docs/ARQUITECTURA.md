@@ -38,6 +38,10 @@ js/app.js             App         — orquestador: arranque, pestañas, chat
 js/ui.js              UI          — paneles redimensionables, ayuda y tutorial
 data/                 Datos descargados (GeoJSON y JSON) con metadatos de fuente
 tools/descargar_datos.py   Regenera data/ desde las fuentes oficiales
+js/lab3d.js           Lab3D       — Laboratorio 3D (three.js bajo demanda): sismos reales bajo Cartago y la Tierra en corte
+css/lab3d.css         —           estilos del Laboratorio 3D (prefijo l3-)
+assets/3d/            Recursos 3D generados (placa de Nazca ajustada, rayos P y S) y CREDITOS.md
+tools/3d/             ajustar_placa.py (numpy/scipy/trimesh) y trazar_rayos.py (numpy): generan assets/3d/
 docs/                 Documentación
 ```
 
@@ -88,7 +92,10 @@ Los módulos se declaran con `const`, así que **no** quedan en `window`: para c
 | Caudal | Open‑Meteo Flood API (Copernicus GloFAS) | CC BY 4.0 | en vivo |
 | Rutas a pie | OSRM de FOSSGIS (`routing.openstreetmap.de`) | Uso justo | en vivo |
 | Mapas base | Esri World Imagery, Dark Gray, Street | Atribución Esri | en vivo |
-| Relieve | Mapzen Terrain Tiles (AWS Open Data) | Atribución | en vivo |
+| Relieve | Mapzen Terrain Tiles (AWS Open Data) | Atribución | copia local `tiles/dem` (z5-12, recuadro de Cartago) primero; si no, en vivo |
+| Base «🛟 Sin conexión» | `data/` + glifos Noto Sans (`vendor/glyphs`, OFL) + Sentinel-2 cloudless 2016 de EOX (`tiles/s2`, CC BY 4.0) | Ver `docs/DESPLIEGUE.md` | local, `tools/descargar_teselas_offline.py` |
+| Base «🏔️ Relieve» | Tintas hipsométricas y sombreado calculados en el navegador desde el DEM (paleta de Atlas Studio) | Atribución Mapzen | protocolo `cvhipso://` en `js/mapa.js` |
+| Librerías (MapLibre, Chart.js, KaTeX, three.js) | `vendor/` (mismo origen, sin CDN) | BSD-3 / MIT | copia fija de la versión |
 
 Para regenerar los datos: `python tools/descargar_datos.py` (todo) o `python tools/descargar_datos.py sismos oni` (solo algunos pasos).
 

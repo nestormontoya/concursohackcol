@@ -1,0 +1,172 @@
+/* =====================================================================
+ * Laboratorio 3D (js/lab3d.js) — estilos con prefijo l3-
+ * Paleta: azul noche #081929 · aguamarina #76eddb · dorado #ffca80
+ * Controles táctiles de 44 px como mínimo; a pantalla completa en celular.
+ * ===================================================================== */
+.l3-fondo {
+  position: fixed; inset: 0; z-index: 9500; display: flex; align-items: center; justify-content: center;
+  background: rgba(3, 10, 18, 0.72); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  animation: l3-entrar 0.25s ease;
+}
+@keyframes l3-entrar { from { opacity: 0; } to { opacity: 1; } }
+.l3-ventana {
+  position: relative; width: min(1500px, calc(100vw - 32px)); height: min(900px, calc(100dvh - 32px));
+  display: flex; flex-direction: column; min-width: 0; min-height: 0;
+  background: #081929; border: 1px solid rgba(118, 237, 219, 0.25); border-radius: 18px; overflow: hidden;
+  box-shadow: 0 30px 90px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  color: #e6f1f5; font-family: Inter, system-ui, sans-serif;
+}
+.l3-cab {
+  display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 16px; flex: none; min-width: 0;
+  background: linear-gradient(180deg, rgba(118, 237, 219, 0.08), rgba(118, 237, 219, 0));
+  border-bottom: 1px solid rgba(118, 237, 219, 0.14);
+}
+.l3-cab h2 { flex: none; margin: 0; font-size: 17px; font-weight: 800; letter-spacing: -0.01em; white-space: nowrap; }
+.l3-cab h2 b { color: #76eddb; font-weight: 800; }
+.l3-escenas { display: flex; gap: 6px; margin-left: auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.l3-escenas::-webkit-scrollbar { display: none; }
+.l3-btn {
+  min-height: 44px; min-width: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid rgba(118, 237, 219, 0.22);
+  background: rgba(118, 237, 219, 0.06); color: #dff7f2; font: 600 14px/1 Inter, system-ui, sans-serif;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, transform 0.1s;
+}
+.l3-btn:hover { background: rgba(118, 237, 219, 0.14); border-color: rgba(118, 237, 219, 0.45); }
+.l3-btn:active { transform: scale(0.97); }
+.l3-btn:focus-visible { outline: 2px solid #ffca80; outline-offset: 2px; }
+.l3-btn.activo { background: linear-gradient(180deg, #76eddb, #3fc4b1); color: #062026; border-color: transparent; }
+.l3-cerrar { font-size: 20px; padding: 0; width: 44px; flex: none; }
+.l3-corto { display: none; }
+
+/* ---------- Visor ---------- */
+.l3-visor {
+  position: relative; flex: 1; min-height: 0; min-width: 0; overflow: hidden; touch-action: none;
+  background: radial-gradient(120% 90% at 50% 20%, #12314a 0%, #0a1f33 45%, #050f1b 100%);
+  font-family: Inter, system-ui, sans-serif; color: #e6f1f5;
+}
+.l3-visor canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
+.l3-rotulos { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.l3-rot {
+  position: absolute; left: 0; top: 0; transform: translate(-50%, -100%); white-space: nowrap;
+  font: 600 12px/1.25 Inter, system-ui, sans-serif; color: #eafcff; padding: 4px 8px; border-radius: 8px;
+  background: rgba(6, 20, 34, 0.78); border: 1px solid rgba(118, 237, 219, 0.3); text-shadow: 0 1px 2px #000;
+  will-change: transform; transition: opacity 0.2s;
+}
+.l3-rot small { display: block; font-weight: 500; color: #9fc3cc; font-size: 11px; }
+.l3-rot.dorado { border-color: rgba(255, 202, 128, 0.55); color: #ffe3b8; }
+.l3-rot.cartago { border-color: #ffca80; background: rgba(40, 24, 6, 0.85); color: #ffd9a0; }
+.l3-rot.tick { background: rgba(6, 20, 34, 0.55); border: 0; padding: 1px 5px; font-weight: 600; font-size: 11px; color: #9fe9dc; }
+.l3-rot.mini { font-size: 11px; padding: 3px 6px; }
+.l3-rot.oculto { opacity: 0; }
+
+/* Panel de controles de cada escena */
+.l3-panel {
+  position: absolute; left: 12px; top: 12px; width: 300px; max-height: calc(100% - 24px); overflow: auto;
+  padding: 12px; border-radius: 14px; background: rgba(6, 20, 34, 0.82); border: 1px solid rgba(118, 237, 219, 0.18);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); font-size: 13px; line-height: 1.4; z-index: 2;
+}
+.l3-panel h3 { margin: 0 0 4px; font-size: 15px; color: #76eddb; }
+.l3-panel p { margin: 4px 0 8px; color: #c4d6dc; }
+.l3-etq { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; margin: 0 4px 4px 0; }
+.l3-etq.obs { background: rgba(118, 237, 219, 0.15); color: #76eddb; border: 1px solid rgba(118, 237, 219, 0.4); }
+.l3-etq.mod { background: rgba(255, 202, 128, 0.15); color: #ffca80; border: 1px solid rgba(255, 202, 128, 0.45); }
+.l3-etq.sim { background: rgba(167, 139, 250, 0.15); color: #c4b5fd; border: 1px solid rgba(167, 139, 250, 0.4); }
+.l3-campo { margin: 10px 0; }
+.l3-campo label { display: flex; justify-content: space-between; gap: 8px; font-weight: 600; font-size: 12.5px; color: #dff7f2; }
+.l3-campo output { font-family: 'JetBrains Mono', ui-monospace, monospace; color: #ffca80; }
+.l3-campo input[type=range] { width: 100%; height: 44px; accent-color: #76eddb; margin: 0; }
+.l3-fila { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.l3-fila .l3-btn { flex: 1 1 auto; padding: 0 10px; font-size: 13px; }
+.l3-dato { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #9fc3cc; }
+.l3-dato b { color: #ffca80; font-weight: 600; }
+.l3-nota { font-size: 11.5px; color: #8fb0ba; margin-top: 8px; }
+.l3-nota a { color: #76eddb; }
+.l3-plegar { display: none; }
+
+/* Leyenda (barra de color) */
+.l3-leyenda {
+  position: absolute; right: 12px; bottom: 70px; width: 230px; padding: 10px 12px; border-radius: 12px; z-index: 2;
+  background: rgba(6, 20, 34, 0.82); border: 1px solid rgba(118, 237, 219, 0.18); font-size: 12px;
+}
+.l3-leyenda b { display: block; margin-bottom: 6px; color: #dff7f2; }
+.l3-barra-color { height: 12px; border-radius: 6px; }
+.l3-escala { display: flex; justify-content: space-between; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; color: #9fc3cc; margin-top: 3px; }
+.l3-tamanos { display: flex; align-items: flex-end; gap: 10px; margin-top: 8px; color: #9fc3cc; font-size: 11px; }
+.l3-tamanos i { display: inline-block; border-radius: 50%; background: #c9d6dc; vertical-align: middle; margin-right: 3px; }
+
+/* Barra inferior: reproducción, reinicio, vistas */
+.l3-controles {
+  position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); display: flex; gap: 6px; z-index: 3;
+  padding: 6px; border-radius: 16px; background: rgba(6, 20, 34, 0.85); border: 1px solid rgba(118, 237, 219, 0.2);
+  max-width: calc(100% - 24px); overflow-x: auto; scrollbar-width: none;
+}
+.l3-controles::-webkit-scrollbar { display: none; }
+.l3-reloj {
+  position: absolute; right: 12px; top: 12px; z-index: 2; padding: 8px 14px; border-radius: 12px;
+  background: rgba(6, 20, 34, 0.82); border: 1px solid rgba(255, 202, 128, 0.35);
+  font: 700 22px/1 'JetBrains Mono', ui-monospace, monospace; color: #ffca80; text-align: right;
+}
+.l3-reloj small { display: block; font: 600 11px/1.3 Inter, system-ui, sans-serif; color: #c4d6dc; margin-top: 4px; }
+
+/* Ficha del sismo tocado */
+.l3-tip {
+  position: absolute; z-index: 4; min-width: 200px; max-width: 260px; padding: 10px 12px; border-radius: 12px;
+  background: rgba(8, 25, 41, 0.95); border: 1px solid #ffca80; font-size: 12.5px; line-height: 1.45;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5); pointer-events: auto;
+}
+.l3-tip b { color: #ffca80; font-size: 15px; }
+.l3-tip a { color: #76eddb; }
+.l3-tip .l3-x { position: absolute; right: 2px; top: 2px; background: none; border: 0; color: #c4d6dc; width: 36px; height: 36px; font-size: 18px; cursor: pointer; }
+
+.l3-carga, .l3-aviso {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+  z-index: 5; text-align: center; padding: 24px; font-size: 15px; color: #c4d6dc; background: rgba(5, 15, 27, 0.6);
+}
+.l3-carga i {
+  width: 46px; height: 46px; border-radius: 50%; border: 3px solid rgba(118, 237, 219, 0.2); border-top-color: #76eddb;
+  animation: l3-girar 0.9s linear infinite;
+}
+@keyframes l3-girar { to { transform: rotate(360deg); } }
+.l3-aviso b { color: #ffca80; font-size: 18px; }
+
+/* La barra de controles se centra en el espacio libre a la derecha del panel (sin taparlo) */
+@media (min-width: 901px) {
+  .l3-controles { left: calc(50% + 162px); max-width: calc(100% - 340px); }
+}
+@media (min-width: 901px) and (max-width: 1100px) {
+  .l3-controles { left: calc(50% + 147px); max-width: calc(100% - 310px); }
+}
+/* ---------- Tableta ---------- */
+@media (max-width: 1100px) {
+  .l3-panel { width: 270px; }
+  .l3-cab h2 span { display: none; }
+  .l3-leyenda { width: 200px; }
+}
+/* ---------- Celular (y tableta vertical estrecha) ---------- */
+@media (max-width: 900px) {
+  .l3-fondo { background: #081929; }
+  .l3-ventana { width: 100vw; height: 100dvh; border-radius: 0; border: 0; }
+  .l3-cab { padding: 6px 6px 6px 12px; gap: 6px; }
+  .l3-cab h2 { font-size: 15px; }
+  .l3-cab h2 span { display: none; }
+  .l3-largo { display: none; }
+  .l3-corto { display: inline; }
+  .l3-panel.plegado .l3-etq { visibility: hidden; }
+  .l3-escenas .l3-btn { padding: 0 10px; font-size: 13px; }
+  .l3-panel {
+    left: 8px; right: 8px; top: auto; bottom: 66px; width: auto; max-height: 42%; padding: 10px 12px;
+  }
+  .l3-panel.plegado { max-height: 54px; overflow: hidden; }
+  .l3-plegar { display: inline-flex; position: absolute; right: 4px; top: 4px; }
+  .l3-panel h3 { padding-right: 48px; min-height: 30px; }
+  .l3-leyenda { right: 8px; top: 8px; bottom: auto; width: 168px; padding: 8px 10px; font-size: 11px; }
+  .l3-leyenda .l3-tamanos { display: none; }
+  .l3-reloj { left: 8px; right: auto; top: 8px; font-size: 18px; padding: 6px 10px; }
+  .l3-controles { bottom: 8px; }
+  .l3-rot { font-size: 11px; padding: 3px 6px; }
+  .l3-rot small { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .l3-fondo { animation: none; }
+  .l3-btn { transition: none; }
+}

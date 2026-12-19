@@ -664,8 +664,12 @@ const ModoCientifico = (() => {
     acento: '#2dd4bf', acento2: '#a78bfa', texto: '#e2e8f0', suave: '#94a3b8', rejilla: 'rgba(148,163,184,0.14)',
   };
   const NOMBRE_CLASE = { sup: 'superficial', int: 'intermedio', pro: 'profundo' };
-  const fmt = (v, d = 1) => (Number.isFinite(v) ? v.toLocaleString('es-CO', { minimumFractionDigits: d, maximumFractionDigits: d }) : '—');
-  const fmtEnt = (v) => (Number.isFinite(v) ? Math.round(v).toLocaleString('es-CO') : '—');
+  // Rendimiento: toLocaleString crea un formateador nuevo en cada llamada (≈ 100 ms al abrir el modo).
+  // Intl.NumberFormat en caché produce EXACTAMENTE el mismo texto.
+  const FMT = new Map(), fmtNum = (d) => { let f = FMT.get(d); if (!f) { f = new Intl.NumberFormat('es-CO', { minimumFractionDigits: d, maximumFractionDigits: d }); FMT.set(d, f); } return f; };
+  const FMT_ENT = new Intl.NumberFormat('es-CO');
+  const fmt = (v, d = 1) => (Number.isFinite(v) ? fmtNum(d).format(v) : '—');
+  const fmtEnt = (v) => (Number.isFinite(v) ? FMT_ENT.format(Math.round(v)) : '—');
   const fecha = (ms) => new Date(ms).toLocaleDateString('es-CO', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'America/Bogota' });
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   /** «13 km ESE of Bagadó, Colombia» → «13 km al ESE de Bagadó, Colombia» (W → O). */
@@ -745,7 +749,7 @@ const ModoCientifico = (() => {
       L.sucio = false;
       ocupados = null;   // cada lienzo empieza sin rótulos registrados de otro lienzo
       dibujar(c, L.w, L.h, t, dt, L);
-    });
+    }, canvas);   // con el lienzo, Modos pausa el bucle (sin pedir cuadros) mientras no se ve
     return L;
   }
 
@@ -1071,27 +1075,12 @@ const ModoCientifico = (() => {
     id: 'deriva', titulo: 'Deriva continental', icono: '🧩',
     html() {
       return `${cabeza(2, '🧩', 'Deriva continental: el rompecabezas de Wegener', 'En 1912 (conferencia) y 1915 (libro <i>El origen de los continentes y los océanos</i>) Alfred Wegener propuso que los continentes estuvieron unidos en un supercontinente, <b>Pangea</b>, y se separaron lentamente.')}
-      <div class="ci-dos">
-        <div class="ci-col">
-          <div class="ci-tarjetas-mini">
-            <article><h5>🧩 Encaje de costas</h5><p>La costa de Brasil encaja en el golfo de Guinea. El encaje es aún mejor si se usa el borde de la plataforma continental (unos 900–1 000 m bajo el mar, como hizo Bullard en 1965) en lugar de la línea de costa actual.</p></article>
-            <article><h5>🦎 Fósiles a ambos lados</h5><p><i>Mesosaurus</i>, un reptil de agua dulce del Pérmico, aparece solo en Sudamérica y el sur de África: no pudo cruzar un océano. La flora de <i>Glossopteris</i> está en todos los continentes de Gondwana.</p></article>
-            <article><h5>⛰️ Rocas y cordilleras que continúan</h5><p>Los Apalaches (Norteamérica) continúan, con la misma edad y estructura, en las Caledónides de Escocia, Noruega y Groenlandia, y en las Mauritánides de África occidental.</p></article>
-            <article><h5>❄️ Paleoclima</h5><p>Hace unos 300 Ma hubo glaciares en Sudamérica, África, India y Australia, hoy tropicales o templados: sus huellas (tillitas y estrías) se ordenan en un solo casquete si se reúnen en Gondwana cerca del polo sur.</p></article>
-          </div>
-          <div class="ci-historia">
-            <h5>¿Por qué se rechazó y cómo se aceptó?</h5>
-            <ol class="ci-linea">
-              <li><b>1915</b> Wegener reúne las evidencias, pero no explica qué <i>fuerza</i> mueve los continentes; la idea de que «aran» el fondo oceánico era físicamente imposible y fue rechazada por la mayoría.</li>
-              <li><b>Década de 1950</b> El paleomagnetismo de rocas continentales muestra trayectorias aparentes del polo distintas para cada continente: se reconcilian si los continentes se movieron.</li>
-              <li><b>1962</b> Harry Hess propone la <b>expansión del fondo oceánico</b>: se crea corteza en las dorsales y se destruye en las fosas.</li>
-              <li><b>1963</b> Vine y Matthews (e, independientemente, Morley) explican las <b>bandas magnéticas</b> simétricas a la dorsal: registran las inversiones del campo magnético terrestre. ¡Una cinta grabadora del movimiento!</li>
-              <li><b>1965–1968</b> Fallas transformantes (Wilson), cinemática de placas rígidas y sismología de las fosas: nace la <b>tectónica de placas</b>, que incluye y corrige a Wegener (se mueven placas de litosfera, no continentes sueltos).</li>
-            </ol>
-          </div>
-        </div>
-        <div class="ci-col ci-sim">
-          <div class="ci-sim-cab"><b>Simulación: de Pangea a hoy</b> ${etq('esq', 'siluetas y trayectorias simplificadas')}</div>
+      <div class="ci-sim ci-sim-ancha ci-sim-pangea">
+        <div class="ci-sim-cab"><b>Simulación: de Pangea a hoy</b> ${etq('mod', 'GPlates · Müller et al. (2019)')}</div>
+        <p class="ci-pangea-intro">Costas y límites de placa <b>reconstruidos</b> por un modelo científico de rotación de placas, cada 10 millones de años. Arrastre para girar el globo, pellizque o use la rueda para acercar, toque un rombo de la línea de tiempo para saltar a un evento y siga el punto de <b>Colombia</b>.</p>
+        <div class="ci-pangea-host"></div>
+        <div class="ci-deriva-2d" hidden>
+          <p class="ci-aviso-mini">⚠️ No se pudo abrir el globo 3D en este equipo: se muestra un esquema plano simplificado.</p>
           <canvas class="ci-lz-deriva" role="img" aria-label="Mapa esquemático con los continentes que se separan de Pangea según el deslizador de tiempo"></canvas>
           <div class="ci-controles">
             <button class="btn ci-play-deriva" type="button">▶ Reproducir</button>
@@ -1106,13 +1095,46 @@ const ModoCientifico = (() => {
             <button type="button" class="ci-chip" data-ev="costas">🧩 Costas SA–África</button>
           </div>
           <p class="ci-era" aria-live="polite"></p>
-          <p class="ci-aviso-mini">⚠️ Esquema simplificado, no paleogeografía exacta: siluetas actuales deformadas a mano, proyección plana y trayectorias interpoladas para enseñar la idea. Para reconstrucciones reales se usan modelos de rotación de placas (p. ej., GPlates).</p>
+          <p class="ci-aviso-mini">Esquema simplificado, no paleogeografía exacta: siluetas actuales deformadas a mano, proyección plana y trayectorias interpoladas.</p>
+        </div>
+      </div>
+      <div class="ci-dos">
+        <div class="ci-col">
+          <div class="ci-tarjetas-mini">
+            <article><h5>🧩 Encaje de costas</h5><p>La costa de Brasil encaja en el golfo de Guinea. El encaje es aún mejor si se usa el borde de la plataforma continental (unos 900–1 000 m bajo el mar, como hizo Bullard en 1965) en lugar de la línea de costa actual.</p></article>
+            <article><h5>🦎 Fósiles a ambos lados</h5><p><i>Mesosaurus</i>, un reptil de agua dulce del Pérmico, aparece solo en Sudamérica y el sur de África: no pudo cruzar un océano. La flora de <i>Glossopteris</i> está en todos los continentes de Gondwana.</p></article>
+            <article><h5>⛰️ Rocas y cordilleras que continúan</h5><p>Los Apalaches (Norteamérica) continúan, con la misma edad y estructura, en las Caledónides de Escocia, Noruega y Groenlandia, y en las Mauritánides de África occidental.</p></article>
+            <article><h5>❄️ Paleoclima</h5><p>Hace unos 300 Ma hubo glaciares en Sudamérica, África, India y Australia, hoy tropicales o templados: sus huellas (tillitas y estrías) se ordenan en un solo casquete si se reúnen en Gondwana cerca del polo sur.</p></article>
+          </div>
+        </div>
+        <div class="ci-col">
+          <div class="ci-historia" style="margin-top:0">
+            <h5>¿Por qué se rechazó y cómo se aceptó?</h5>
+            <ol class="ci-linea">
+              <li><b>1915</b> Wegener reúne las evidencias, pero no explica qué <i>fuerza</i> mueve los continentes; la idea de que «aran» el fondo oceánico era físicamente imposible y fue rechazada por la mayoría.</li>
+              <li><b>Década de 1950</b> El paleomagnetismo de rocas continentales muestra trayectorias aparentes del polo distintas para cada continente: se reconcilian si los continentes se movieron.</li>
+              <li><b>1962</b> Harry Hess propone la <b>expansión del fondo oceánico</b>: se crea corteza en las dorsales y se destruye en las fosas.</li>
+              <li><b>1963</b> Vine y Matthews (e, independientemente, Morley) explican las <b>bandas magnéticas</b> simétricas a la dorsal: registran las inversiones del campo magnético terrestre. ¡Una cinta grabadora del movimiento!</li>
+              <li><b>1965–1968</b> Fallas transformantes (Wilson), cinemática de placas rígidas y sismología de las fosas: nace la <b>tectónica de placas</b>, que incluye y corrige a Wegener (se mueven placas de litosfera, no continentes sueltos).</li>
+            </ol>
+          </div>
         </div>
       </div>
       ${sabias(`Wegener era meteorólogo y explorador polar. Murió en Groenlandia en 1930, décadas antes de que la tectónica de placas le diera la razón.`)}
       ${discutir(['¿Por qué un buen «encaje» de costas no basta, por sí solo, como prueba científica?', 'Si el Atlántico se abre ~2–4 cm/año, ¿cuánto se habría abierto en 130 millones de años? Compárelo con su ancho actual, de varios miles de kilómetros.', '¿Qué tipo de evidencia convenció finalmente a la comunidad y por qué fue decisiva?'])}`;
     },
     conectar(raiz, ctx) {
+      const host = raiz.querySelector('.ci-pangea-host'), caja2d = raiz.querySelector('.ci-deriva-2d');
+      let en2d = false;
+      const usar2D = () => { if (en2d) return; en2d = true; host.hidden = true; caja2d.hidden = false; iniciar2D(raiz, ctx); };
+      if (typeof Pangea3D !== 'undefined' && Pangea3D.hayWebGL()) {
+        try { raiz._pangea = Pangea3D.montar(host, { tiempoInicial: 250, animar: ctx.animar, alFallar: usar2D }); } catch (e) { console.error('Pangea3D:', e); usar2D(); }
+      } else usar2D();
+    },
+  };
+
+  /** Respaldo sin WebGL: el esquema plano de siluetas (dibujarDeriva). */
+  function iniciar2D(raiz, ctx) {
       const desl = raiz.querySelector('.ci-t-deriva'), outMa = raiz.querySelector('.ci-ma'), era = raiz.querySelector('.ci-era');
       const btn = raiz.querySelector('.ci-play-deriva');
       const capas = new Set(['fosiles']);
@@ -1140,8 +1162,7 @@ const ModoCientifico = (() => {
         b.onclick = () => { const k = b.dataset.ev; capas.has(k) ? capas.delete(k) : capas.add(k); b.classList.toggle('activo', capas.has(k)); };
       });
       actualizarTexto();
-    },
-  };
+  }
 
   /** Dibuja el mapa esquemático de la deriva para t Ma. */
   function dibujarDeriva(c, w, h, t, capas, tiempo) {
@@ -1239,6 +1260,12 @@ const ModoCientifico = (() => {
     id: 'tectonica', titulo: 'Tectónica de placas', icono: '🌋',
     html() {
       return `${cabeza(3, '🌋', 'Tectónica de placas: los bordes donde ocurre casi todo', 'La litosfera (corteza + manto superior rígido, ~100 km) está partida en placas que se mueven sobre la astenosfera, más blanda. Casi todos los sismos y volcanes están en sus bordes.')}
+      <figure class="ci-lamina">
+        <img src="assets/ilustraciones/modos/cientifico-subduccion-datos.webp" width="1536" height="864" loading="lazy" decoding="async"
+             alt="Bloque en corte: la placa oceánica de Nazca se hunde bajo los Andes; los puntos luminosos son hipocentros de sismos a lo largo de la placa que baja">
+        <figcaption>La placa de Nazca se hunde bajo Suramérica: los sismos se alinean sobre la placa que desciende (zona de Wadati-Benioff), cada vez más profundos tierra adentro.
+          <small>Ilustración (no a escala): Msc. Néstor Fabio Montoya Palacios con Gemini (Google AI Studio).</small></figcaption>
+      </figure>
       <div class="ci-segmentado" role="tablist" aria-label="Tipo de límite de placas">
         ${Object.entries(LIMITES).map(([k, v], i) => `<button type="button" role="tab" data-limite="${k}" class="${i === 1 ? 'activo' : ''}" aria-selected="${i === 1}">${v.ico} ${v.nombre}</button>`).join('')}
       </div>
@@ -1251,9 +1278,10 @@ const ModoCientifico = (() => {
       </div>
       <div class="ci-dos">
         <div class="ci-col ci-sim">
-          <div class="ci-sim-cab"><b>Colombia: tres placas y un bloque</b> ${etq('esq')} ${etq('obs', 'epicentros USGS')}</div>
-          <canvas class="ci-lz-colombia" role="img" aria-label="Mapa esquemático de las placas de Nazca, Caribe y Sudamericana y el bloque Panamá-Chocó, con los epicentros reales a menos de 200 km de Cartago"></canvas>
-          <p class="ci-aviso-mini">Silueta del país, límites de placa y volcanes dibujados de forma aproximada; los puntos son epicentros reales del catálogo (color = profundidad, tamaño = magnitud).</p>
+          <div class="ci-sim-cab"><b>Colombia: tres placas y un bloque</b> ${etq('obs', 'relieve DEM y epicentros USGS')} ${etq('esq', 'placas y fosa aprox.')}</div>
+          <div class="ci-mapa-colombia"></div>
+          <canvas class="ci-lz-colombia" hidden role="img" aria-label="Mapa esquemático de las placas de Nazca, Caribe y Sudamericana y el bloque Panamá-Chocó, con los epicentros reales a menos de 200 km de Cartago"></canvas>
+          <p class="ci-aviso-mini">Relieve real (modelo digital de elevación SRTM/ETOPO1, con batimetría) y límites departamentales del IGAC. La fosa sigue el punto más profundo del fondo marino; los rótulos de placas y bloques y la flecha de convergencia son aproximados. Los puntos son epicentros reales del USGS, M ≥ 4 desde 1990 (color = profundidad, tamaño = magnitud); los triángulos, volcanes activos vigilados por el SGC. Arrastre para moverse; Ctrl + rueda o dos dedos para acercar.</p>
         </div>
         <div class="ci-col">
           <div class="ci-tarjetas-mini ci-una">
@@ -1305,7 +1333,13 @@ const ModoCientifico = (() => {
       pintarFicha();
       const estadoTecto = crearEstadoTecto();
       lienzo(raiz.querySelector('.ci-lz-tecto'), ctx, (c, w, h, t, dt) => dibujarTecto(c, w, h, t, dt, tipo, estadoTecto), { aspecto: 0.56, minAlto: 260, maxAlto: 480 });
-      lienzo(raiz.querySelector('.ci-lz-colombia'), ctx, (c, w, h) => dibujarColombia(c, w, h, est.S), { aspecto: 0.98, minAlto: 300, maxAlto: 600, estatico: true });
+      // Mapa físico real (MapaColombia, MapLibre); el esquema en canvas queda solo como respaldo
+      const lzCol = raiz.querySelector('.ci-lz-colombia');
+      const esquemaColombia = () => { lzCol.hidden = false; lienzo(lzCol, ctx, (c, w, h) => dibujarColombia(c, w, h, est.S), { aspecto: 0.98, minAlto: 300, maxAlto: 600, estatico: true }); };
+      if (typeof MapaColombia !== 'undefined') {
+        const mc = MapaColombia.montar(raiz.querySelector('.ci-mapa-colombia'), { tectonica: true, sismos: true, alto: 'clamp(380px, 72vh, 640px)' });
+        mc.listo.catch(() => { mc.destruir(); esquemaColombia(); });
+      } else esquemaColombia();
 
       // Calculadora d = v·t
       const inV = raiz.querySelector('.ci-in-v'), inA = raiz.querySelector('.ci-in-anios');
@@ -2465,7 +2499,7 @@ const ModoCientifico = (() => {
         acum = 0; iAnio++;
         if (iAnio >= anios.length) { corriendo = false; return; }
         pasoCarrera();
-      });
+      }, cvCarrera);
       // 2) Histograma con crecimiento escalonado
       crear('ci-gal-hist', {
         type: 'bar',
@@ -2725,8 +2759,25 @@ print(f"Fracción del tiempo sobre el umbral de El Niño: {np.mean(oni >= 0.5):.
     let cv = div.querySelector('canvas');
     if (!cv) { div.innerHTML = caja('ci-cv', alto, etiqueta); cv = div.querySelector('canvas'); }
     config.options = { locale: 'es-CO', ...(config.options || {}) };   // coma decimal en ejes y rótulos
+    // Rendimiento: si ya hay una gráfica del mismo tipo en el lienzo (p. ej., al mover un deslizador),
+    // se actualizan sus datos y opciones en su sitio (update 'none') en vez de destruirla y crearla otra vez.
+    const previa = typeof Chart !== 'undefined' && Chart.getChart(cv);
+    if (previa && previa.config.type === config.type) {
+      previa.data = config.data; previa.options = temaGrafica(config.options); previa.update('none');
+      return previa;
+    }
     return ctx.grafica(cv, config);   // ctx.grafica destruye la gráfica anterior del mismo lienzo
   }
+  /** Mismo tema que ctx.grafica (js/modos.js) para las opciones de una gráfica que se actualiza en su sitio. */
+  function temaGrafica(o) {
+    o.responsive = o.responsive ?? true;
+    o.maintainAspectRatio = o.maintainAspectRatio ?? false;
+    o.plugins = { legend: { labels: { boxWidth: 12, usePointStyle: true } }, ...o.plugins };
+    if (o.scales) Object.values(o.scales).forEach((s) => { s.grid = { color: 'rgba(148,163,184,0.14)', ...s.grid }; s.ticks = { color: '#cbd5e1', ...s.ticks }; });
+    return o;
+  }
+  /** Agrupa los eventos de un deslizador: como mucho un recálculo por cuadro (no se acumulan cálculos atrasados). */
+  const enCuadro = (fn) => { let pendiente = false; return () => { if (pendiente) return; pendiente = true; requestAnimationFrame(() => { pendiente = false; fn(); }); }; };
   /** Histograma: devuelve [{x: centro, y: conteo}] con nb intervalos entre min y max. */
   function histograma(v, nb = 30, lim = null) {
     const lo = lim ? lim[0] : Math.min(...v), hi = lim ? lim[1] : Math.max(...v), w = (hi - lo) / nb || 1, h = new Array(nb).fill(0);
@@ -2743,6 +2794,8 @@ print(f"Fracción del tiempo sobre el umbral de El Niño: {np.mean(oni >= 0.5):.
   const secPronosticos = {
     id: 'pronosticos', titulo: 'Pronósticos con incertidumbre', icono: '🔮',
     html(est) {
+      // Sin la serie ONI (p. ej., sin conexión y sin copia local) no hay modelo AR que ajustar: aviso en vez de error.
+      if (!est.serie || est.serie.length < 30) return `${cabeza(10, '🔮', 'Pronósticos con incertidumbre', 'Rangos con su probabilidad, puestos a prueba contra el pasado.')}<p class="ci-nota">⚠️ No se pudo cargar la serie del índice ONI (NOAA), así que esta sección no puede calcular sus pronósticos. Vuelva a abrir la aplicación con conexión.</p>`;
       const X = extra(est), ult = est.serie[est.serie.length - 1];
       return `${cabeza(10, '🔮', 'Pronósticos con incertidumbre', 'Un pronóstico serio no es un número: es un rango con su probabilidad, y se pone a prueba contra el pasado antes de creerle.')}
       ${AVISO_PRON}
@@ -2797,6 +2850,7 @@ print(f"Fracción del tiempo sobre el umbral de El Niño: {np.mean(oni >= 0.5):.
     conectar(raiz, ctx, est) {
       const X = extra(est), serie = est.serie;
       const inP = raiz.querySelector('.ci-in-p'), inH = raiz.querySelector('.ci-in-h');
+      if (!inP || !inH) return;   // sin serie ONI: html() ya mostró el aviso
       const pintarOni = () => {
         const p = +inP.value, H = +inH.value;
         raiz.querySelector('.ci-o-p').textContent = String(p);
@@ -2849,7 +2903,7 @@ print(f"Fracción del tiempo sobre el umbral de El Niño: {np.mean(oni >= 0.5):.
           </div>
           <p class="ci-nota">Coeficientes con todos los datos, dos métodos: mínimos cuadrados φ = (${mod.phi.map((v) => fmt(v, 3)).join('; ')}), σ = ${fmt(mod.sigma, 3)} °C · Yule-Walker φ = (${yw.phi.map((v) => fmt(v, 3)).join('; ')}). Difieren porque el ONI es una media móvil de 3 meses (temporadas superpuestas) y la serie está cerca del límite de estacionariedad, donde Yule-Walker se sesga.</p>`;
       };
-      inP.oninput = pintarOni; inH.oninput = pintarOni;
+      const pintarOniCuadro = enCuadro(pintarOni); inP.oninput = pintarOniCuadro; inH.oninput = pintarOniCuadro;
       ahora(pintarOni);
 
       // Lluvia normal + modelo armónico
@@ -2903,7 +2957,7 @@ print(f"Fracción del tiempo sobre el umbral de El Niño: {np.mean(oni >= 0.5):.
             scales: { x: { title: { display: true, text: `k = número de sismos M ≥ ${fmt(M, 1)} en ${t} años` }, ticks: { autoSkip: true, maxTicksLimit: 14 } }, y: { beginAtZero: true, title: { display: true, text: 'Probabilidad' } } } },
         });
       };
-      inM.oninput = pintarSis; inT.oninput = pintarSis; inD.onchange = pintarSis;
+      const pintarSisCuadro = enCuadro(pintarSis); inM.oninput = pintarSisCuadro; inT.oninput = pintarSisCuadro; inD.onchange = pintarSis;
       ahora(pintarSis);
     },
   };
@@ -3185,7 +3239,7 @@ print(f"Fracción del tiempo sobre el umbral de El Niño: {np.mean(oni >= 0.5):.
       }, { aspecto: 0.62, minAlto: 260, maxAlto: 400 });
       raiz.querySelector('.ci-mc-ir').onclick = () => { MC.anim = true; MC.nVisible = 1; };
       raiz.querySelector('.ci-mc-sem').onclick = () => { MC.semilla += 101; MC.anim = true; prepararMC(); };
-      inM.oninput = prepararMC; inT.oninput = prepararMC;
+      const prepararMCCuadro = enCuadro(prepararMC); inM.oninput = prepararMCCuadro; inT.oninput = prepararMCCuadro;
       prepararMC();
       alVerse(raiz.querySelector('.ci-lz-mc2'), () => { MC.anim = true; MC.nVisible = 1; });
 
@@ -3610,9 +3664,36 @@ print(f"Fracción del tiempo sobre el umbral de El Niño: {np.mean(oni >= 0.5):.
         try { html = s.html(est); } catch (e) { console.error(e); html = `<p class="nota">No se pudo mostrar esta sección: ${esc(e.message)}</p>`; }
         return `<section id="cientifico-${s.id}" class="ci-sec ci-sec-${s.id}" aria-label="${esc(s.titulo)}">${html}</section>`;
       }).join('');
-      SECCIONES.forEach((s) => {
-        try { s.conectar(cuerpo.querySelector(`#cientifico-${s.id}`), ctx, est); } catch (e) { console.error(`Modo científico, sección ${s.id}:`, e); }
+      // Rendimiento: conectar las 15 secciones de una vez bloqueaba la app ≈ 1 s al abrir el modo.
+      // Ahora se conectan de inmediato las dos primeras (tablero y deriva, como antes); cada una de las
+      // demás se conecta cuando se acerca a la vista o, si no, en un momento libre, UNA por tarea.
+      // Los cálculos y semillas son los mismos: solo cambia CUÁNDO se ejecutan.
+      const pendientes = new Map();
+      const conectarSec = (s) => {
+        const sec = pendientes.get(s.id); if (!sec) return;
+        pendientes.delete(s.id); vigia?.unobserve(sec);
+        try { s.conectar(sec, ctx, est); } catch (e) { console.error(`Modo científico, sección ${s.id}:`, e); }
+        if (sec._diferida) ctx.tex(sec);
+      };
+      const raizScroll = cuerpo.closest('.em-cuerpo');
+      const vigia = 'IntersectionObserver' in window ? new IntersectionObserver((es) => {
+        es.forEach((e) => { if (e.isIntersecting) conectarSec(SECCIONES.find((s) => s.id === e.target.dataset.ciSec)); });
+      }, { root: raizScroll, rootMargin: '0px 0px 900px 0px' }) : null;
+      SECCIONES.forEach((s, i) => {
+        const sec = cuerpo.querySelector(`#cientifico-${s.id}`);
+        pendientes.set(s.id, sec);
+        if (i < 2 || !vigia) { conectarSec(s); return; }
+        sec._diferida = true; sec.dataset.ciSec = s.id; vigia.observe(sec);
       });
+      // Las que no se han visto se conectan en segundo plano, una por momento libre.
+      const enReposo = window.requestIdleCallback ? (fn) => requestIdleCallback(fn, { timeout: 1500 }) : (fn) => setTimeout(fn, 120);
+      const siguiente = () => {
+        const s = SECCIONES.find((x) => pendientes.has(x.id)); if (!s) { vigia?.disconnect(); return; }
+        // Solo con este modo a la vista: Modos asocia cada animación al modo abierto al crearla.
+        if (cuerpo.hidden || cuerpo.closest('[hidden]')) { setTimeout(siguiente, 1000); return; }
+        conectarSec(s); enReposo(siguiente);
+      };
+      setTimeout(() => enReposo(siguiente), 1200);
     },
     _calc: CALC,
     _dibujos: { dibujarDeriva, dibujarTecto, dibujarColombia, dibujarEnos, dibujarZcit, crearEstadoTecto },

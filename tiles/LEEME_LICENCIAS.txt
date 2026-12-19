@@ -1,0 +1,13 @@
+Teselas guardadas para el modo sin conexión (generadas con tools/descargar_teselas_offline.py)
+
+tiles/dem/{z}/{x}/{y}.png  Relieve: Mapzen Terrain Tiles (AWS Open Data, codificación terrarium).
+                           Datos abiertos; atribución exigida: «Relieve: Mapzen Terrain Tiles (AWS)».
+                           Fuentes originales: SRTM, GMTED2010, ETOPO1 y otras (ver
+                           https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
+                           Recuadro lon -76,3 a -75,5; lat 4,4 a 5,2; zooms 5 a 12.
+
+tiles/s2/{z}/{x}/{y}.jpg   Sentinel-2 cloudless 2016 by EOX IT Services GmbH (contiene datos
+                           modificados de Copernicus Sentinel 2016). Licencia CC BY 4.0
+                           (https://creativecommons.org/licenses/by/4.0/). Solo la versión 2016:
+                           las versiones 2018 y posteriores son NO comerciales y no se incluyen.
+                           Mismo recuadro, zooms 5 a 13; zoom 14 solo en el casco urbano de Cartago.
