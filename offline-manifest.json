@@ -1,15 +1,15 @@
 {
  "nombre": "Cartago Viva 360 IA — paquete sin conexión",
- "version": "8c7934d6b650",
- "generado": "2026-12-19T15:15:52",
+ "version": "22b2289da290",
+ "generado": "2026-12-19T15:20:18",
  "total_archivos": 1024,
- "total_bytes": 39345617,
- "total_mb": 39.3,
+ "total_bytes": 39359219,
+ "total_mb": 39.4,
  "por_carpeta_mb": {
   "(raíz)": 0.03,
   "assets": 4.19,
   "css": 0.84,
-  "data": 4.31,
+  "data": 4.32,
   "figuras": 1.16,
   "img": 0.12,
   "js": 2.75,
@@ -36,7 +36,7 @@
   },
   {
    "url": "css/celular.css",
-   "bytes": 10501
+   "bytes": 11973
   },
   {
    "url": "css/centro-avisos.css",
@@ -160,7 +160,7 @@
   },
   {
    "url": "js/celular.js",
-   "bytes": 15557
+   "bytes": 17763
   },
   {
    "url": "js/centro-avisos.js",
@@ -360,7 +360,7 @@
   },
   {
    "url": "data/conocimiento.json",
-   "bytes": 300373
+   "bytes": 310297
   },
   {
    "url": "data/corregimientos.geojson",

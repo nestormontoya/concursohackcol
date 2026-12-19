@@ -43,11 +43,22 @@ Abrir `index.html` con doble clic **no funciona**: el navegador bloquea la lectu
 
 ### En un celular o tablet
 
+La aplicación **detecta sola** si se abre en un **celular**, una **tableta** o un **PC**, y si el sistema es **Android**, **iPhone/iPad** o **Windows**, y se ajusta: botones más grandes para el dedo, ventanas al alto que de verdad se ve y, en iPhone, sin el acercamiento automático al tocar un campo. Al girar el aparato vuelve a ajustarse. Un portátil con pantalla táctil se trata como PC.
+
+- **Desplazarse:** todas las zonas largas se desplazan con el dedo, hacia arriba y abajo, sin mover el mapa de fondo. Las franjas que siguen hacia un lado (indicadores, índice de secciones, tablas) muestran un borde que se desvanece cuando hay más contenido; en el PC también se pueden arrastrar con el ratón. Al bajar mucho en una sección aparece **⇡ Arriba**.
+- **⌨️ Teclado** (solo en pantallas táctiles, junto a «Instalar app»): apaga el teclado del celular dentro de la app para tocar, desplazarse y mirar sin que tape la pantalla; tóquelo otra vez para escribir. Una página web no puede apagar el teclado de todo el celular: solo evita que aparezca en sus propios campos.
+
 La aplicación se adapta a celulares, tablets y computadores. Para que funcionen el GPS, los sensores y la vibración, el navegador exige una conexión segura (**https**) o `localhost`. Ábrala desde su dirección publicada en https; si la abre con la IP del computador (`http://192.168…`), esas funciones no estarán disponibles y la aplicación lo indicará.
 
 ### Instalarla y usarla sin internet
 
-- **Instalar como aplicación:** en el celular, menú del navegador → «Instalar aplicación» o «Agregar a la pantalla de inicio». Se abre a pantalla completa, con su propio icono.
+- **📲 Instalar app:** en el celular aparece el botón **📲 Instalar app** bajo los indicadores (también está en el menú ⋯ → «Instalar en el celular o PC»). Abre una ventana con el camino de cada equipo:
+  - **Android, o PC con Chrome o Edge:** botón **⬇️ Instalar ahora**; si no aparece el aviso, menú **⋮** del navegador → «Instalar aplicación».
+  - **iPhone o iPad:** en **Safari**, botón **Compartir** ⬆︎ → «**Agregar a inicio**» → «Agregar».
+  - **Descargas:** la **APK firmada para Android** (al abrirla, Android pide permitir «instalar apps de esta fuente») y, en el hosting, el **instalador** y la **versión portable para Windows** (si aparece «Windows protegió su PC»: «Más información» → «Ejecutar de todas formas»).
+  - **En el PC:** un código QR para abrirla en el celular.
+
+  Queda con su propio icono, se abre a pantalla completa y, tras la primera visita, funciona sin señal. El botón se puede ocultar con ✕ (vuelve a la semana).
 - **Menú ⋯ → Este dispositivo:** brújula hacia el punto de encuentro, pantalla siempre encendida durante un simulacro, vibración, compartir y el estado de la batería y de la conexión.
 - **📥 Descargar para usar sin internet** (menú ⋯ → Este dispositivo, o el último paso de Ayuda): guarda en el aparato el mapa, las librerías, las teselas de Cartago y los datos (unos **39 MB**, 1012 archivos). Pide confirmación, muestra una barra de progreso y se puede cancelar y continuar después. Hágalo **antes** de una emergencia, con wifi: durante un desastre puede no haber red para descargar nada. Al terminar dice «Disponible sin conexión ✓» con la fecha.
 - **Mapa sin conexión automático:** si se cae la red (o el wifi no tiene salida a internet), el mapa cambia solo a la base **🛟 Sin conexión** de Cartago (imagen Sentinel‑2 con calles, barrios y ríos) y aparece la franja «🛟 Sin internet: mapa local de Cartago». Al volver la red, regresa el mapa anterior. El relieve, Pangea y el Laboratorio 3D usan primero las copias guardadas en el proyecto.
@@ -121,6 +132,15 @@ Cada cifra dice de dónde viene:
 4. Pulse **🚨 Iniciar simulacro**. Verá la ruta hasta el sitio seguro, el recorrido animado y el **tiempo estimado** con su rango (P10–P50–P90), que considera congestión, semáforos apagados y calles obstruidas.
 5. La ruta respeta el **sentido de las vías** (no va en contravía).
 
+**📡 Mi ubicación real usa el GPS del celular**, no un punto fijo. La primera lectura suele venir del Wi‑Fi o de la red, con cientos de metros de error, así que la app escucha el GPS hasta 12 segundos y se queda con la lectura **más precisa** (se detiene antes si llega a ± 20 m). Al terminar dice la precisión, por ejemplo «± 15 m», y dibuja el punto azul con su círculo de precisión. Si la precisión es peor que ± 100 m, pide activar la «Ubicación precisa» del celular. Si el permiso está bloqueado, explica cómo activarlo (candado 🔒 junto a la dirección → Permisos → Ubicación). El GPS solo funciona con **https** (enlace de GitHub Pages o profenestor.com) o con la app instalada.
+
+**🧭 Guiarme en vivo** sigue tu posición mientras caminas, da las indicaciones y recalcula si te sales de la ruta. Además aprovecha los sensores del celular, y lo muestra en una franja abajo («📡 ± 8 m · 🚶 Caminando · 120 pasos · 🧭 45°»):
+- el **acelerómetro** cuenta los pasos y dice si estás caminando o quieto;
+- la **brújula** gira el mapa hacia donde miras cuando el GPS no da dirección (al estar quieto o caminar despacio);
+- la **vibración** marca el inicio, cada indicación y la llegada, y la pantalla se mantiene encendida.
+
+En iPhone la app pide permiso para los sensores la primera vez. La ubicación y los sensores solo se usan en el aparato: no se guardan ni se envían.
+
 ### 4.5 Avisar a mi familia (💬 Avisar)
 
 1. Pulse **💬 Avisar** en la cabecera.
@@ -165,7 +185,21 @@ Los resultados son **educativos**: los parámetros son representativos, no un es
 
 ### 4.10 Temas de color
 
-Menú **⋯ → Este dispositivo → 🎨 Tema**: **🌙 Oscuro** (por defecto), **☀️ Claro** y **◐ Alto contraste** (para baja visión). La elección se recuerda en el dispositivo. El mapa y las escenas 3D se mantienen oscuros.
+Menú **⋯ → Este dispositivo → 🎨 Apariencia** (o **Alt+T** para cambiar de tema):
+- **Tema:** **🌙 Oscuro** (por defecto), **☀️ Claro**, **◐ Alto contraste** (para baja visión) y **🖥️ Automático** (sigue el modo claro u oscuro del sistema). Al pasar el cursor por una tarjeta se ve en vivo; con un clic queda elegido.
+- **Tamaño de letra de los paneles:** A− / A / A+ (100, 112 y 125 %).
+- **Comodidad:** «Reducir movimiento» (detiene animaciones decorativas) y «Más contraste en los textos».
+- **↺ Restablecer apariencia** vuelve a lo de fábrica.
+
+La elección se recuerda en el dispositivo. El mapa y las escenas 3D se mantienen oscuros.
+
+### 4.11 Volver al inicio (⌂ Inicio)
+
+Si una ventana tapa la pantalla principal (una alerta, el Laboratorio 3D, Riesgos, la Ayuda…), aparece abajo a la izquierda el botón **⌂ Inicio**: cierra lo que esté abierto y vuelve al mapa en modo Ciudadano. Atajo: **Alt+Inicio**.
+
+### 4.12 Rótulos en las ilustraciones
+
+Las ilustraciones del modo Educativo llevan marcadores numerados con su leyenda (por ejemplo, «Foco y ondas sísmicas»). Pase el cursor o toque un número para leer qué señala.
 
 ---
 
@@ -261,16 +295,54 @@ Tablas de sismos, ONI y normales de Cartago con **búsqueda**, **descarga CSV**,
 | **Rúbrica** | Calificación con niveles Superior, Alto, Básico y Bajo |
 | **Reto final** | Prueba corta para cerrar la clase |
 
-### Cómo jugar la Ruleta del saber
-1. Elija número de equipos y temas.
-2. Gire la ruleta; el equipo responde la pregunta.
-3. Use los comodines con cuidado: las rachas dan puntos extra.
-4. Al final, imprima o descargue el **diploma** con la nota de 0 a 5.
+### Cómo se juega (todos los juegos)
+Todos los juegos (Ruleta del saber, Ahorcado del territorio, Escalera del saber, *Laberinto de Cartago* y *Brigada de rescate*) comparten estas reglas:
+- **Niveles de dificultad:** 🌱 Fácil, 🌿 Medio, 🌳 Difícil o 🎲 Mixto. El nivel elige las preguntas del banco y pesa en el **puntaje** (no en la nota).
+- **La pregunta sale en una ventana** que se puede **▾ Plegar** para ver el tablero y **▴ Mostrar** para recuperarla (también con **Esc**). Se responde tocando o con las teclas **1–4** o **A–D**. El botón **🗣️** lee la pregunta y las opciones en voz alta.
+- **Retroalimentación al instante:** «✅ Correcto» o «❌ Incorrecto» con color, ícono y texto, la **respuesta correcta** («✔️ Respuesta correcta: B…») y la explicación del banco.
+- **Audio** generado por el navegador (sin archivos): acierto, error, clic, tic del reloj y fanfarria final. Se apaga o enciende con **🔊/🔇**.
+- **Sin repeticiones:** en una partida no se repite ninguna pregunta y las opciones se mezclan.
+- **Calificación final:** nota de **0,0 a 5,0** (5 × aciertos ÷ total, con un decimal), desempeño con la escala institucional (**Superior 4,6–5,0 · Alto 4,0–4,5 · Básico 3,0–3,9 · Bajo menos de 3,0**), estrellas, aciertos, puntaje, tiempo y **temas para repasar** (los de menos del 60 %). Guarda el **récord** de cada juego y nivel («🏅 ¡Nuevo récord!»).
+- **Al terminar:** 🔁 Jugar otra vez, 🎚️ Cambiar dificultad, ⬅️ Volver a los juegos, imprimir o descargar el **diploma**.
 
-### Examen tipo ICFES
-El docente elige cantidad de preguntas, nivel, temas y tiempo. El banco tiene **200 preguntas** en 7 temas y 3 niveles. Al final se entrega el diploma y las estadísticas, exportables en CSV.
+Ejemplo: 7 aciertos de 10 → 5 × 7 ÷ 10 = **3,5 (Básico)**.
+
+### Cómo jugar la Ruleta del saber
+1. Elija número de equipos, temas y dificultad.
+2. Gire la ruleta; el equipo responde la pregunta.
+3. Use los comodines (50/50 y pista) con cuidado: las rachas dan puntos extra.
+4. Al final verá la tarjeta de resultado y el **diploma** con la nota de 0 a 5.
 
 Los juegos piden un **alias**, no el nombre del estudiante.
+
+### Examen tipo ICFES 🧪
+Se abre desde **Docente → 🧰 Taller de materiales → 🧪 Examen tipo ICFES**, desde **Juegos y evaluación**, o pidiéndoselo a VIVA («Crea un examen tipo ICFES de 20 preguntas sobre El Niño»).
+
+**1. Configurar (docente):**
+- título, institución o curso, temas (7) y **cantidad de preguntas** (5 a 60);
+- los **tipos de pregunta** que quiera (abajo);
+- **tiempo límite** con reloj (avisa al quedar el 10 %; al acabarse, el examen se entrega solo) e intentos permitidos;
+- **escala de notas:** **mínima** (de fábrica **0**), **máxima** (de fábrica **5**), nota para aprobar (de fábrica 3,0) y decimales;
+- orden aleatorio de preguntas y opciones, y retroalimentación **al final** o **al instante**;
+- guardar, cargar y borrar configuraciones; vista previa con la clave; **Imprimir / PDF** del cuadernillo, la hoja de respuestas y la clave del docente en página aparte.
+
+**2. Datos del estudiante:** nombre y apellidos, documento (opcional), grado, institución y fecha automática. **Se guardan solo en este aparato.**
+
+**3. Seis tipos de pregunta, cada una con su competencia ICFES** (uso comprensivo del conocimiento científico, explicación de fenómenos e indagación):
+1. Selección múltiple con contexto.
+2. Verdadero o falso con justificación.
+3. Emparejamiento (listas desplegables).
+4. Ordenar una secuencia (arrastrar o botones ↑↓).
+5. Lectura de gráfica (barras con datos del banco).
+6. Respuesta numérica con unidad (margen de ± 2 %).
+
+**4. Presentación:** una pregunta por pantalla, barra de progreso, mapa de preguntas (respondida, marcada, sin responder), «Marcar para revisar» y, antes de entregar, un resumen de lo que falta. Teclas: A–D o 1–4, V/F, flechas y M (marcar).
+
+**5. Calificación:** nota = mínima + (máxima − mínima) × puntos ÷ puntos posibles. Emparejar y ordenar dan **puntaje parcial**. Ejemplo con escala 0–5: 9 puntos de 12 → 0 + 5 × 9 ÷ 12 = **3,75 → 3,8 (Básico, aprueba)**. Se ve la nota grande, el desempeño, barras por **competencia** y por **tema**, el tiempo y la revisión de cada pregunta con su explicación.
+
+**6. Diploma o constancia:** si aprueba, **Diploma de mérito**; si no, **Constancia de participación** con los temas para repasar. Lleva nombre, grado, institución, fecha, nota, desempeño, competencias y un código de verificación. Se imprime en una página horizontal o se descarga en PNG.
+
+**7. Registro del docente:** tabla de intentos, promedio, porcentaje de aprobados, la pregunta más difícil y **exportar CSV** (separado por «;», abre en Excel).
 
 ### Datos de hoy para abrir la clase
 Tres tarjetas: el **último sismo** del catálogo, **el tiempo de hoy** en Cartago y el **último índice ONI** (El Niño / La Niña). Cada una trae una pregunta para abrir la clase y una respuesta plegable para el docente; se pueden proyectar. Si falta un dato, la tarjeta dice «Sin conexión».
@@ -352,6 +424,8 @@ La alerta también se activa en el **simulacro de evacuación** (casilla de aler
 - La aplicación **no tiene servidor propio ni cuentas**.
 - Su ubicación, perfil, familia, clave de IA y resultados de juegos se guardan **solo en su navegador** (`localStorage`). Para borrarlos, borre los datos del sitio en su navegador.
 - La ubicación **no se envía a la IA**.
+- Los **datos del estudiante en el examen ICFES** (nombre, documento opcional, grado) y su registro de notas quedan **solo en el aparato donde se presentó**; el CSV lo descarga el docente.
+- El **GPS, el acelerómetro y la brújula** se usan solo mientras se calcula o se sigue una ruta: no se guardan ni se envían.
 - Ningún mensaje sale sin que usted pulse «Enviar».
 
 ---
