@@ -122,22 +122,50 @@ Guarde sus lugares (residencia, trabajo, estudio) y su familia. Puede escribir d
 
 ## 5. Modo Educativo 🎓
 
-Un cuaderno interactivo para estudiantes. Cada sección trae:
+Un cuaderno interactivo para estudiantes que empiezan de cero. Tiene 10 secciones: **Inicio, Presión, Vientos, Nubes, Lluvias, Climas, El Niño, Placas, Sismos y Fuentes**. Use la barra de arriba para saltar a una sección.
 
-- **Teoría** explicada desde lo cotidiano, con palabras nuevas explicadas.
-- **Simulaciones**: mueva los deslizadores, pulse ▶/⏸ y lea los valores en vivo.
-- **Preguntas rápidas** con retroalimentación.
-- **Para ir más allá**: las ecuaciones, para quien quiera profundizar.
+### Cómo está organizada cada sección
+| Bloque | Qué hacer |
+|---|---|
+| 🏠 **Piénsalo así** | Comparaciones con cosas de la casa: una olla hirviendo, una galleta que se agrieta, el espejo empañado del baño |
+| 💡 **Idea clave** | Frases cortas. Las **palabras nuevas** están resaltadas: tóquelas y aparece su significado |
+| 🎬 **Simulación** | Pulse ▶ para animar, ⏸ para pausar, ↺ para reiniciar; mueva los deslizadores y lea los valores en vivo |
+| 📖 **Para entender mejor** | La teoría, en tarjetas |
+| ✋ **Ahora tú** | Actividades: **ordenar** arrastrando (en el celular, arrastre desde el asa ⠿ o use las flechas ↑↓), **verdadero o falso**, y **tarjetas que se voltean** al tocarlas |
+| 🤔 **¿Sabías que…?** y pregunta rápida | Para comprobar lo aprendido |
+| 🔭 **Para ir más allá** | Ábralo si quiere ver las fórmulas y las gráficas |
+| ✅ **Lo que aprendí** | Resumen de 3 a 5 ideas |
 
-Temas: atmósfera y presión, humedad y punto de rocío, lluvias, El Niño y La Niña, sismos y ondas. Al final, el **Reto final** de 6 preguntas guarda su mejor puntaje.
+### Las simulaciones
+- **Placas:** una maqueta en corte donde la placa de Nazca se hunde bajo los Andes, el magma sube al Nevado del Ruiz y la tensión se acumula hasta producir un sismo. Puede mostrar u ocultar capas y cambiar la velocidad.
+- **Sismos:** las ondas P y S viajan del foco a una casa, y un **sismógrafo de tambor** las registra. Debajo aparece una figura en detalle del sismógrafo.
+- **Vientos:** el valle del Cauca de día (brisa de valle) y de noche (brisa de montaña), con anemómetro y veleta. Pulse «Animar el día».
+- **Nubes:** «¿por qué se empaña el espejo del baño?». Abra la ducha y vea cómo el vapor se condensa cuando el vidrio está más frío que el punto de rocío.
+- **Climas:** un caminante sube la montaña por los pisos térmicos mientras un termómetro baja. Compare lugares reales.
+- **Lluvias y El Niño:** el ciclo del agua y las temporadas de lluvia de Cartago con datos del IDEAM, y el océano Pacífico en El Niño y La Niña.
 
-*(Esta sección del manual se ampliará hoy con los nuevos temas: placas tectónicas, vientos, climas, y las actividades de arrastrar, voltear tarjetas y verdadero/falso.)*
+### Figuras en detalle
+En **Sismos**, **Placas** y **Lluvias** aparece una figura de instrumento de laboratorio dibujada en perspectiva:
+- **Sismógrafo de tambor:** arrastre sobre la figura (o use el deslizador y las flechas del teclado) para cambiar la distancia al sismo; la plumilla marca la llegada de la onda P (azul) y de la S (rojo) y abajo se leen los tiempos.
+- **Subducción frente a Colombia:** gire el volante arrastrando para avanzar el tiempo; la placa de Nazca avanza unos 5,5 cm por año y se leen los años y los kilómetros recorridos.
+- **Banco del ciclo del agua:** suba la temperatura de la lámpara y vea el vapor condensarse y llenar el pluviómetro (demostración cualitativa).
+
+Al final, el **Reto final** de 6 preguntas guarda su mejor puntaje en el navegador.
 
 ---
 
 ## 6. Modo Científico 🔬
 
 Laboratorio de datos reales en 15 secciones: tablero en vivo, deriva continental, tectónica de placas (corte de la subducción bajo el Eje Cafetero), tipos de sismos, estadística sísmica (Gutenberg‑Richter, magnitud de completitud, Poisson), El Niño‑Oscilación del Sur, fenómenos climáticos, galería de gráficas y fuentes.
+
+### De Pangea a hoy: el globo 3D (sección «Deriva continental»)
+- Un **globo terrestre en 3D** muestra cómo se movieron los continentes en los últimos **250 millones de años**, cada 10 millones de años. Las costas y los límites de placa salen de un modelo científico de reconstrucción (GPlates, Müller et al. 2019, licencia CC BY 4.0); por eso la etiqueta dice *Modelo*.
+- **Arrastrar** gira el globo; la **rueda o el pellizco** acercan. El botón **▶/⏸** anima de 250 millones de años a hoy (unos 21 s) y tiene 4 velocidades.
+- La **línea de tiempo** muestra los periodos geológicos con sus colores oficiales. Los **rombos** saltan a eventos: apertura del Atlántico, separación de la India, el asteroide de Chicxulub, choque India–Asia, hielo en la Antártida e istmo de Panamá.
+- **Ir a Colombia** gira la cámara hasta el punto de Colombia en esa época. Las lecturas muestran la latitud antigua de Colombia y la separación entre Brasil y África.
+- Cartago está sobre un terreno que se unió al continente después: antes de unos 100 millones de años el modelo dice «aún no existe».
+- Botones de capas: límites de placa (subducción, dorsal, transformante, rift), continentes coloreados, rótulos, fósiles y rocas de Wegener, glaciaciones y giro automático. **Mapa plano** cambia a un mapa rectangular.
+- Los climas y los casquetes de hielo son **ilustrativos**. Sin WebGL o sin internet aparece un esquema plano más sencillo.
 
 ### Plano estilo GeoGebra
 - Rueda del ratón o pellizco: acercar o alejar.
@@ -219,6 +247,30 @@ La línea de información avisa cuántas preguntas hay disponibles y cuántas p�
 
 ---
 
+## 7 bis. SeñaSegura 🤟 — inclusión de personas sordas
+
+**Dónde está:** botón **🤟 SeñaSegura** de la cabecera; en pantallas pequeñas, dentro del menú **⋯**. La primera vez aparece una bienvenida con el logotipo (un sismograma que se convierte en dos manos abiertas); pulse **Empezar**.
+
+Enseña prevención sísmica y seguridad vial **sin depender del sonido**. Tiene seis secciones (en el celular, en la barra inferior):
+
+| Sección | Qué hace |
+|---|---|
+| **Lecciones** | Tarjetas visuales «¿Qué hacer si tiembla en carretera?» (7 pasos con pictogramas y fuente), el juego «¿Dónde me detengo?» y el **mapa de prevención vial** de Cartago: puentes vehiculares y peatonales, parques como espacios abiertos de referencia, ríos y perímetro urbano (datos de OpenStreetMap, cobertura incompleta). No marca taludes porque no hay datos oficiales, y lo dice. |
+| **Simulacro** | Empieza con una alerta en vía y sigue con 5 decisiones con cronómetro e indicador de vibración. Al confirmar cada una aparece ✓ o ✗ con la explicación y su fuente; al final, una medalla. |
+| **Auxilio** | Pictogramas («Soy sordo/a», «Necesito ayuda»…) que la app dice en voz alta y muestra en letra gigante. La voz del rescatista se convierte en texto. «Avisar a la familia» abre el Mensajero. SOS con la **palma abierta frente a la cámara** (se carga solo si usted lo pide). |
+| **Alerta** | Alerta visual con niveles por color, forma y texto, ondas lentas, vibración y destellos seguros (máximo 3 por segundo). Modo vía («¡Deténgase en zona segura!») y modo edificio («Agáchate, cúbrete, sujétate»). Botones SOS, Compartir ubicación y «Ya pasó». |
+| **Sismógrafo** | Usa el acelerómetro del celular (requiere https) o una sacudida simulada. |
+| **Lectura fácil** | Explica un sismo en frases cortas con VIVA IA, o con un texto fijo si no hay clave. |
+
+La alerta también se activa en el **simulacro de evacuación** (casilla de alerta visual, escenario sismo) y con la sacudida simulada del sismógrafo; en esos casos lleva la banda «SIMULACRO».
+
+**Límites importantes**
+- Es **material educativo, no una alerta oficial**. El sistema oficial es el del SGC y la UNGRD. Emergencias: **123**.
+- La app **no inventa señas** ni muestra un intérprete virtual. Las señas de la Lengua de Señas Colombiana deben aprenderse con intérpretes y con la comunidad sorda (INSOR: https://www.insor.gov.co/ · FENASCOL: https://fenascol.org.co/).
+- Al cerrar SeñaSegura o cambiar de pestaña se apagan el sensor, el micrófono y la cámara.
+
+---
+
 ## 8. Privacidad
 
 - La aplicación **no tiene servidor propio ni cuentas**.
@@ -251,6 +303,12 @@ La línea de información avisa cuántas preguntas hay disponibles y cuántas p�
 | Sismos | USGS Earthquake Catalog |
 | Índice ONI (El Niño / La Niña) | NOAA Climate Prediction Center |
 | Pronóstico del tiempo | Open‑Meteo (CC BY 4.0) |
+| Costas y límites de placa de hace 0–250 millones de años | Müller et al. (2019), EarthByte, vía GPlates Web Service (CC BY 4.0) |
+| Puentes y espacios abiertos (SeñaSegura) | © Colaboradores de OpenStreetMap (ODbL) |
 | Caudal de los ríos | Copernicus GloFAS vía Open‑Meteo |
 | Normales de lluvia y temperatura | IDEAM |
 | Rutas | OSRM sobre OpenStreetMap |
+
+## Créditos
+
+Creado por **Msc. Néstor Fabio Montoya Palacios** y asistido por IA. El crédito aparece también al pie de la aplicación.
