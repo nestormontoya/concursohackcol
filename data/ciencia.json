@@ -1,0 +1,287 @@
+{
+  "descripcion": "Contenido de las tarjetas científicas de Cartago Viva 360 IA. Cada tema es independiente: para corregir o ampliar un texto, edite este archivo (no hace falta tocar el código). Las cifras en vivo NO están aquí: las calcula js/ciencia.js con los datos de data/ y de los servicios en línea.",
+  "revision": "2026-12-19",
+  "categorias": {
+    "tierra": "🌎 Tierra que se mueve",
+    "clima": "🌦️ Clima y atmósfera",
+    "agua": "💧 Agua y laderas"
+  },
+  "temas": [
+    {
+      "id": "sismos",
+      "categoria": "tierra",
+      "icono": "🌎",
+      "color": "#f97316",
+      "titulo": "Sismos y terremotos",
+      "subtitulo": "Por qué tiembla tanto en el Eje Cafetero",
+      "resumen": "Colombia está donde se encuentran varias placas tectónicas. La placa de Nazca se hunde (subduce) bajo la placa Suramericana unos pocos centímetros por año, y esa energía acumulada se libera de golpe en forma de sismos.",
+      "secciones": [
+        {
+          "titulo": "¿Qué es un sismo?",
+          "texto": "Es la vibración del terreno producida cuando las rocas se rompen o se deslizan de repente a lo largo de una falla. El punto donde empieza la ruptura, bajo tierra, es el <b>hipocentro</b>; el punto de la superficie justo encima es el <b>epicentro</b>. Llamamos <b>terremoto</b> a un sismo fuerte que causa daños."
+        },
+        {
+          "titulo": "Magnitud no es lo mismo que intensidad",
+          "texto": "La <b>magnitud</b> (M<sub>w</sub>) mide la energía liberada en la fuente: es una sola cifra por sismo. La <b>intensidad</b> (escala de Mercalli Modificada, I a XII) describe lo que se sintió y los daños <i>en cada lugar</i>: el mismo sismo tiene intensidades distintas en Cartago y en Pereira. Cada punto más de magnitud libera unas <b>32 veces</b> más energía (10<sup>1,5</sup> ≈ 31,6)."
+        },
+        {
+          "titulo": "Ondas P, S y superficiales",
+          "texto": "Las ondas <b>P</b> (primarias) comprimen y estiran la roca y son las más rápidas (≈ 6 km/s en la corteza). Las <b>S</b> (secundarias) la sacuden de lado, viajan más lento (≈ 3,5 km/s) y no atraviesan líquidos. Las ondas <b>superficiales</b> llegan de últimas y suelen causar más daño. El tiempo entre la llegada de P y de S permite estimar la distancia al sismo."
+        },
+        {
+          "titulo": "Someros e intermedios",
+          "texto": "Los sismos <b>someros</b> (menos de 70 km) ocurren en la corteza, a menudo en fallas como las del sistema Romeral, y pueden ser muy destructivos cerca del epicentro. Los <b>intermedios</b> (70 a 300 km) ocurren dentro de la placa de Nazca que se hunde bajo nosotros: se sienten en zonas muy amplias, como el de agosto de 2026."
+        }
+      ],
+      "esencial": [
+        "Los sismos NO se pueden predecir: nadie sabe el día ni la hora.",
+        "Sí se puede saber dónde es más probable que ocurran y prepararse.",
+        "Magnitud = energía en la fuente; intensidad = efectos en cada lugar."
+      ],
+      "accion": { "texto": "Ver los sismos M ≥ 6 en 3D", "tipo": "sismos_fuertes" },
+      "pregunta": {
+        "enunciado": "Un sismo de magnitud 7 comparado con uno de magnitud 6 libera…",
+        "opciones": ["El doble de energía", "Unas 32 veces más energía", "10 veces más energía"],
+        "correcta": 1,
+        "explicacion": "La energía crece como 10<sup>1,5·M</sup>: subir un punto la multiplica por 10<sup>1,5</sup> ≈ 32. Lo que se multiplica por 10 es la amplitud de las ondas registradas, no la energía."
+      },
+      "fuentes": ["USGS Earthquake Hazards Program", "Servicio Geológico Colombiano (SGC)"]
+    },
+    {
+      "id": "fallas",
+      "categoria": "tierra",
+      "icono": "🪨",
+      "color": "#ef4444",
+      "titulo": "Fallas geológicas cerca de Cartago",
+      "subtitulo": "Las grietas activas de la corteza",
+      "resumen": "Una falla es una fractura de la corteza en la que los bloques de roca se han desplazado. Cartago está en el valle del río Cauca, entre las cordilleras Occidental y Central, una zona cruzada por grandes sistemas de fallas que corren de sur a norte.",
+      "secciones": [
+        {
+          "titulo": "Tipos de falla",
+          "texto": "En una falla <b>normal</b> los bloques se separan (la corteza se estira). En una <b>inversa</b> un bloque sube sobre el otro (la corteza se comprime). En una <b>de rumbo</b> los bloques se deslizan de lado. En los Andes colombianos dominan los esfuerzos de compresión por el choque de placas."
+        },
+        {
+          "titulo": "El sistema de fallas de Romeral",
+          "texto": "Es uno de los sistemas de fallas más importantes del occidente colombiano: recorre de sur a norte el flanco occidental de la Cordillera Central, cerca de ciudades como Pereira, Armenia y Manizales. El terremoto de Armenia del 25 de enero de 1999 fue un sismo <b>somero</b> asociado a este sistema de fallas."
+        },
+        {
+          "titulo": "Dos fuentes de sismos para Cartago",
+          "texto": "Cartago puede sentir <b>sismos corticales</b> en fallas cercanas (poco profundos, muy fuertes cerca del epicentro) y <b>sismos de profundidad intermedia</b> dentro de la placa de Nazca, que se hunde bajo el occidente del país (como los de El Cairo en 1979 y San José del Palmar en 2026)."
+        },
+        {
+          "titulo": "¿Para qué sirve conocerlas?",
+          "texto": "La amenaza sísmica de cada región se calcula con las fallas, la historia de sismos y el tipo de suelo. Con ella el <b>Reglamento NSR-10</b> fija cómo deben construirse las edificaciones: el Eje Cafetero y el norte del Valle están en zona de amenaza sísmica <b>alta</b>."
+        }
+      ],
+      "esencial": [
+        "Vivimos en una zona de amenaza sísmica alta: construir bien salva vidas.",
+        "Los sismos someros cercanos y los intermedios lejanos se sienten distinto.",
+        "El mapa del catálogo USGS muestra los dos tipos alrededor de Cartago."
+      ],
+      "accion": { "texto": "Ver el sismo de Armenia 1999", "tipo": "armenia_1999" },
+      "pregunta": {
+        "enunciado": "En una falla inversa…",
+        "opciones": ["Los bloques se separan", "Un bloque sube sobre el otro por compresión", "Los bloques se deslizan de lado"],
+        "correcta": 1,
+        "explicacion": "Las fallas inversas se forman cuando la corteza se comprime, como ocurre en los Andes por el choque entre las placas de Nazca y Suramericana."
+      },
+      "fuentes": ["Servicio Geológico Colombiano (SGC)", "Reglamento Colombiano de Construcción Sismo Resistente NSR-10", "USGS"]
+    },
+    {
+      "id": "enso",
+      "categoria": "clima",
+      "icono": "🌡️",
+      "color": "#fbbf24",
+      "titulo": "El Niño y La Niña",
+      "subtitulo": "Un océano lejano que cambia nuestras lluvias",
+      "resumen": "El ENSO (El Niño–Oscilación del Sur) es un ciclo natural del océano Pacífico tropical. Cuando el Pacífico central y oriental se calienta más de lo normal ocurre El Niño; cuando se enfría, La Niña. Los dos cambian las lluvias y la temperatura en Colombia.",
+      "secciones": [
+        {
+          "titulo": "¿Cómo se mide?",
+          "texto": "Con el <b>Índice Oceánico de El Niño (ONI)</b> de la NOAA: es la anomalía de la temperatura del mar en la región Niño 3.4, promediada en periodos de tres meses. Si es de <b>+0,5 °C o más</b> durante al menos cinco periodos seguidos hay condiciones de El Niño; de <b>−0,5 °C o menos</b>, de La Niña."
+        },
+        {
+          "titulo": "El Niño en Colombia",
+          "texto": "En las regiones Andina y Caribe suele <b>disminuir la lluvia</b> y <b>subir la temperatura</b>. Aumentan los incendios forestales, bajan los caudales de ríos y embalses, hay riesgo de desabastecimiento de agua y la agricultura y la ganadería sufren."
+        },
+        {
+          "titulo": "La Niña en Colombia",
+          "texto": "Es lo contrario: <b>más lluvias</b> de lo normal, crecientes de ríos, inundaciones y deslizamientos. La temporada invernal de 2010–2011, bajo La Niña, fue una de las más graves de la historia reciente del país."
+        },
+        {
+          "titulo": "¿Por qué un océano lejano nos afecta?",
+          "texto": "El calentamiento del Pacífico cambia dónde se forman las grandes nubes de tormenta y reorganiza los vientos y la circulación de la atmósfera tropical. Eso desplaza las zonas de lluvia a miles de kilómetros: se llama <b>teleconexión</b>."
+        }
+      ],
+      "esencial": [
+        "El Niño: menos lluvia y más calor en la región Andina. La Niña: más lluvia.",
+        "El ONI de la NOAA es el termómetro oficial del fenómeno.",
+        "Ahorrar agua y prevenir incendios es clave durante El Niño."
+      ],
+      "accion": { "texto": "Ver la gráfica del ONI", "tipo": "observatorio_enso" },
+      "pregunta": {
+        "enunciado": "Durante El Niño, en la región Andina de Colombia normalmente…",
+        "opciones": ["Llueve más de lo normal", "Llueve menos y hace más calor", "No cambia nada"],
+        "correcta": 1,
+        "explicacion": "El Niño suele reducir las lluvias y aumentar la temperatura en las regiones Andina y Caribe; por eso aumentan los incendios y baja el agua disponible."
+      },
+      "fuentes": ["NOAA Climate Prediction Center (ONI)", "IDEAM"]
+    },
+    {
+      "id": "vendavales",
+      "categoria": "clima",
+      "icono": "🌬️",
+      "color": "#38bdf8",
+      "titulo": "Vendavales",
+      "subtitulo": "Vientos fuertes que llegan de repente",
+      "resumen": "Un vendaval es un viento fuerte, súbito y de corta duración, casi siempre ligado a una tormenta. Puede arrancar techos, derribar árboles y redes eléctricas en pocos minutos.",
+      "secciones": [
+        {
+          "titulo": "¿Cómo se forma?",
+          "texto": "Dentro de una gran nube de tormenta (<b>cumulonimbo</b>) el aire frío y la lluvia caen con fuerza. Al chocar con el suelo, esa corriente descendente se esparce hacia todos los lados como el agua de un balde volcado: es una <b>ráfaga descendente</b>, que puede superar los 80 km/h."
+        },
+        {
+          "titulo": "¿Cuándo son más comunes?",
+          "texto": "En la región Andina las lluvias tienen dos temporadas principales (aproximadamente de marzo a mayo y de septiembre a noviembre). En esos meses, y en las tardes calurosas en que se forman tormentas, aumentan los vendavales."
+        },
+        {
+          "titulo": "Daños típicos",
+          "texto": "Techos de zinc o teja sueltos, árboles y postes caídos, cortes de energía y objetos que vuelan. Muchos daños se evitan <b>asegurando bien las cubiertas</b> y podando árboles en riesgo."
+        },
+        {
+          "titulo": "¿Qué hacer?",
+          "texto": "Refúgiate dentro de una construcción firme, lejos de ventanas. No te protejas bajo árboles, vallas ni postes. No toques cables caídos y reporta los daños a la línea <b>123</b>."
+        }
+      ],
+      "esencial": [
+        "Los vendavales vienen con tormentas: si oscurece y truena, busca refugio.",
+        "Las ráfagas se miden en km/h: más de 60 km/h ya pueden causar daños.",
+        "Asegurar techos antes de la temporada de lluvias evita pérdidas."
+      ],
+      "accion": { "texto": "Ver el pronóstico en el mapa", "tipo": "clima" },
+      "pregunta": {
+        "enunciado": "¿Dónde NO debes refugiarte durante un vendaval?",
+        "opciones": ["Dentro de una casa firme, lejos de ventanas", "Debajo de un árbol grande", "En un salón de clases cerrado"],
+        "correcta": 1,
+        "explicacion": "Los árboles pueden partirse o caer con las ráfagas y además atraen rayos. Lo seguro es una construcción firme, lejos de los vidrios."
+      },
+      "fuentes": ["IDEAM", "UNGRD", "Open-Meteo (pronóstico de ráfagas)"]
+    },
+    {
+      "id": "deslizamientos",
+      "categoria": "agua",
+      "icono": "⛰️",
+      "color": "#a16207",
+      "titulo": "Deslizamientos de tierra",
+      "subtitulo": "Cuando la ladera ya no aguanta",
+      "resumen": "Un deslizamiento (o movimiento en masa) es el desplazamiento de suelo, roca o lodo ladera abajo por efecto de la gravedad. En la región montañosa alrededor de Cartago son una de las amenazas más frecuentes en temporada de lluvias.",
+      "secciones": [
+        {
+          "titulo": "Factores que preparan la ladera",
+          "texto": "Pendientes fuertes, suelos poco consolidados o rocas muy fracturadas, la <b>deforestación</b>, los cortes de taludes para vías y viviendas, y el mal manejo de aguas lluvias y servidas. Estos factores hacen que la ladera sea <b>susceptible</b>."
+        },
+        {
+          "titulo": "Lo que lo dispara",
+          "texto": "El detonante más común es la <b>lluvia intensa o prolongada</b>: el agua llena los poros del suelo, lo hace más pesado y reduce la fricción que lo sostiene. Los <b>sismos</b> también pueden disparar deslizamientos en muchas laderas a la vez."
+        },
+        {
+          "titulo": "Señales de alerta",
+          "texto": "Grietas nuevas en el terreno, paredes o pisos; árboles, postes o cercas que se inclinan; puertas que se traban; agua que brota donde antes no había; quebradas que se ponen turbias o bajan de caudal de repente; ruidos de roca o tierra."
+        },
+        {
+          "titulo": "Vías de montaña",
+          "texto": "Las carreteras que suben de Cartago hacia la montaña, como las que llevan a Alcalá o a Ulloa, atraviesan laderas con cortes y taludes. Antes de viajar en temporada de lluvias conviene consultar el estado de las vías con las autoridades."
+        }
+      ],
+      "esencial": [
+        "La lluvia acumulada de varios días importa más que un solo aguacero.",
+        "Sembrar árboles y manejar bien el agua protege las laderas.",
+        "Ante señales de alerta: aléjate y avisa al Consejo Municipal de Gestión del Riesgo o al 123."
+      ],
+      "accion": { "texto": "Ver el relieve hacia Alcalá", "tipo": "alcala" },
+      "pregunta": {
+        "enunciado": "¿Por qué la lluvia prolongada favorece los deslizamientos?",
+        "opciones": ["Porque enfría el suelo", "Porque el agua hace el suelo más pesado y reduce la fricción que lo sostiene", "Porque produce sismos"],
+        "correcta": 1,
+        "explicacion": "El agua satura los poros del suelo: aumenta su peso y disminuye la resistencia entre los granos, y la gravedad termina venciendo."
+      },
+      "fuentes": ["Servicio Geológico Colombiano (SGC)", "UNGRD", "Open-Meteo (lluvia observada y pronosticada)"]
+    },
+    {
+      "id": "inundaciones",
+      "categoria": "agua",
+      "icono": "🌊",
+      "color": "#0ea5e9",
+      "titulo": "Crecientes e inundaciones",
+      "subtitulo": "Los ríos La Vieja y Cauca",
+      "resumen": "Cartago está junto a la confluencia del río La Vieja con el río Cauca. Los ríos ocupan periódicamente su <b>llanura de inundación</b>: las zonas bajas cercanas a la orilla que el agua cubre durante las crecientes.",
+      "secciones": [
+        {
+          "titulo": "¿Qué es una creciente?",
+          "texto": "Es el aumento rápido del caudal de un río (el volumen de agua que pasa por segundo, en m³/s) después de lluvias fuertes en su cuenca. El agua puede venir de lluvias que cayeron lejos, en la parte alta de la montaña, aunque en la ciudad no esté lloviendo."
+        },
+        {
+          "titulo": "Lenta o súbita",
+          "texto": "En los ríos grandes, como el Cauca, el agua sube en horas o días: son inundaciones <b>lentas</b>. En quebradas de montaña la creciente puede llegar en minutos y arrastrar lodo, piedras y troncos: es una <b>avenida torrencial</b>, mucho más peligrosa."
+        },
+        {
+          "titulo": "¿Qué aumenta el riesgo?",
+          "texto": "Construir en la orilla o en zonas bajas, rellenar humedales, botar basuras y escombros a los cauces, la deforestación de las cuencas y los periodos de La Niña con lluvias por encima de lo normal."
+        },
+        {
+          "titulo": "¿Qué hacer?",
+          "texto": "Ten un plan familiar y un morral de emergencia. Ante lluvias intensas aléjate de los cauces. <b>Nunca</b> cruces calles, puentes o vados con agua corriendo: 30 cm de agua en movimiento pueden arrastrar un carro. Sigue solo las alertas oficiales."
+        }
+      ],
+      "esencial": [
+        "Los ríos necesitan su espacio: la llanura de inundación es parte del río.",
+        "La creciente puede llegar sin que llueva en Cartago.",
+        "Practica la ruta de evacuación en la pestaña 🚨 Evacuar."
+      ],
+      "accion": { "texto": "Simular evacuación por inundación", "tipo": "evacuar_inundacion" },
+      "pregunta": {
+        "enunciado": "¿Puede crecer el río aunque no esté lloviendo en Cartago?",
+        "opciones": ["No, solo crece si llueve en la ciudad", "Sí, por lluvias en la parte alta de su cuenca"],
+        "correcta": 1,
+        "explicacion": "Un río recoge el agua de toda su cuenca. La lluvia que cae montaña arriba llega horas después a la ciudad."
+      },
+      "fuentes": ["Copernicus GloFAS vía Open-Meteo (caudal modelado)", "IDEAM", "CVC"]
+    },
+    {
+      "id": "calor",
+      "categoria": "clima",
+      "icono": "☀️",
+      "color": "#f59e0b",
+      "titulo": "Calor y radiación ultravioleta",
+      "subtitulo": "Cuidar el cuerpo en días intensos",
+      "resumen": "Cerca de la línea ecuatorial el Sol llega casi vertical al mediodía durante todo el año, por eso la radiación ultravioleta (UV) suele ser alta o muy alta. Con El Niño, además, aumentan los días calurosos.",
+      "secciones": [
+        {
+          "titulo": "El índice UV",
+          "texto": "Mide la intensidad de la radiación ultravioleta que quema la piel: 0–2 bajo, 3–5 moderado, 6–7 alto, 8–10 muy alto y 11 o más extremo (escala de la OMS). Las nubes delgadas no bloquean todo el UV: también te puedes quemar en un día nublado."
+        },
+        {
+          "titulo": "Golpe de calor",
+          "texto": "Cuando el cuerpo no logra enfriarse sube su temperatura interna. Señales: dolor de cabeza, mareo, piel muy caliente, náuseas y confusión. Es una emergencia: lleva a la persona a la sombra, refréscala, dale agua si está consciente y pide ayuda."
+        },
+        {
+          "titulo": "Prevención en el colegio",
+          "texto": "Tomar agua con frecuencia, usar gorra o sombrero y protector solar, evitar la exposición directa entre las 10 a. m. y las 3 p. m. y programar la educación física en las horas más frescas."
+        }
+      ],
+      "esencial": [
+        "Índice UV de 8 o más: protección máxima.",
+        "Tomar agua antes de tener sed.",
+        "El golpe de calor es una emergencia médica: llama al 123."
+      ],
+      "accion": { "texto": "Ver temperatura en el mapa", "tipo": "clima" },
+      "pregunta": {
+        "enunciado": "En un día nublado en Cartago, ¿te puedes quemar con el Sol?",
+        "opciones": ["No, las nubes bloquean todo", "Sí, buena parte del UV atraviesa las nubes delgadas"],
+        "correcta": 1,
+        "explicacion": "Las nubes delgadas dejan pasar gran parte de la radiación UV; por eso hay que protegerse aunque no haga sol directo."
+      },
+      "fuentes": ["Organización Mundial de la Salud (índice UV)", "Open-Meteo (índice UV pronosticado)"]
+    }
+  ]
+}

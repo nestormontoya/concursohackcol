@@ -133,8 +133,8 @@ const Datos = (() => {
     const q = new URLSearchParams({
       latitude: muns.map((f) => f.properties.centro[1].toFixed(4)).join(','),
       longitude: muns.map((f) => f.properties.centro[0].toFixed(4)).join(','),
-      current: 'temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,uv_index,is_day',
-      daily: 'temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,uv_index_max',
+      current: 'temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,wind_gusts_10m,uv_index,is_day',
+      daily: 'temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,uv_index_max,wind_gusts_10m_max',
       past_days: 7, forecast_days: 7, timezone: 'America/Bogota',
     });
     const r = await jsonConReintento(`https://api.open-meteo.com/v1/forecast?${q}`);

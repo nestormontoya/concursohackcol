@@ -23,7 +23,7 @@ const App = (() => {
   const SUGERENCIAS = {
     ciudadano: ['Muéstrame los sismos más fuertes cerca de Cartago', '¿Cómo nos afecta El Niño que estamos viviendo?', 'Llévame a la Universidad del Valle y dime sus riesgos', 'Prepara un aviso para los acudientes sobre el calor'],
     educativo: ['Simula la evacuación del Colegio María Auxiliadora en un sismo', 'Simula cómo llegaron a Cartago las ondas del sismo de 1999', 'Explícame la diferencia entre magnitud e intensidad con un sismo real', '¿Cuánta energía liberó el sismo de agosto de 2026?', 'Reto: ¿por qué unos sismos profundos se sienten menos?'],
-    cientifico: ['Compara los sismos superficiales y profundos a menos de 100 km', 'Analiza el ONI de los últimos 3 años', 'Caudal del río: últimos 30 días vs pronóstico', 'Sismos M≥6 desde 1970 ordenados por cercanía'],
+    cientifico: ['Explícame las fallas geológicas cerca de Cartago', '¿Cómo se forma un vendaval?', 'Compara los sismos superficiales y profundos a menos de 100 km', 'Analiza el ONI de los últimos 3 años', 'Caudal del río: últimos 30 días vs pronóstico', 'Sismos M≥6 desde 1970 ordenados por cercanía'],
     docente: ['Diseña una clase de física de grado 10 con el sismo de 1999', 'Prepara un aviso a los acudientes del Colegio María Auxiliadora para un simulacro', 'Proyecto STEM sobre El Niño y el agua en Cartago', 'Actividad de estadística con los sismos por año'],
   };
 
@@ -34,6 +34,27 @@ const App = (() => {
     t.classList.add('ver');
     clearTimeout(t._h);
     t._h = setTimeout(() => t.classList.remove('ver'), ms);
+  }
+
+  /** Vista inicial del mapa: Cartago y sus vecinos en 3D (la usan el arranque y el botón 🏠 Inicio). */
+  const VISTA_INICIAL = { center: [-75.95, 4.66], zoom: 9.2, pitch: 55, bearing: -18 };
+
+  /**
+   * Botón 🏠 Inicio: devuelve el mapa a la vista inicial, quita filtros de
+   * sismos, cierra simulaciones y fichas, y muestra de nuevo los paneles.
+   */
+  function inicio() {
+    Mapa.filtro.magMin = 4; Mapa.filtro.anioDesde = 1970; Mapa.filtro.anioHasta = 2100;
+    Mapa.aplicarFiltro(); sincronizarFiltros(); indicadorSismos();
+    if (typeof Evacuacion !== 'undefined') Evacuacion.limpiar();
+    document.querySelector('.cv-lector')?.remove();
+    if (window.UI?.enfoque) UI.enfoque(false);
+    if (window.UI?.plegar) { UI.plegar('izq', false); UI.plegar('der', false); }
+    else ['panelCapas', 'panelDer'].forEach((id) => $(id).classList.remove('plegado'));
+    if (window.innerWidth < 900) $('panelCapas').classList.add('plegado');
+    pestana('ia');
+    Mapa.map.flyTo({ ...VISTA_INICIAL, duration: 2200, essential: true });
+    toast('🏠 Vista inicial de Cartago');
   }
 
   function pestana(p) {
@@ -176,6 +197,7 @@ const App = (() => {
     $('rngLabM').oninput = (e) => Paneles.labEnergia(+e.target.value);
     $('btnOndas').onclick = () => Paneles.ondas();
     $('btnTour').onclick = recorrido;
+    $('btnInicio').onclick = inicio;
 
     // Configuración de la IA
     const dlg = $('dlgClave');
@@ -243,16 +265,18 @@ const App = (() => {
     Mapa.crear(async () => {
       Mapa.agregarCapas(E);
       Evacuacion.conectar();
+      Ciencia.conectar();
       indicadorSismos();
       Paneles.enso(); Paneles.sismosPorAnio(); Paneles.labEnergia(6);
       const u = Datos.oniActual();
       $('indEnso').querySelector('b').innerHTML = `<span style="color:${u.color}">${u.oni > 0 ? '+' : ''}${Geo.fmtNum(u.oni, 2)}</span>`;
       $('indEnso').querySelector('small').textContent = `ONI ${u.temporada} ${u.anio} · ${u.fase} ${u.intensidad}`;
-      setTimeout(() => Mapa.map.flyTo({ center: [-75.95, 4.66], zoom: 9.2, pitch: 55, bearing: -18, duration: 4500 }), 600);
+      setTimeout(() => Mapa.map.flyTo({ ...VISTA_INICIAL, duration: 4500 }), 600);
 
       Datos.sismosEnVivo().then((n) => { if (n) { Mapa.map.getSource('sismos').setData(E.sismos); indicadorSismos(); toast(`USGS en vivo: ${n} sismo(s) nuevo(s) desde la descarga.`); } }).catch(() => {});
       Datos.clima().then((c) => {
         Paneles.clima('Cartago');
+        Ciencia.actualizarDatos();
         const k = c.Cartago;
         if (k) {
           const i = k.daily.time.indexOf(Datos.hoyISO());
@@ -262,6 +286,7 @@ const App = (() => {
       }).catch(() => { $('indClima').querySelector('small').textContent = 'Open-Meteo sin conexión'; });
       Datos.rio().then((r) => {
         Paneles.rio();
+        Ciencia.actualizarDatos();
         const i = r.daily.time.indexOf(Datos.hoyISO());
         $('indRio').querySelector('b').textContent = `${Geo.fmtNum(r.daily.river_discharge[i >= 0 ? i : 0], 0)} m³/s`;
         $('indRio').querySelector('small').textContent = 'río principal cerca de Cartago · GloFAS';

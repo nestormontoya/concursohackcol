@@ -1,0 +1,132 @@
+/* ============================================================================
+   Tarjetas científicas (js/ciencia.js) — pestaña 🔬 Ciencia
+   Cada tarjeta define su color de acento con la variable --cv.
+   ========================================================================== */
+
+/* ---- Barra superior: filtros por categoría y herramientas ---- */
+.cv-barra-sup { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+.cv-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.cv-chips button { border: 1px solid var(--borde); background: rgba(255, 255, 255, 0.05); border-radius: 99px; padding: 5px 11px; font-size: 12px; transition: background 0.2s, border-color 0.2s, transform 0.15s; }
+.cv-chips button:hover { transform: translateY(-1px); border-color: rgba(45, 212, 191, 0.5); }
+.cv-chips button.activo { background: linear-gradient(135deg, rgba(45, 212, 191, 0.3), rgba(167, 139, 250, 0.3)); border-color: var(--acento); }
+.cv-herr { display: flex; align-items: center; gap: 6px; justify-content: flex-end; }
+.cv-progreso { margin-right: auto; font-size: 12px; color: #fde68a; background: rgba(251, 191, 36, 0.1); border: 1px solid rgba(251, 191, 36, 0.3); padding: 3px 9px; border-radius: 99px; }
+.cv-btn { border: 1px solid var(--borde); background: rgba(255, 255, 255, 0.06); border-radius: 9px; min-width: 30px; height: 30px; padding: 0 8px; font-size: 15px; line-height: 1; transition: background 0.2s, transform 0.15s; }
+.cv-btn:hover { background: rgba(255, 255, 255, 0.14); transform: scale(1.06); }
+
+/* ---- Tarjeta ---- */
+.cv-lista { display: flex; flex-direction: column; gap: 12px; }
+.cv-card {
+  --cv: #2dd4bf;
+  position: relative; overflow: hidden; border-radius: 18px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--cv) 16%, transparent), rgba(255, 255, 255, 0.03) 45%);
+  border: 1px solid color-mix(in srgb, var(--cv) 40%, transparent);
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.35);
+  transition: box-shadow 0.25s, transform 0.25s;
+}
+.cv-card::before { content: ''; position: absolute; inset: 0 0 auto 0; height: 3px; background: linear-gradient(90deg, var(--cv), transparent); }
+.cv-card:hover { box-shadow: 0 10px 34px color-mix(in srgb, var(--cv) 25%, rgba(0, 0, 0, 0.4)); }
+.cv-card.cv-destello { animation: cvDestello 1.1s ease 2; }
+@keyframes cvDestello { 50% { box-shadow: 0 0 0 3px var(--cv), 0 0 40px var(--cv); } }
+
+.cv-cab { display: flex; align-items: center; gap: 10px; padding: 12px 12px 10px; cursor: pointer; user-select: none; }
+.cv-cab:focus-visible { outline: 2px solid var(--cv); outline-offset: -2px; border-radius: 18px; }
+.cv-icono { flex: none; width: 42px; height: 42px; display: grid; place-items: center; font-size: 22px; border-radius: 13px; background: radial-gradient(circle at 30% 30%, color-mix(in srgb, var(--cv) 70%, white), var(--cv)); box-shadow: 0 4px 14px color-mix(in srgb, var(--cv) 50%, transparent); }
+.cv-tit { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.cv-tit b { font-size: 15px; }
+.cv-tit small { color: var(--suave); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cv-medalla { font-size: 18px; }
+
+/* Plegado: el cuerpo se oculta; al restaurar aparece con una animación suave. */
+.cv-cuerpo { padding: 0 12px 12px; animation: cvDesplegar 0.35s ease; }
+.cv-card.plegada .cv-cuerpo { display: none; }
+@keyframes cvDesplegar { from { opacity: 0; transform: translateY(-6px); } }
+
+/* ---- Contenido ---- */
+.cv-ilus { border-radius: 12px; overflow: hidden; border: 1px solid var(--borde); margin-bottom: 10px; }
+.cv-ilus svg { display: block; width: 100%; height: auto; }
+.cv-resumen { font-size: 13px; line-height: 1.55; margin: 0 0 10px; color: #e2e8f0; }
+
+.cv-vivo { background: rgba(0, 0, 0, 0.28); border: 1px dashed color-mix(in srgb, var(--cv) 55%, transparent); border-radius: 12px; padding: 10px; margin-bottom: 10px; font-size: 12.5px; }
+.cv-vivo p { margin: 4px 0; line-height: 1.45; }
+.cv-vivo-cab { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--cv); font-weight: 700; }
+.cv-cargando { color: var(--suave); font-style: italic; }
+.cv-pie { color: var(--suave); font-size: 11.5px; }
+.cv-barra { display: grid; grid-template-columns: minmax(90px, 40%) 1fr auto; align-items: center; gap: 8px; margin: 5px 0; }
+.cv-barra span { font-size: 11.5px; color: #cbd5e1; }
+.cv-barra span::first-letter { text-transform: uppercase; } /* «sábado» → «Sábado», sin tocar el resto */
+.cv-barra i { height: 9px; border-radius: 99px; background: rgba(255, 255, 255, 0.07); position: relative; overflow: hidden; }
+.cv-barra i::after { content: ''; position: absolute; inset: 0 auto 0 0; width: var(--p); background: linear-gradient(90deg, color-mix(in srgb, var(--c) 60%, transparent), var(--c)); border-radius: 99px; animation: cvCrecer 0.9s ease both; }
+@keyframes cvCrecer { from { width: 0; } }
+.cv-barra b { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; }
+.cv-serie { width: 100%; height: 64px; display: block; margin-top: 6px; }
+.cv-dos { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.cv-dos h5 { margin: 4px 0; font-size: 11.5px; }
+.cv-dos ul { margin: 0; padding-left: 14px; font-size: 11.5px; line-height: 1.5; }
+.cv-grandes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.cv-grandes div { background: rgba(255, 255, 255, 0.04); border-radius: 10px; padding: 8px; text-align: center; }
+.cv-grandes small { display: block; color: var(--suave); font-size: 11px; }
+.cv-grandes b { display: block; font-size: 26px; margin: 2px 0; }
+.cv-grandes span { font-size: 11.5px; color: #cbd5e1; }
+
+.cv-secciones details { border-top: 1px solid var(--borde); }
+.cv-secciones summary { cursor: pointer; padding: 9px 2px; font-weight: 600; font-size: 13px; list-style: none; display: flex; align-items: center; gap: 8px; }
+.cv-secciones summary::-webkit-details-marker { display: none; }
+.cv-secciones summary::before { content: '›'; color: var(--cv); font-size: 18px; transition: transform 0.2s; width: 10px; }
+.cv-secciones details[open] summary::before { transform: rotate(90deg); }
+.cv-secciones details p { margin: 0 0 10px 18px; font-size: 12.8px; line-height: 1.6; color: #e2e8f0; }
+
+.cv-esencial { background: color-mix(in srgb, var(--cv) 12%, transparent); border-radius: 12px; padding: 8px 12px; margin: 10px 0; }
+.cv-esencial h5, .cv-quiz h5 { margin: 4px 0; font-size: 12.5px; }
+.cv-esencial ul { margin: 4px 0; padding-left: 18px; font-size: 12.5px; line-height: 1.55; }
+
+.cv-quiz { border: 1px solid var(--borde); border-radius: 12px; padding: 8px 12px; margin-bottom: 10px; font-size: 12.8px; }
+.cv-quiz p { margin: 4px 0 8px; }
+.cv-ok { color: #4ade80; font-weight: 600; font-size: 11px; margin-left: 6px; }
+.cv-opciones { display: flex; flex-direction: column; gap: 6px; }
+.cv-opciones button { text-align: left; border: 1px solid var(--borde); background: rgba(255, 255, 255, 0.04); border-radius: 10px; padding: 8px 10px; font-size: 12.5px; transition: background 0.2s, border-color 0.2s; }
+.cv-opciones button:hover:not(:disabled) { border-color: var(--cv); background: color-mix(in srgb, var(--cv) 14%, transparent); }
+.cv-opciones button.correcta { border-color: #22c55e; background: rgba(34, 197, 94, 0.18); }
+.cv-opciones button.incorrecta { border-color: #ef4444; background: rgba(239, 68, 68, 0.18); }
+.cv-opciones button:disabled { cursor: default; }
+.cv-expl { background: rgba(0, 0, 0, 0.25); border-radius: 9px; padding: 8px; line-height: 1.5; }
+.cv-reintentar { display: block; margin-top: 6px; border: 0; background: none; color: var(--acento); padding: 0; font-size: 12px; }
+
+/* ---- Lector a pantalla completa ---- */
+.cv-lector { position: fixed; inset: 0; z-index: 60; background: rgba(2, 8, 14, 0.72); backdrop-filter: blur(6px); display: grid; place-items: center; padding: 3vh 3vw; animation: cvAparecer 0.25s ease; }
+.cv-lector-caja { position: relative; width: min(920px, 100%); max-height: 94vh; overflow-y: auto; border-radius: 22px; background: #0d1b27; }
+.cv-lector .cv-card { border-radius: 22px; }
+.cv-lector .cv-cab { cursor: default; padding: 20px 60px 14px 22px; }
+.cv-lector .cv-icono { width: 58px; height: 58px; font-size: 30px; }
+.cv-lector .cv-tit b { font-size: 24px; }
+.cv-lector .cv-tit small { font-size: 14px; white-space: normal; }
+.cv-lector .cv-cuerpo { padding: 0 22px 22px; }
+.cv-lector .cv-resumen, .cv-lector .cv-secciones details p { font-size: 16px; }
+.cv-lector .cv-secciones summary { font-size: 16px; }
+.cv-lector .cv-vivo, .cv-lector .cv-esencial ul, .cv-lector .cv-quiz { font-size: 14.5px; }
+.cv-cerrar { position: absolute; top: 18px; right: 18px; z-index: 2; width: 38px; height: 38px; font-size: 16px; }
+@keyframes cvAparecer { from { opacity: 0; transform: scale(0.98); } }
+
+/* ---- Animaciones de las ilustraciones ---- */
+.anim-onda { animation: cvOnda 2.4s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+.anim-onda.d2 { animation-delay: 1.2s; }
+@keyframes cvOnda { from { transform: scale(0.6); opacity: 1; } to { transform: scale(4.5); opacity: 0; } }
+.anim-lluvia { animation: cvLluvia 1.1s linear infinite; }
+.anim-lluvia.d2 { animation-delay: 0.55s; }
+@keyframes cvLluvia { from { transform: translateY(-6px); opacity: 0; } 30% { opacity: 1; } to { transform: translateY(14px); opacity: 0; } }
+.anim-nube { animation: cvFlotar 5s ease-in-out infinite; }
+@keyframes cvFlotar { 50% { transform: translateX(10px); } }
+.anim-viento path { stroke-dasharray: 18 10; animation: cvViento 1s linear infinite; }
+@keyframes cvViento { to { stroke-dashoffset: -28; } }
+.anim-masa { animation: cvMasa 3s ease-in-out infinite; }
+@keyframes cvMasa { 50% { transform: translate(6px, 4px); } }
+.anim-crecida { animation: cvCrecida 4s ease-in-out infinite; }
+@keyframes cvCrecida { 50% { transform: translateY(-4px); opacity: 0.7; } }
+.anim-sol { animation: cvLatir 3s ease-in-out infinite; }
+@keyframes cvLatir { 50% { opacity: 0.85; } }
+.anim-bloque { animation: cvBloque 3s ease-in-out infinite; }
+@keyframes cvBloque { 50% { transform: translateY(3px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-onda, .anim-lluvia, .anim-nube, .anim-viento path, .anim-masa, .anim-crecida, .anim-bloque, .anim-sol, .cv-barra i::after, .cv-card.cv-destello, .cv-lector, .cv-cuerpo { animation: none !important; }
+}
